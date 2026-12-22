@@ -15,6 +15,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Disposable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Random;
 
 import static com.badlogic.gdx.graphics.GL20.*;
@@ -42,7 +43,8 @@ public final class SceneRenderer implements Disposable {
     private final Gauntlet gun=new Gauntlet();
     private final Spirits spirits=new Spirits();
     private final Sparks sparks=new Sparks();
-    private int cachedKey=-1, shadowSize, visibleTris, staticTris;
+    private int cachedKey=-1, shadowSize, visibleTris, staticTris, batchCount;
+    private String cachedLayout;
     private float smoothedSpeed, tether, lean, recoil, running, crouch, demon, rush;
     private float lastYaw, lastPitch, swayX, swayY, time;
     private Session active;
@@ -96,15 +98,22 @@ public final class SceneRenderer implements Disposable {
             sparks.clear();
         }
         int size=options.quality==0?1024:options.quality==1?2048:3072;
-        if(cachedKey==session.key() && shadowSize==size) return;
-        if(cachedKey!=session.key()) {
-            for(InkMesh.Batch b:buildings)b.dispose();
-            buildings.clear(); staticTris=0;
+        // Different workshop maps can share a stage. Only the static meshes and
+        // their shadows depend on the layout. Keep the camera and shaders alive.
+        String layout=session.bell==null?null:session.bell.maze.layout;
+        boolean changed=cachedKey!=session.key() || !Objects.equals(layout,cachedLayout);
+        if(!changed && shadowSize==size) return;
+        if(changed) {
+            if(cachedKey!=session.key())trimBuildings(0);
+            batchCount=0;
+            staticTris=0;
             pen.clear();
             if(session.bell!=null) new Village(session.bell.stage,session.bell.maze,pen).draw(this::flush);
             else session.other.scenery(pen,this::flush);
             flush(pen);
+            trimBuildings(batchCount);
             cachedKey=session.key();
+            cachedLayout=layout;
         }
         if(sunmap==null || shadowSize!=size) {
             if(sunmap!=null) sunmap.dispose();
@@ -130,11 +139,17 @@ public final class SceneRenderer implements Disposable {
     public int triangles() { return visibleTris; }
     public int totalTriangles() { return staticTris; }
 
+    private void trimBuildings(int keep) {
+        while(buildings.size()>keep)buildings.remove(buildings.size()-1).dispose();
+    }
+
     private void flush(InkMesh data) {
         if(data.size()>0) {
-            InkMesh.Batch batch=new InkMesh.Batch(true);
+            // A wall edit usually leaves the other districts the same size.
+            // Reuse the buffers, but always replace vertices and bounds.
+            if(batchCount==buildings.size())buildings.add(new InkMesh.Batch(true));
+            InkMesh.Batch batch=buildings.get(batchCount++);
             batch.set(data);
-            buildings.add(batch);
             staticTris+=batch.triangles();
         }
         data.clear();
@@ -326,8 +341,7 @@ public final class SceneRenderer implements Disposable {
     }
 
     @Override public void dispose(){
-        for(InkMesh.Batch b:buildings) b.dispose();
-        buildings.clear();
+        trimBuildings(0);
         world.dispose(); sky.dispose(); ink.dispose(); depth.dispose();
         actors.dispose(); hands.dispose(); screen.dispose(); noise.dispose();
         if(sunmap!=null) sunmap.dispose();

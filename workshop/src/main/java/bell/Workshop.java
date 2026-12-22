@@ -1,6 +1,5 @@
 package bell;
 
-import bell.render.SceneRenderer;
 import bell.workshop.Challenges;
 import bell.workshop.Draft;
 import bell.workshop.DraftStore;
@@ -52,8 +51,6 @@ public class Workshop extends Cutline {
     private char dragTile;
     private boolean line;
     private float countdown;
-    private String stageSource;
-    private int stageIndex=-1;
     private long last;
     private int previousFps, volumeMusic, volumeFx;
     private boolean skip=true;
@@ -243,11 +240,10 @@ public class Workshop extends Cutline {
         cancelImport();
     }
 
-    // Replacing an entire layout also replaces what X will export. If the
-    // previous draft only exists in this window, preserve it before editing.
+    // Autosave will replace the slot file too. Preserve handmade layouts before
+    // that happens, including when a whole-map replacement is undone or redone.
     private boolean replaceLayout(BooleanSupplier action){
-        slot.verifyCopy();
-        boolean backup=slot.atRisk();
+        boolean backup=slot.needsBackup();
         if(backup){
             try{slot.copy(true);}
             catch(IOException | SecurityException failed){
@@ -321,11 +317,13 @@ public class Workshop extends Cutline {
             dragging=true;
             line=false;
         }
-        if(!board.inside){line=false;return;}
+        boolean marker=dragTile=='@'||dragTile=='E';
+        if(!board.inside&&!marker){line=false;return;}
         int x=board.col,z=board.row;
         if(line && x==sx && z==sz)return;
         int prior=d.revision();
-        if(line)MapBoard.stroke(d,sx,sz,x,z,dragTile);
+        if(marker)d.dragMarker(x,z,dragTile);
+        else if(line)MapBoard.stroke(d,sx,sz,x,z,dragTile);
         else d.paint(x,z,dragTile);
         sx=x;sz=z;
         line=true;
@@ -336,8 +334,9 @@ public class Workshop extends Cutline {
     private void brushKeys(){
         Input in=Gdx.input;
         if(dragging){
-            if(!in.isButtonPressed(dragButton))releaseBrush();
-            else paint(false,dragButton);
+            boolean held=in.isButtonPressed(dragButton);
+            if(held || dragTile=='@' || dragTile=='E')paint(false,dragButton);
+            if(!held)releaseBrush();
             return;
         }
         int left=Input.Buttons.LEFT;
@@ -415,8 +414,11 @@ public class Workshop extends Cutline {
         }
         Draft d=slot.draft;
         switch(id){
-            case UNDO -> {if(d.undo())commit();}
-            case REDO -> {if(d.redo())commit();}
+            case UNDO, REDO -> {
+                BooleanSupplier change=id==UNDO?d::undo:d::redo;
+                if(d.switchesLayout(id==REDO))replaceLayout(change);
+                else if(change.getAsBoolean())commit();
+            }
             case RANDOM -> replaceLayout(slot::generate);
             case ORIGINAL -> replaceLayout(slot::useCampaign);
             case RESTORE -> {if(!slot.starter())replaceLayout(()->d.replace(slot.starter));}
@@ -525,7 +527,6 @@ public class Workshop extends Cutline {
         boolean retry=kind==race.mode && (page==Page.PLAY ||
                 (page==Page.RESULTS || page==Page.PAUSE) && pressed(menuRetry()));
         game=race.start(slot,kind,retry);
-        ensureLayout();
         previous=race.opponent;
         benchmark=null;
         hud.reset();
@@ -667,21 +668,9 @@ public class Workshop extends Cutline {
         return key==G || key==X || key==I || key==O?R:key;
     }
 
-    private void ensureLayout(){
-        if(stageIndex==slot.index && !slot.source().equals(stageSource)){
-            // The campaign cache keys geometry by stage number. A new layout in the
-            // same slot needs a new renderer, never another stage's cached mesh.
-            renderer.dispose();
-            renderer=new SceneRenderer();
-        }
-        stageIndex=slot.index;
-        stageSource=slot.source();
-    }
-
     private void renderPreview(){
         Session scene=slot.newRace();
         scene.player.look((float)(direction*Math.PI*.5),-.07f);
-        ensureLayout();
         renderer.seek(scene,previewOptions);
         renderer.draw(scene,previewOptions,null,0,null,preview);
         rebuilding=false;
@@ -692,7 +681,6 @@ public class Workshop extends Cutline {
     private void drawEditor(float dt){
         boolean analysis=page==Page.REPLAY;
         if(analysis && review.changed){
-            ensureLayout();
             renderer.seek(review.scene,previewOptions);
             renderer.draw(review.scene,previewOptions,null,0,null,preview);
             hasPicture=true;

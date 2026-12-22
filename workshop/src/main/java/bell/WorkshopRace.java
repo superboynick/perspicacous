@@ -180,7 +180,10 @@ final class WorkshopRace implements AutoCloseable {
                 for(int bits=demoKeys;bits!=0;bits&=bits-1)
                     litUntil[Integer.numberOfTrailingZeros(bits)]=game.bell.ticks+1+Run.HZ/10;
             }
-            else buffer.before(game,in);
+            else {
+                buffer.before(game,in);
+                keys.beforeTick(game.player,in);
+            }
             if(recorder!=null)recorder.capture(game.bell,in);
             if(goal!=null && (game.state()==Run.State.RACING || in.active()))goal.capture(in);
             camera.beforeTick(game.player);

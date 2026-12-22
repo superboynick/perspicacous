@@ -270,6 +270,7 @@ public class Cutline extends ApplicationAdapter {
         accumulator+=used*Run.HZ;
         while (accumulator>=1 && !run.ended()) {
             dashBuffer.before(run,commands);
+            controls.beforeTick(run.player,commands);
             if(capture!=null)capture.capture(run,commands);
             eyeOffset.beforeTick(run.player);
             run.step(commands);

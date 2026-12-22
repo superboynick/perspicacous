@@ -3,6 +3,7 @@ package bell;
 import bell.game.Maze;
 import bell.game.Run;
 import bell.game.Stage;
+import bell.workshop.Challenges;
 import bell.workshop.Draft;
 import bell.workshop.DraftStore;
 import bell.workshop.MazeMaker;
@@ -76,6 +77,13 @@ final class WorkshopMaps {
         boolean atRisk(){
             if(starter() || source().equals(exported))return false;
             return status==Storage.CONFLICT || status==Storage.UNREADABLE || !source().equals(disk);
+        }
+        boolean needsBackup(){
+            verifyCopy();
+            if(atRisk())return true;
+            if(starter() || source().equals(exported) || draft.generated())return false;
+            // On restart the slot file is plain text. Treat every unknown layout as handmade.
+            return Challenges.find(source())<0 && !source().equals(campaign());
         }
         void verifyCopy(){
             if(status==Storage.CONFLICT || status==Storage.UNREADABLE)checkIdentical();
@@ -153,19 +161,21 @@ final class WorkshopMaps {
         boolean generate(){
             for(int i=0;i<32;i++){
                 String next=MazeMaker.create(index,++lastSeed);
-                if(!next.equals(source()))return draft.replace(next);
+                if(!next.equals(source()))return draft.replace(next,true);
             }
             return false;
         }
 
-        boolean useCampaign(){
+        boolean useCampaign(){return draft.replace(campaign());}
+
+        private String campaign(){
             Maze m=stage.maze();
             var map=new StringBuilder();
             for(int z=0;z<m.depth;z++){
                 for(int x=0;x<m.width;x++)map.append(m.at(x,z));
                 map.append('\n');
             }
-            return draft.replace(map.toString());
+            return map.toString();
         }
 
         void save(){

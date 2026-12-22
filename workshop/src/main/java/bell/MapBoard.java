@@ -277,7 +277,6 @@ final class MapBoard {
 
     // Cover each intervening tile when a drag moves faster than the display rate.
     static void stroke(Draft d,int x,int z,int tx,int tz,char tile){
-        if(tile=='@'||tile=='E'){d.paint(tx,tz,tile);return;}
         int dx=abs(tx-x), dz=abs(tz-z), sx=Integer.signum(tx-x), sz=Integer.signum(tz-z);
         int a=0,b=0;
         while(a<dx || b<dz){
