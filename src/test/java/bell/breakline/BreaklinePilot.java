@@ -1,0 +1,128 @@
+package bell.breakline;
+
+import bell.Alternative;
+import bell.game.Commands;
+import bell.game.Run;
+import bell.game.Runner;
+import bell.render.InkMesh;
+
+import java.util.function.Consumer;
+
+import static bell.breakline.Course.*;
+import static bell.breakline.Course.Kind.*;
+import static java.lang.Math.*;
+
+/** Runs the production simulation using only look and advance. Retains all
+ * flight arcs and collisions, including the elevated crossings on the last courses. */
+public final class BreaklinePilot {
+    private final Breakline run;
+    private final Commands in = new Commands();
+    private final boolean outer;
+    private float yawRate;
+    private int gate = -1, bend;
+
+    private BreaklinePilot(int index, boolean outer) {
+        run = new Breakline(index);
+        this.outer = outer;
+    }
+
+    public static Breakline play(int index, Consumer<Alternative> frame) {
+        return pilot(index, false, frame);
+    }
+
+    private static Breakline pilot(int index, boolean outer, Consumer<Alternative> frame) {
+        BreaklinePilot pilot = new BreaklinePilot(index, outer);
+        Breakline run = pilot.run;
+        while (!run.ended()) {
+            if (run.ticks > 110 * Run.HZ || run.falls > 1) {
+                throw new AssertionError("Course " + index + " stopped after gate " + run.gates
+                        + " at " + run.player.x + ", " + run.player.y + ", " + run.player.z);
+            }
+            pilot.step();
+            frame.accept(run);
+        }
+        return run;
+    }
+
+    private static float wrap(float a) { return (float)IEEEremainder(a, PI * 2); }
+    private static float limit(float a, float n) { return min(n,max(-n,a)); }
+
+    private void step() {
+        Runner p=run.player;
+        Leg leg=run.course.legs.get(run.gates);
+        if (gate!=run.gates) {
+            gate=run.gates;
+            bend=0;
+        }
+        Point goal=leg.b;
+        if (outer && leg.detourA!=null) {
+            if (bend==0 && p.dist(leg.detourA.x(),leg.detourA.z())<1.55f) bend++;
+            if (bend==1 && p.dist(leg.detourB.x(),leg.detourB.z())<1.55f) bend++;
+            if (bend<2) goal=bend==0 ? leg.detourA : leg.detourB;
+        }
+        float distance=p.dist(goal.x(),goal.z());
+        float heading=(float)atan2(goal.x()-p.x,p.z-goal.z());
+        float yaw=heading;
+        if (goal==leg.b && run.gates+1<run.gateCount() && distance<9) {
+            Leg next=run.course.legs.get(run.gates+1);
+            yaw+=wrap(next.angle-heading)*(1-distance/9);
+        }
+        float pitch=(float)atan2(goal.y()-p.y,max(8,distance))-.08f;
+        yawRate+=limit(limit(wrap(yaw-p.yaw)*.14f,.058f)-yawRate,.006f);
+        p.look(yawRate,limit((pitch-p.pitch)*.15f,.025f));
+
+        float u=leg.along(p.x,p.z);
+        in.clear();
+        in.forward=(float)cos(heading-p.yaw);
+        in.strafe=(float)sin(heading-p.yaw);
+        if (leg.kind==GAP && u>=leg.entry-1.64f && u<leg.entry) {
+            in.jump=p.grounded;
+            in.heldJump=true;
+        }
+        in.slide=leg.kind==LOW && u>leg.entry-2.3f && u<leg.exit+.45f;
+        in.dash=!outer && p.grounded && !p.low && p.charge>=Breakline.COST
+                && p.dashCooldown<=0 && in.forward>.68f && distance>13 && u>1
+                && (leg.kind==ROAD || leg.kind==GAP && u<leg.entry-9
+                    || leg.kind==LOW && u<leg.entry-9 || leg.kind==LIFT && u<leg.entry-10);
+        run.advance(in);
+    }
+
+    private static void checkMeshes(Breakline run) {
+        InkMesh mesh = new InkMesh();
+        int[] triangles = {0};
+        Consumer<InkMesh> inspect = m -> {
+            if (m.depth()!=0 || m.size()%3!=0) throw new AssertionError("Unbalanced mesh");
+            triangles[0]+=m.size()/3;
+            m.clear();
+        };
+        run.scenery(mesh,inspect);
+        inspect.accept(mesh);
+        int scenery=triangles[0];
+        run.actors(mesh,1.25f);
+        inspect.accept(mesh);
+        int actors=triangles[0]-scenery;
+        run.hands(mesh,1.25f,0,0);
+        inspect.accept(mesh);
+        System.out.printf("    triangles %d static / %d actors / %d hands%n",
+                scenery,actors,triangles[0]-scenery-actors);
+    }
+
+    public static void main(String[] args) {
+        for (int i=0;i<Breakline.COUNT;i++) {
+            for (int route=0;route<2;route++) {
+                int[] frames={0};
+                Breakline run=pilot(i,route!=0,frame -> {
+                    if (frame.ticks!=++frames[0]) throw new AssertionError("Lost tick");
+                });
+                System.out.printf("%d %s %.3fs / %d s   %d gates, %d falls, %d jumps, %d dashes, " +
+                                "%d rails, %d walls, %d fans, %d slides%n",i+1,
+                        route==0 ? "FAST" : "WALK",run.time(),run.target(),run.gates,run.falls,
+                        run.jumps,run.dashes,run.rides,run.walls,run.launches,run.slides);
+                if (run.state!=Run.State.CLEARED || run.gates!=run.gateCount()
+                        || run.trace.splits.size()!=run.gates || run.falls!=0)
+                    throw new AssertionError(run.title(false) + " failed to finish cleanly");
+                if (route==0) checkMeshes(run);
+            }
+        }
+    }
+}

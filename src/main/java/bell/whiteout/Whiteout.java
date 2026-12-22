@@ -1,0 +1,171 @@
+package bell.whiteout;
+
+import bell.Alternative;
+import bell.game.Commands;
+import bell.game.Cue;
+import bell.game.Run;
+import bell.game.Trace;
+import bell.render.InkMesh;
+import bell.render.Palette;
+import bell.whiteout.Swarm.Drone;
+
+import java.util.function.Consumer;
+
+import static java.lang.Math.*;
+
+/** A snow-rescue sprint. Disable every red rotor, then reach the lit gantry. */
+public final class Whiteout extends Alternative {
+    public static final int COUNT=6;
+    static final int ALERT=0xff412b, SAFE=0x43ffac, ICE=0x53ecff;
+    final Valley valley;
+    final Downhill movement;
+    final Swarm swarm;
+    final Magnet magnet;
+    final Arsenal arsenal=new Arsenal();
+    final AlpineArt art;
+    private final Drone[] nearest=new Drone[3];
+    private float gateWarning;
+    int disabled;
+
+    public Whiteout(int index) {
+        super(index);
+        valley=Valley.map(index);
+        movement=new Downhill(this);
+        swarm=new Swarm(this);
+        magnet=new Magnet(this);
+        art=new AlpineArt(this);
+        waypoints();
+    }
+
+    @Override public float width() { return valley.width; }
+    @Override public float depth() { return valley.depth; }
+    @Override public String title(boolean zh) { return zh ? valley.titleZh : valley.title; }
+    @Override public String story(boolean zh) { return zh ? valley.storyZh : valley.story; }
+    @Override public int target() { return valley.target; }
+    @Override public Palette palette() { return valley.palette; }
+
+    public boolean open() { return disabled==swarm.drones.size(); }
+    public int count() { return disabled; }
+    public int total() { return swarm.drones.size(); }
+    public int tool() { return magnet.mode; }
+
+    private String hint(boolean zh) {
+        if (open()) return zh ? "穿过绿灯救援门" : "Cross the green rescue gate";
+        if (gateWarning>0) return zh ? "仍有无人机在空中" : "Clear the drones to open the gate";
+        if (movement.nearBeam(14) && !player.low)
+            return zh ? "按 Ctrl 从横木下滑过" : "CTRL  Slide under the stacked timber";
+        if (magnet.mode==0 && magnet.returning==null)
+            return zh ? "靠近敌机按左键释放磁力" : "LMB  Palm pulse at close range";
+        if (magnet.ammo==0 && magnet.mode!=0)
+            return zh ? "右键投掷空枪，命中后自动接枪" : "RMB  Hurl the empty tool to steal a fresh one";
+        if (movement.spring()!=null) return zh ? "按空格借树弹跃" : "SPACE  Kick off the striped pine";
+        if (magnet.swapMessage>0 && magnet.mode!=0) {
+            return switch (magnet.mode) {
+                case Magnet.ARC -> zh ? "电弧可连锁击破邻近目标" : "ARC  Chains to a nearby drone";
+                case Magnet.FAN -> zh ? "横切可同时击落一排敌机" : "FAN  Sweep a group at close range";
+                default -> zh ? "闪锥速射，右键可直接投掷" : "SPARK  Rapid fire or hurl with RMB";
+            };
+        }
+        if (valley.ice(player.x,player.z))
+            return zh ? "冰面上按 Ctrl 滑铲加速" : "CTRL  Carry speed across blue ice";
+        if (magnet.returning==null && !magnet.tools.isEmpty() && ticks>360)
+            return zh ? "E 吸取装备，右键投掷" : "E  Catch salvage     RMB  Hurl";
+        return zh ? "左键射击    右键投掷    E 接枪" : "LMB  Fire     RMB  Hurl     E  Catch";
+    }
+
+    @Override public Panel panel(boolean zh) {
+        String goal=open() ? (zh ? "前往救援门" : "EXTRACT") : (zh ? "击落无人机" : "DOWN DRONES");
+        String jet=movement.spring()!=null ? (zh ? "树跃" : "PINE KICK") : (zh ? "喷射" : "JET");
+        return new Panel(goal, disabled+"/"+total(),jet,player.charge,
+                magnet.label(zh),hint(zh),open() ? SAFE : ICE);
+    }
+
+    void emit(Cue.Kind kind,float x,float y,float z) { cue(kind,x,y,z); }
+    void soundAtPlayer(Cue.Kind kind) { sound(kind); }
+
+    void disable(Drone d,int power,boolean stolen) {
+        if (!d.alive()) return;
+        player.hit=.135f;
+        d.hp-=power;
+        d.flash=.115f;
+        d.warn=d.charge=0;
+        d.wait=.60f;
+        if (d.alive()) {
+            cue(Cue.Kind.HIT,d.x,d.y,d.z);
+            return;
+        }
+        d.crash=.37f;
+        disabled++;
+        trace.splits.add(new Trace.Split(d.id,(float)time(),d.x,d.z));
+        cue(Cue.Kind.BREAK,d.x,d.y,d.z);
+        player.overdrive=1.2f;
+        player.dashCooldown=max(0,player.dashCooldown-.74f);
+        if (disabled%2==0) player.hearts=min(3,player.hearts+1);
+        magnet.release(d,stolen);
+        if (open()) {
+            swarm.pulses.clear();
+            player.dashCooldown=0;
+            cue(Cue.Kind.EXIT,valley.endX,valley.ground(valley.endX,valley.endZ)+2,valley.endZ);
+        }
+        waypoints();
+    }
+
+    void lose() {
+        state=Run.State.LOST;
+        sound(Cue.Kind.DEATH);
+    }
+
+    private void waypoints() {
+        markers.clear();
+        if (open()) {
+            markers.add(new Marker(valley.endX,valley.ground(valley.endX,valley.endZ)+3.5f,
+                    valley.endZ,SAFE,"OUT"));
+            return;
+        }
+        for (int i=0;i<nearest.length;i++) nearest[i]=null;
+        for (Drone d : swarm.drones) {
+            if (!d.alive()) continue;
+            float distance=player.dist(d.x,d.z);
+            for (int i=0;i<nearest.length;i++) {
+                Drone previous=nearest[i];
+                if (previous==null || distance<player.dist(previous.x,previous.z)) {
+                    for (int j=nearest.length-1;j>i;j--) nearest[j]=nearest[j-1];
+                    nearest[i]=d;
+                    break;
+                }
+            }
+        }
+        for (Drone d : nearest) if (d!=null)
+            markers.add(new Marker(d.x,d.y+1.25f,d.z,ALERT,Integer.toString(d.id+1)));
+    }
+
+    @Override protected void simulate(Commands c,float dt) {
+        gateWarning=max(0,gateWarning-dt);
+        movement.step(c,dt);
+        magnet.step(c,dt);
+        swarm.step(dt);
+        if (ended()) return;
+        if (ticks%6==0) waypoints();
+        if (player.dist(valley.endX,valley.endZ)<3.45f
+                && player.y-valley.ground(valley.endX,valley.endZ)<6.4f) {
+            if (open()) {
+                state=Run.State.CLEARED;
+                sound(Cue.Kind.WIN);
+            } else if (gateWarning<=0) {
+                gateWarning=2.25f;
+                sound(Cue.Kind.LOCKED);
+            }
+        }
+    }
+
+    @Override public void scenery(InkMesh m,Consumer<InkMesh> flush) { art.scenery(m,flush); }
+    @Override public void actors(InkMesh m,float time) { art.actors(m,time); }
+    @Override public void hands(InkMesh m,float time,float swayX,float swayY) {
+        arsenal.draw(m,magnet.mode,magnet.ammo,time,player.stride,
+                min(1,player.speed/11)*(player.grounded ? 1 : .28f),
+                min(1,player.slide*9),min(1,player.gun/Magnet.FIRE_TIME),
+                magnet.toss/Magnet.THROW_TIME,magnet.catchIn/Magnet.CATCH_TIME,
+                min(1,max(player.dash*8,max(movement.lift*3,player.overdrive))),
+                swayX,swayY);
+    }
+}

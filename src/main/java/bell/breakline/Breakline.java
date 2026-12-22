@@ -1,0 +1,363 @@
+package bell.breakline;
+
+import bell.Alternative;
+import bell.game.Commands;
+import bell.game.Run;
+import bell.game.Runner;
+import bell.game.Trace;
+import bell.render.InkMesh;
+import bell.render.Palette;
+
+import java.util.function.Consumer;
+
+import static bell.breakline.Course.*;
+import static bell.breakline.Course.Kind.*;
+import static bell.game.Cue.Kind.*;
+import static java.lang.Math.*;
+
+/**
+ * An open-air time trial. The road is made of sloped surfaces at independent
+ * heights. Rails constrain motion to a line, walls turn a jump into a run,
+ * and the pace craft crosses each gate on the course's S schedule.
+ */
+public final class Breakline extends Alternative {
+    public static final int COUNT = 6;
+    static final int YELLOW = 0xffd024, CYAN = 0x43edff, DANGER = 0xff472b;
+    static final float CRUISE = 12.3f, GRAVITY = 28, COST = .5f;
+    final Course course;
+    private final Harbor harbor;
+    private final SprintGloves gloves = new SprintGloves();
+
+    public int gates, falls, resets, jumps, dashes, rides, walls, slides, launches;
+    private Leg attached;
+    private float attachmentTime, lockout, boostLock, lastStride;
+    private float resetFlash, splitFlash, paceWarning, slidePose, airPose, wallPose;
+    private boolean lastSlide, lastMouse, wasBehind;
+    private Marker marker;
+
+    public Breakline(int index) {
+        super(index);
+        course = Course.build(index);
+        harbor = new Harbor(course);
+        spawn();
+        player.charge = 1;
+        markGate();
+    }
+
+    @Override public String title(boolean zh) { return zh ? course.nameZh : course.name; }
+    @Override public String story(boolean zh) { return zh ? course.storyZh : course.story; }
+    @Override public int target() { return course.target; }
+    @Override public Palette palette() { return course.colors; }
+    @Override public float width() { return course.width; }
+    @Override public float depth() { return course.depth; }
+    public int gateCount() { return course.legs.size(); }
+    public boolean grinding() { return attached != null && attached.kind == RAIL; }
+    public boolean wallRunning() { return attached != null && attached.kind == WALL; }
+
+    private Leg leg() { return course.legs.get(min(gates, gateCount() - 1)); }
+    private static float decay(float t, float dt) { return max(0, t - dt); }
+    private static float approach(float value, float goal, float amount) {
+        return value + max(-amount, min(amount, goal - value));
+    }
+
+    private void spawn() {
+        Runner p = player;
+        Leg leg = leg();
+        p.x = leg.a.x(); p.y = leg.a.y(); p.z = leg.a.z();
+        p.yaw = leg.angle;
+        p.vx = p.vy = p.vz = p.speed = p.pitch = p.bank = roll = 0;
+        p.pull = p.dash = p.slide = p.coyote = p.jumpBuffer = 0;
+        p.dashCooldown = p.slideCooldown = p.overdrive = 0;
+        p.grounded = true;
+        p.low = false;
+        p.eye = Runner.EYE;
+        p.charge = max(COST, p.charge);
+        attached = null;
+        lockout = boostLock = attachmentTime = 0;
+        slidePose = airPose = wallPose = 0;
+    }
+
+    private void recover(boolean manual) {
+        if (manual) resets++;
+        else falls++;
+        spawn();
+        resetFlash = .72f;
+        player.hurt = manual ? 0 : .26f;
+        sound(manual ? LOCKED : HURT);
+    }
+
+    private void markGate() {
+        markers.clear();
+        if (gates == gateCount()) return;
+        Point b = leg().b;
+        marker = new Marker(b.x(), b.y() + 6.3f, b.z(), YELLOW,
+                gates + 1 == gateCount() ? "FINISH" : String.valueOf(gates + 1));
+        markers.add(marker);
+    }
+
+    private void crossGate(Leg leg) {
+        Point b = leg.b;
+        float distance = player.dist(b.x(), b.z());
+        if (distance > 5.5f || abs(leg.along(player.x, player.z) - leg.length) > 1.5f
+                || player.y < b.y() - .8f || player.y > b.y() + 5.25f) return;
+        trace.splits.add(new Trace.Split(gates, (float)time(), b.x(), b.z()));
+        gates++;
+        markGate();
+        player.hit = .15f;
+        player.overdrive = .65f;
+        player.charge = min(1, player.charge + .32f);
+        splitFlash = .52f;
+        if (gates == gateCount()) {
+            state = Run.State.CLEARED;
+            sound(WIN);
+        } else cue(SEAL, b.x(), b.y() + 2.4f, b.z());
+    }
+
+    /** Positive when the rider leads the pace craft. */
+    public float lead() {
+        Leg leg = leg();
+        float u = gates == gateCount() ? leg.length
+                : max(0, min(leg.length, leg.along(player.x, player.z)));
+        return target() * ((leg.startDistance + u) / course.total) - (float)time();
+    }
+
+    private String hint(boolean zh) {
+        if (state == Run.State.READY) return zh ? "WASD 跑动   长按空格跳跃   Shift 突进   E 复位"
+                : "WASD Run   Hold SPACE Jump   SHIFT Burst   E Reset";
+        if (state == Run.State.CLEARED) return zh ? "穿过终点" : "Across the line";
+        if (resetFlash > 0) return zh ? "已回到上一道门" : "Back at the last gate";
+        if (wallRunning()) return zh ? "沿墙疾跑   空格蹬离" : "WALL RUN    SPACE Kick off";
+        if (grinding()) return zh ? "磁轨加速   空格跃出" : "RAIL RIDE    SPACE Dismount";
+        Leg leg = leg();
+        if (leg.along(player.x, player.z) > leg.length + 1.5f)
+            return zh ? "错过计时门   Q 转身   E 复位" : "Missed gate    Q Turn    E Reset";
+        if (leg.along(player.x, player.z) > leg.exit + 2 && gates + 1 == gateCount())
+            return zh ? "冲过终点门" : "Through the chequered gate";
+        return switch (leg.kind) {
+            case RAIL -> zh ? "对准蓝轨自动滑行，或走侧桥" : "Run onto the blue rail or take the side path";
+            case GAP -> zh ? "长按空格，在黄边自动起跳" : "Hold SPACE to jump at the yellow edge";
+            case WALL -> zh ? "沿黄墙直跑，或绕走侧桥" : "Run beside the yellow wall or take the side path";
+            case LIFT -> zh ? "直冲蓝色风口，跃上高台" : "Run straight over the blue launch fan";
+            case LOW -> zh ? "按住 C 滑过红色扫描线" : "Hold C to slide under the red scanner";
+            case ROAD -> zh ? "穿过金门   Shift 突进   E 复位" : "Gold gates    SHIFT Burst    E Reset";
+        };
+    }
+
+    @Override public Panel panel(boolean zh) {
+        int tenths = round(abs(lead()) * 10);
+        String delta = (lead() >= 0 ? (zh ? "领先 " : "LEAD ") : (zh ? "落后 " : "GAP "))
+                + tenths / 10 + "." + tenths % 10 + "s";
+        return new Panel(zh ? "计时门" : "GATES", gates + " / " + gateCount(),
+                zh ? "突进" : "BURST", player.charge,
+                state == Run.State.READY ? (zh ? "竞速" : "TIME TRIAL") : delta,
+                hint(zh), YELLOW);
+    }
+
+    @Override protected void simulate(Commands in, float dt) {
+        Runner p = player;
+        p.jumpBuffer = decay(p.jumpBuffer, dt);
+        p.coyote = decay(p.coyote, dt);
+        p.slide = decay(p.slide, dt);
+        p.slideCooldown = decay(p.slideCooldown, dt);
+        p.dash = decay(p.dash, dt);
+        p.dashCooldown = decay(p.dashCooldown, dt);
+        p.hit = decay(p.hit, dt);
+        p.hurt = decay(p.hurt, dt);
+        p.overdrive = decay(p.overdrive, dt);
+        p.landing = decay(p.landing, dt);
+        lockout = decay(lockout, dt);
+        boostLock = decay(boostLock, dt);
+        resetFlash = decay(resetFlash, dt);
+        splitFlash = decay(splitFlash, dt);
+        paceWarning = decay(paceWarning, dt);
+        boolean jump = in.jump || in.fire && !lastMouse;
+        lastMouse = in.fire;
+        if (in.transform) {
+            recover(true);
+            return;
+        }
+        if (jump) p.jumpBuffer = .14f;
+        if (p.grounded) p.coyote = .13f;
+        Leg leg = leg();
+        float px = p.x, pz = p.z;
+        if (attached != null) {
+            if (jump && attachmentTime > .11f) detach(true);
+            else ride(dt);
+        } else {
+            move(in, leg, dt);
+            catchLine(leg);
+        }
+        lastSlide = in.slide;
+
+        float distance = p.dist(px, pz);
+        p.speed = distance / dt;
+        p.travel += distance;
+        p.bank = approach(p.bank, in.strafe, dt * 9);
+        p.stride += (p.grounded ? distance : dt * 3) * 1.17f;
+        if (p.grounded && !p.low && p.dash <= 0) {
+            lastStride += distance;
+            if (lastStride > 2.68f) {
+                lastStride -= 2.68f;
+                sound(FOOT);
+            }
+        }
+        if (p.y < min(leg.a.y(), leg.b.y()) - 4.6f || p.x < 1 || p.x > width() - 1
+                || p.z < 1 || p.z > depth() - 1) {
+            recover(false);
+            return;
+        }
+        slidePose = approach(slidePose, p.low ? 1 : 0, dt * 9);
+        airPose = approach(airPose, p.grounded ? 0 : 1, dt * 6);
+        wallPose = approach(wallPose, wallRunning() ? -leg.side : 0, dt * 8);
+        p.eye = approach(p.eye, p.low ? .86f : Runner.EYE, dt * 8.7f);
+        roll = approach(roll, wallPose * 10 - 2.3f * p.bank, dt * 60);
+        if (p.speed > 5) p.charge = min(1, p.charge + dt * .086f);
+        crossGate(leg);
+        boolean behind = lead() < -.35f;
+        if (behind && !wasBehind && paceWarning <= 0) {
+            paceWarning = 7;
+            sound(HUNT);
+        }
+        wasBehind = behind;
+    }
+
+    private void move(Commands in, Leg leg, float dt) {
+        Runner p = player;
+        float norm = (float)hypot(in.forward, in.strafe);
+        float sin = (float)sin(p.yaw), cos = (float)cos(p.yaw);
+        float dx = norm > 0 ? (sin * in.forward + cos * in.strafe) / norm : sin;
+        float dz = norm > 0 ? (sin * in.strafe - cos * in.forward) / norm : -cos;
+        float u = leg.along(p.x, p.z), v = leg.side(p.x, p.z);
+        boolean scanner = leg.kind == LOW && u > leg.entry - 1.45f && u < leg.exit + .5f && abs(v) < 5;
+        boolean lift = leg.kind == LIFT && u > leg.entry - 3.6f && u <= leg.entry + .15f && abs(v) < 4.75f;
+        if (in.slide && !lastSlide && p.grounded && p.slideCooldown <= 0) {
+            p.slide = .48f;
+            p.slideCooldown = .68f;
+            p.vx = dx * max(17.6f, p.speed);
+            p.vz = dz * max(17.6f, p.speed);
+            slides++;
+            sound(SLIDE);
+        }
+        p.low = p.grounded && (scanner || p.slide > 0 || in.slide);
+        boolean slow = scanner && !in.slide && p.slide <= 0;
+        if (lift && p.grounded && boostLock <= 0 && dx * leg.dx + dz * leg.dz > .5f) {
+            float speed = max(16.2f, min(19, p.speed));
+            p.vx = leg.dx * speed; p.vz = leg.dz * speed;
+            p.vy = (float)sqrt(2 * GRAVITY * (leg.b.y() - leg.a.y() + 2.9f));
+            p.grounded = p.low = false;
+            p.jumpBuffer = p.slide = p.coyote = p.dash = 0;
+            p.overdrive = 1.2f;
+            boostLock = 1;
+            launches++;
+            sound(BOOST);
+        }
+        if (p.grounded && !scanner && (in.heldJump || in.fire) && p.speed > 3 && norm > 0) {
+            float ahead = max(.8f, p.speed * .085f);
+            float floor = course.floor(p.x + dx * ahead, p.z + dz * ahead, p.y + .9f, .12f);
+            if (floor < p.y - 1) p.jumpBuffer = .08f;
+        }
+        if (!scanner && p.jumpBuffer > 0 && p.coyote > 0) {
+            p.vy = 10.65f;
+            p.grounded = p.low = false;
+            p.jumpBuffer = p.coyote = p.slide = 0;
+            jumps++;
+            sound(JUMP);
+        }
+        if ((in.dash || in.grapple) && !slow && p.charge >= COST && p.dashCooldown <= 0) {
+            p.charge -= COST;
+            p.dash = .19f;
+            p.dashCooldown = .43f;
+            p.vx = dx * 26; p.vz = dz * 26;
+            p.slide = 0;
+            dashes++;
+            sound(DASH);
+        }
+        if (p.dash <= 0 || slow) {
+            float speed = (float)hypot(p.vx, p.vz);
+            float drag = p.slide > 0 ? 5f : p.grounded ? 22f : 4.5f;
+            float desired = p.overdrive > 0 ? 14.6f : CRUISE;
+            if (p.low && p.slide <= 0 && !scanner) desired = 8;
+            desired = max(desired, min(23, speed - drag * dt));
+            if (norm == 0 && p.slide <= 0) desired = 0;
+            if (slow) desired = min(desired, 6.4f);
+            float acc = p.slide > 0 ? 29 : p.grounded ? 103 : norm == 0 ? 20 : 50;
+            float ax = dx * desired - p.vx, az = dz * desired - p.vz;
+            float fraction = min(1, acc * dt / max(.0001f, (float)hypot(ax, az)));
+            p.vx += ax * fraction;
+            p.vz += az * fraction;
+        }
+
+        p.x += p.vx * dt; p.z += p.vz * dt;
+        float floor = course.floor(p.x, p.z, p.y + .68f, .23f);
+        p.vy -= GRAVITY * dt;
+        float next = p.y + p.vy * dt;
+        if (p.vy <= 0 && (next <= floor || p.grounded && p.y - floor < .34f)) {
+            if (!p.grounded && p.vy < -3.5f) {
+                p.landing = .17f;
+                p.charge = min(1, p.charge + .14f);
+                sound(LAND);
+            }
+            p.y = floor;
+            p.vy = 0;
+            p.grounded = true;
+        } else {
+            p.y = next;
+            p.grounded = false;
+        }
+    }
+
+    private void catchLine(Leg leg) {
+        if (lockout > 0 || leg.kind != RAIL && leg.kind != WALL) return;
+        Runner p = player;
+        float u = leg.along(p.x, p.z), v = leg.side(p.x, p.z);
+        if (u < leg.entry || u >= leg.exit - 1 || abs(v) > 2.05f) return;
+        float high = p.y - leg.y(u);
+        if (high < -1.35f || high > 2.35f || p.vx * leg.dx + p.vz * leg.dz < 3.5f) return;
+        attached = leg;
+        attachmentTime = 0;
+        p.jumpBuffer = p.slide = p.dash = p.coyote = 0;
+        p.grounded = p.low = false;
+        if (leg.kind == RAIL) { rides++; sound(GRAPPLE); }
+        else { walls++; sound(PARRY); }
+    }
+
+    private void ride(float dt) {
+        Runner p = player;
+        Leg leg = attached;
+        attachmentTime += dt;
+        float speed = grinding() ? min(26.5f, 21 + 6 * attachmentTime) : 19.5f;
+        float u = leg.along(p.x, p.z) + speed * dt;
+        float v = approach(leg.side(p.x, p.z), grinding() ? 0 : -leg.side * .83f, 14 * dt);
+        p.x = leg.x(u, v);
+        p.z = leg.z(u, v);
+        p.y = approach(p.y, leg.y(u) + (grinding() ? .5f : 1.12f), dt * 8);
+        p.vx = leg.dx * speed; p.vz = leg.dz * speed;
+        p.vy = leg.slope * speed;
+        p.charge = min(1, p.charge + .32f * dt);
+        if (u >= leg.exit) detach(false);
+    }
+
+    private void detach(boolean jump) {
+        Runner p = player;
+        Leg leg = attached;
+        if (jump) {
+            p.vy = 10;
+            if (wallRunning()) {
+                p.vx -= leg.dz * leg.side * 5;
+                p.vz += leg.dx * leg.side * 5;
+            }
+            p.jumpBuffer = 0;
+            jumps++;
+            sound(JUMP);
+        } else p.vy = -.8f;
+        p.overdrive = .64f;
+        attached = null;
+        lockout = .38f;
+    }
+
+    @Override public void scenery(InkMesh m, Consumer<InkMesh> flush) { harbor.staticWorld(m, flush); }
+    @Override public void actors(InkMesh m, float time) { harbor.draw(m, this, time, splitFlash, resetFlash); }
+    @Override public void hands(InkMesh m, float time, float sx, float sy) {
+        gloves.draw(m, player, time, sx, sy, slidePose, airPose, wallPose, grinding());
+    }
+}
