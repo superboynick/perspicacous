@@ -2,6 +2,7 @@
 *.java text eol=lf
 *.maze text eol=lf
 *.txt text eol=lf
+versus/**/*.tsv text eol=lf
 *.md text eol=lf
 *.frag text eol=lf
 *.vert text eol=lf

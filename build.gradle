@@ -141,3 +141,4 @@ tasks.register('classroomZip', Zip) {
 
 // The workshop launches separately. Its classes and fonts never enter the campaign JAR.
 apply from: 'workshop/workshop.gradle'
+apply from: 'versus/versus.gradle'

@@ -1,0 +1,75 @@
+// The split-screen player shares the original courses, without touching the
+// single-player JAR, editor, profile or score files.
+sourceSets {
+    versus {
+        java.srcDir 'versus/src/main/java'
+        resources.srcDir 'versus/src/main/resources'
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    versusTest {
+        java.srcDir 'versus/src/test/java'
+        compileClasspath += sourceSets.versus.output + sourceSets.main.output + sourceSets.test.output
+        runtimeClasspath += sourceSets.versus.output + sourceSets.main.output + sourceSets.test.output
+    }
+}
+configurations {
+    versusImplementation.extendsFrom implementation
+    versusRuntimeOnly.extendsFrom runtimeOnly
+    versusTestImplementation.extendsFrom versusImplementation
+    versusTestRuntimeOnly.extendsFrom versusRuntimeOnly
+}
+
+tasks.register('versusJar', Jar) {
+    group = 'distribution'
+    description = 'Build the independent split-screen player.'
+    archiveBaseName = 'versus'
+    from sourceSets.versus.output
+    from('src/main/resources') { include 'fonts/notosanssc-OFL.txt' }
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+    manifest { attributes 'Main-Class': 'bell.Versus' }
+}
+tasks.register('versus', JavaExec) {
+    group = 'application'
+    description = 'Race a second player at the same time or compare two runs side by side.'
+    dependsOn versusClasses
+    classpath = sourceSets.versus.runtimeClasspath
+    mainClass = 'bell.Versus'
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+}
+
+def checks = ['TwinRaceChecks','TwinKeysChecks','TwinAudioChecks','TwinChecks']
+checks.each { item ->
+    tasks.register("versus" + item, JavaExec) {
+        group = 'verification'
+        dependsOn versusTestClasses
+        classpath = sourceSets.versusTest.runtimeClasspath
+        mainClass = "bell." + item
+        maxHeapSize = '288m'
+        systemProperty 'java.awt.headless', 'true'
+    }
+}
+tasks.register('checkVersus') {
+    group = 'verification'
+    description = 'Check two clocks, two key banks and verified recordings on all 18 courses.'
+    dependsOn checks.collect { "versus" + it }
+    dependsOn 'versusRelay'
+}
+tasks.register('versusRelay', JavaExec) {
+    group = 'verification'
+    description = 'Play back both sets of literal key changes and check every tape byte.'
+    dependsOn versusTestClasses
+    classpath = sourceSets.versusTest.runtimeClasspath
+    mainClass = 'bell.ReplayKeys'
+    args 'versus/src/main/resources/versus/Relay', '--full'
+}
+tasks.register('verifyVersus', JavaExec) {
+    group = 'verification'
+    description = 'Check the split-screen desktop application in a hidden OpenGL window.'
+    dependsOn versusTestClasses
+    classpath = sourceSets.versusTest.runtimeClasspath
+    mainClass = 'bell.TwinJourney'
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+    args providers.gradleProperty('twinReport').orElse('build/versus-report').get()
+}
