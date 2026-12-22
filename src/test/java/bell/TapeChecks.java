@@ -1,5 +1,6 @@
 package bell;
 
+import bell.breakline.Breakline;
 import bell.breakline.BreaklinePilot;
 import bell.game.Commands;
 import bell.game.Cue;
@@ -246,6 +247,40 @@ public final class TapeChecks {
         return bytes;
     }
 
+    /** Recorded on 72c9f81. Holding jump from tick 300 missed the first landing.
+     * This file includes the recovery and the rest of a real finished run. */
+    private static void oldHarborJump(Path home) throws IOException {
+        Path file=Tape.path(home,200);
+        check(ByteBuffer.wrap(Files.readAllBytes(file)).getInt(4)==2,"New course saved old jump physics");
+        byte[] original;
+        try(var in=TapeChecks.class.getResourceAsStream("/legacy/port-early-jump.ctape")) {
+            check(in!=null,"Missing legacy recording");
+            original=in.readAllBytes();
+        }
+        Files.write(file,original);
+        Tape classic=Tape.load(home,200);
+        check(classic!=null && classic.ticks()==1611,"Legacy recording rejected");
+        Tape.Player replay=classic.player();
+        for(int i=0;i<2;i++) {
+            replay.seek(2);
+            replay.seek(classic.duration());
+            check(replay.valid() && replay.session().state()==Run.State.CLEARED
+                    && ((Breakline)replay.session().other).falls==1,"Legacy landing or recovery changed");
+        }
+        check(classic.save(home) && Arrays.equals(Files.readAllBytes(file),original),
+                "Resaving a legacy recording changed the simulation version");
+        // The same controls now clear the gap. Replaying the original record
+        // with the new rules should correctly detect a different route.
+        ByteBuffer.wrap(original).putInt(4,2);
+        Files.write(file,seal(original));
+        Tape revised=Tape.load(home,200);
+        check(revised!=null,"New simulation version rejected");
+        replay=revised.player();
+        replay.seek(revised.duration());
+        check(!replay.valid() && ((Breakline)replay.session().other).falls==0,
+                "Updated physics did not protect the early held jump");
+    }
+
     private static void malformed(Path home) throws IOException {
         byte[] good=Files.readAllBytes(Tape.path(home,0));
         invalidFile(home,1,good);
@@ -276,6 +311,7 @@ public final class TapeChecks {
             try {
                 check(Tape.load(home,0)==null && !Files.exists(Tape.path(home,0).getParent()),"Empty profile changed");
                 for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<Catalog.COUNTS[m];i++)roundTrip(home,m,i);
+                oldHarborJump(home);
                 edgeInputs(home);
                 timeLimit(home);
                 malformed(home);

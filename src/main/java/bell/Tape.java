@@ -1,5 +1,6 @@
 package bell;
 
+import bell.breakline.Breakline;
 import bell.game.Commands;
 import bell.game.Run;
 import bell.game.Trace;
@@ -27,8 +28,9 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
  */
 public final class Tape {
     private static final int MAGIC = 0x43544150; // CTAP
-    // Increment when a change to the simulation invalidates older inputs.
-    private static final int VERSION = 1;
+    // Version 2 keeps the file layout. Only Breakline's held jump changed.
+    // Old tapes must replay their original falls, even after a backward seek.
+    private static final int ORIGINAL = 1, VERSION = 2;
     private static final int SKIP = 1 << 10;
     private static final int FRAME_BYTES = 18, SKIP_BYTES = 10;
     private static final int HEADER_BYTES = 36, SPLIT_BYTES = 16, FOOTER_BYTES = 4;
@@ -36,14 +38,15 @@ public final class Tape {
     private static final int MAX_INPUT = (FRAME_BYTES + SKIP_BYTES) * MAX_TICKS;
     private static final int MAX_FILE = HEADER_BYTES + MAX_SPLITS * SPLIT_BYTES + MAX_INPUT + FOOTER_BYTES;
 
-    private final int key, ticks, routeStamp;
+    private final int version, key, ticks, routeStamp;
     private final double duration;
     private final Run.State state;
     private final List<Trace.Split> splits;
     private final ByteBuffer input;
 
-    private Tape(int key, int ticks, double duration, Run.State state, List<Trace.Split> splits,
+    private Tape(int version, int key, int ticks, double duration, Run.State state, List<Trace.Split> splits,
                  int routeStamp, ByteBuffer input) {
+        this.version = version;
         this.key = key;
         this.ticks = ticks;
         this.duration = duration;
@@ -160,7 +163,8 @@ public final class Tape {
         public Tape finish(Session s) {
             if (closed || data == null || !s.ended() || key != s.key() || count != tick(s)
                     || count / (double)Run.HZ + skipped != s.time() || s.trace.splits.size() > MAX_SPLITS) return null;
-            Tape result = new Tape(key, count, s.time(), s.state(), s.trace.splits, stamp(s.trace), data.flip());
+            int version = s.mode == Session.PORT ? VERSION : ORIGINAL;
+            Tape result = new Tape(version, key, count, s.time(), s.state(), s.trace.splits, stamp(s.trace), data.flip());
             stop();
             return result;
         }
@@ -189,6 +193,7 @@ public final class Tape {
 
         private void rewind() {
             session = Catalog.start(tape.mode(), tape.index());
+            if (tape.version == ORIGINAL && session.other instanceof Breakline race) race.useLegacyJumps();
             frame = checkedSplits = 0;
             head = skipped = 0;
             valid = true;
@@ -285,7 +290,7 @@ public final class Tape {
         if (state != Run.State.CLEARED || splits.isEmpty()) return false;
         int size = HEADER_BYTES + splits.size() * SPLIT_BYTES + input.remaining() + FOOTER_BYTES;
         ByteBuffer out = ByteBuffer.allocate(size);
-        out.putInt(MAGIC).putInt(VERSION).putInt(Run.HZ).putInt(key).putInt(ticks);
+        out.putInt(MAGIC).putInt(version).putInt(Run.HZ).putInt(key).putInt(ticks);
         out.putDouble(duration).putInt(routeStamp).putInt(splits.size());
         for (Trace.Split s : splits) out.putInt(s.seal()).putFloat(s.time()).putFloat(s.x()).putFloat(s.z());
         out.put(input.duplicate());
@@ -340,7 +345,9 @@ public final class Tape {
             ByteBuffer source = ByteBuffer.wrap(bytes);
             if (checksum(bytes, length) != source.getInt(length)) return null;
             source.limit(length);
-            if (source.getInt() != MAGIC || source.getInt() != VERSION
+            if (source.getInt() != MAGIC) return null;
+            int version = source.getInt();
+            if ((version != ORIGINAL && version != VERSION)
                     || source.getInt() != Run.HZ || source.getInt() != key) return null;
             int ticks = source.getInt();
             double duration = source.getDouble();
@@ -361,7 +368,7 @@ public final class Tape {
             }
             ByteBuffer input = source.slice();
             if (!verifyInput(source, ticks, duration)) return null;
-            return new Tape(key, ticks, duration, Run.State.CLEARED, splits, stamp, input);
+            return new Tape(version, key, ticks, duration, Run.State.CLEARED, splits, stamp, input);
         } catch (BufferUnderflowException e) {
             return null;
         }

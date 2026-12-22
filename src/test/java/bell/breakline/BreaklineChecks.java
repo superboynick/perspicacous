@@ -12,7 +12,14 @@ import static java.lang.Math.*;
 public final class BreaklineChecks {
     private BreaklineChecks() {}
 
-    public static void main(String[] args) { run(); }
+    public static void main(String[] args) {
+        run();
+        if (args.length>0 && args[0].equals("--jump-sweep")) {
+            int samples=0;
+            for (int index=0;index<Breakline.COUNT;index++) samples+=checkGaps(index,true);
+            System.out.printf("Checked %d jump timings on all gaps with running, sliding and bursts.%n",samples);
+        }
+    }
 
     public static void run() {
         int variants=0, checkpoints=0;
@@ -31,6 +38,7 @@ public final class BreaklineChecks {
             checkRoute(index,0,KEYS);
             checkRestarts(index,false);
             checkRestarts(index,true);
+            checkGaps(index,false);
             checkpoints+=course.legs.size();
         }
         checkMiss(false);
@@ -39,8 +47,10 @@ public final class BreaklineChecks {
         checkDismount(1);
         checkDismount(2);
         checkEdges();
+        checkFirstJump(false);
+        checkFirstJump(true);
         System.out.printf("Breakline passed %d route combinations at both speeds, %d keyboard runs, " +
-                "%d checkpoint starts on both lines, missed gates, turns, drops and dismounts.%n",
+                "%d checkpoint starts on both lines, 762 held jumps, missed gates, turns, drops and dismounts.%n",
                 variants,Breakline.COUNT,checkpoints);
     }
 
@@ -265,5 +275,87 @@ public final class BreaklineChecks {
         require(r,r.jumps==1 && r.player.vy>9,"late jump buffer");
         while (r.gates==1 && r.ticks<8*Run.HZ) r.advance(in);
         require(r,r.gates==2 && r.falls==0 && r.jumps==1,"held mouse jump failed");
+    }
+
+    /** Walk straight from the title card. Press on every tick through the
+     * coyote window. In particular, ticks 270..319 used to land in the sea. */
+    private static void checkFirstJump(boolean mouse) {
+        for (int press=0;press<=380;press++) {
+            Breakline r=new Breakline(0);
+            Commands in=new Commands();
+            in.forward=1;
+            while (r.gates<2 && r.ticks<5*Run.HZ && r.falls==0) {
+                in.fire=mouse && r.ticks>=press;
+                in.heldJump=!mouse && r.ticks>=press;
+                in.jump=!mouse && r.ticks==press;
+                r.advance(in);
+            }
+            require(r,r.gates==2 && r.falls==0,"missed first gap from press "+press);
+            if (press>=270 && press<=319) require(r,r.jumps==1,"extra takeoff");
+        }
+        // A tap still launches immediately. Letting go cancels the carry.
+        // Pressing again in midair cannot arm it a second time.
+        Breakline r=new Breakline(0);
+        Commands in=new Commands();
+        in.forward=1;
+        while (r.ticks<520 && r.falls==0) {
+            int t=r.ticks;
+            boolean held=t>=300 && t<306 || t>=335;
+            in.fire=mouse && held;
+            in.heldJump=!mouse && held;
+            in.jump=!mouse && (t==300 || t==335);
+            r.advance(in);
+            if (t==300) require(r,r.player.vy>10 && !r.player.grounded,"tap was delayed");
+        }
+        require(r,r.falls==1 && r.jumps==1,"midair press gave a second jump");
+    }
+
+    /** Return to each real checkpoint between tries. The exhaustive sweep
+     * tests every takeoff tick, from spawn until 14 ticks past the edge. */
+    private static int checkGaps(int index, boolean full) {
+        BreaklinePilot pilot=new BreaklinePilot(index,0,COAST);
+        Breakline r=pilot.run;
+        // -2 slides on approach. -1 runs. The other values are dash ticks.
+        int[] approaches=full?new int[]{-2,-1,0,12,24,36,48,60,72,84,96,108,120,132}:new int[]{-2,-1,0,60,120};
+        int samples=0;
+        for (int gate=0;gate<r.gateCount();gate++) {
+            Leg leg=r.course.legs.get(gate);
+            if (leg.kind!=Kind.GAP) continue;
+            int before=r.ticks;
+            while (r.gates<gate && r.ticks-before<60*Run.HZ) pilot.step();
+            require(r,r.gates==gate && r.falls==0,"did not reach gap");
+            for (int burst:approaches) {
+                int edge=attemptGap(r,leg,burst,-1);
+                for (int press=0;press<=edge+14;press+=full?1:17) {
+                    attemptGap(r,leg,burst,press);
+                    samples++;
+                }
+            }
+        }
+        return samples;
+    }
+
+    /** A negative press measures the edge time without jumping. */
+    private static int attemptGap(Breakline r, Leg leg, int burst, int press) {
+        Commands in=new Commands();
+        int gate=r.gates;
+        r.events.clear();
+        in.transform=true;
+        r.advance(in);
+        in.forward=1;
+        for (int t=0;t<3*Run.HZ;t++) {
+            in.dash=t==burst;
+            in.slide=burst==-2 && t==29;
+            in.jump=t==press;
+            in.heldJump=press>=0 && t>=press;
+            r.advance(in);
+            if (r.falls!=0 || r.gates!=gate) break;
+            float u=leg.along(r.player.x,r.player.z);
+            if (press<0 && u>leg.entry+.23f) return t;
+            // A late burst can clear the next arch while still in the air.
+            // Stop above the far deck, before that gate.
+            if (press>=0 && u>leg.exit+1 && r.player.y>=leg.b.y()) return t;
+        }
+        throw new AssertionError(r.title(false)+" gate "+gate+" burst "+burst+" press "+press);
     }
 }

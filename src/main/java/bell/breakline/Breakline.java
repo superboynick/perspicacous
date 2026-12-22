@@ -24,6 +24,7 @@ public final class Breakline extends Alternative {
     public static final int COUNT = 6;
     static final int YELLOW = 0xffd024, CYAN = 0x43edff, DANGER = 0xff472b;
     static final float CRUISE = 12.3f, GRAVITY = 28, COST = .5f;
+    private static final float DECK_MARGIN = .23f, STEP_HEIGHT = .68f, JUMP_SPEED = 10.65f;
     final Course course;
     private final Harbor harbor;
     private final SprintGloves gloves = new SprintGloves();
@@ -33,6 +34,7 @@ public final class Breakline extends Alternative {
     private float attachmentTime, lockout, boostLock, lastStride;
     private float resetFlash, splitFlash, paceWarning, slidePose, airPose, wallPose;
     private boolean lastSlide, lastMouse, wasBehind;
+    private boolean legacyJumps, heldTakeoff;
 
     public Breakline(int index) {
         super(index);
@@ -52,6 +54,9 @@ public final class Breakline extends Alternative {
     public int gateCount() { return course.legs.size(); }
     public boolean grinding() { return attached != null && attached.kind == RAIL; }
     public boolean wallRunning() { return attached != null && attached.kind == WALL; }
+
+    /** Keep recordings made before held jumps could carry across a yellow edge. */
+    public void useLegacyJumps() { legacyJumps = true; }
 
     private Leg leg() { return course.legs.get(min(gates, gateCount() - 1)); }
     private static float decay(float t, float dt) { return max(0, t - dt); }
@@ -74,6 +79,7 @@ public final class Breakline extends Alternative {
         p.eye = Runner.EYE;
         p.charge = max(COST, p.charge);
         attached = null;
+        heldTakeoff = false;
         lockout = boostLock = attachmentTime = 0;
         slidePose = airPose = wallPose = 0;
     }
@@ -265,13 +271,16 @@ public final class Breakline extends Alternative {
             launches++;
             sound(BOOST);
         }
-        if (p.grounded && !scanner && (in.heldJump || in.fire) && p.speed > 3 && norm > 0) {
+        boolean held = in.heldJump || in.fire;
+        if (!held || p.grounded) heldTakeoff = false;
+        if (p.grounded && !scanner && held && p.speed > 3 && norm > 0) {
             float ahead = max(.8f, p.speed * .085f);
             float floor = course.floor(p.x + dx * ahead, p.z + dz * ahead, p.y + .9f, .12f);
             if (floor < p.y - 3) p.jumpBuffer = .08f;
         }
         if (!scanner && p.jumpBuffer > 0 && p.coyote > 0) {
-            p.vy = 10.65f;
+            heldTakeoff = !legacyJumps && held && p.grounded && leg.kind == GAP && u < leg.entry;
+            p.vy = JUMP_SPEED;
             p.grounded = p.low = false;
             p.jumpBuffer = p.coyote = p.slide = 0;
             jumps++;
@@ -286,23 +295,12 @@ public final class Breakline extends Alternative {
             dashes++;
             sound(DASH);
         }
-        if (p.dash <= 0 || slow) {
-            float speed = (float)hypot(p.vx, p.vz);
-            float drag = p.slide > 0 ? 5f : p.grounded ? 22f : 4.5f;
-            float desired = p.overdrive > 0 ? 14.6f : CRUISE;
-            if (p.low && p.slide <= 0 && !scanner) desired = 8;
-            desired = max(desired, min(23, speed - drag * dt));
-            if (norm == 0 && p.slide <= 0) desired = 0;
-            if (slow) desired = min(desired, 6.4f);
-            float acc = p.slide > 0 ? 29 : p.grounded ? 103 : norm == 0 ? 20 : 50;
-            float ax = dx * desired - p.vx, az = dz * desired - p.vz;
-            float fraction = min(1, acc * dt / max(.0001f, (float)hypot(ax, az)));
-            p.vx += ax * fraction;
-            p.vz += az * fraction;
+        horizontal(p, dx, dz, norm, scanner, slow, dt);
+        if (heldTakeoff && leg.along(p.x, p.z) > leg.entry + DECK_MARGIN) {
+            heldTakeoff = false;
+            if (norm > 0 && dx * leg.dx + dz * leg.dz > .7f) carryAtEdge(leg, dx, dz, dt);
         }
-
-        p.x += p.vx * dt; p.z += p.vz * dt;
-        float floor = course.floor(p.x, p.z, p.y + .68f, .23f);
+        float floor = course.floor(p.x, p.z, p.y + STEP_HEIGHT, DECK_MARGIN);
         p.vy -= GRAVITY * dt;
         float next = p.y + p.vy * dt;
         if (p.vy <= 0 && (next <= floor || p.grounded && p.y - floor < .34f)) {
@@ -318,6 +316,57 @@ public final class Breakline extends Alternative {
             p.y = next;
             p.grounded = false;
         }
+    }
+
+    private static void horizontal(Runner p, float dx, float dz, float norm, boolean scanner, boolean slow, float dt) {
+        if (p.dash <= 0 || slow) {
+            float speed = (float)hypot(p.vx, p.vz);
+            float drag = p.slide > 0 ? 5f : p.grounded ? 22f : 4.5f;
+            float desired = p.overdrive > 0 ? 14.6f : CRUISE;
+            if (p.low && p.slide <= 0 && !scanner) desired = 8;
+            desired = max(desired, min(23, speed - drag * dt));
+            if (norm == 0 && p.slide <= 0) desired = 0;
+            if (slow) desired = min(desired, 6.4f);
+            float acc = p.slide > 0 ? 29 : p.grounded ? 103 : norm == 0 ? 20 : 50;
+            float ax = dx * desired - p.vx, az = dz * desired - p.vz;
+            float fraction = min(1, acc * dt / max(.0001f, (float)hypot(ax, az)));
+            p.vx += ax * fraction;
+            p.vz += az * fraction;
+        }
+        p.x += p.vx * dt; p.z += p.vz * dt;
+    }
+
+    /** A slightly early jump can still be airborne when the automatic jump
+     * would normally fire. At the lip only, extend a short arc just enough to
+     * land. Predict the foot height before the landing tick (the floor test
+     * runs before gravity). Taps and jumps that already reach keep their arc. */
+    private void carryAtEdge(Leg leg, float dx, float dz, float dt) {
+        Runner p = player;
+        if (p.vx * leg.dx + p.vz * leg.dz < 8 || !onDeck(leg, leg.entry, p, leg.a.y())) return;
+        // A burst or a slide can expire in mid-flight. Use the same drag and
+        // steering as the runner, advancing only a private estimate of X/Z.
+        Runner flight = new Runner(p.x, p.z);
+        flight.grounded = false;
+        flight.vx = p.vx; flight.vz = p.vz;
+        flight.dash = p.dash; flight.overdrive = p.overdrive;
+        int steps = 0;
+        while (leg.along(flight.x, flight.z) < leg.exit - DECK_MARGIN) {
+            if (++steps > Run.HZ) return;
+            flight.dash = decay(flight.dash, dt);
+            flight.overdrive = decay(flight.overdrive, dt);
+            horizontal(flight, dx, dz, 1, false, false, dt);
+        }
+        if (steps == 0 || !onDeck(leg, leg.exit, flight, leg.b.y())) return;
+        float t = steps * dt;
+        float drop = .5f * GRAVITY * (t + dt);
+        if (p.y + (p.vy - drop) * t < leg.b.y() - STEP_HEIGHT) {
+            p.vy = min(JUMP_SPEED, (leg.b.y() - p.y) / t + drop + .5f);
+        }
+    }
+
+    private boolean onDeck(Leg leg, float u, Runner pose, float height) {
+        float side = leg.side(pose.x, pose.z);
+        return course.floor(leg.x(u, side), leg.z(u, side), height + STEP_HEIGHT, DECK_MARGIN) == height;
     }
 
     private void catchLine(Leg leg) {

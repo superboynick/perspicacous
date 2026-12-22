@@ -45,6 +45,19 @@
 
 在仓库根目录用 JDK 17 运行 `./gradlew verifyGame`，Windows 可使用 `.\gradlew.bat verifyGame`。[BreaklineChecks](../src/test/java/bell/breakline/BreaklineChecks.java) 会把每个分岔的选择独立组合，得到 62 条路线，每条分别测试有突进和无突进两种跑法。它还会测试六次纯键盘通关、63 个可复位位置的内外线慢速重启、漏门折返、越序过门、主动跌落和蹬离磁轨及墙面。
 
+### 提前起跳测试
+
+在晨风栈道一直向前跑，起步后 2.25 到 2.66 秒之间开始长按跳跃，第一跳可能刚好在缺口上方失去高度。现在只要持续按住空格或鼠标左键，角色越过黄色边沿时就会预测落点。若按当前速度和方向会差一点才够到对岸，游戏会延长本次腾空。松开后再按、跳向侧边、已经能落稳的跳跃都保持原有规则。
+
+普通测试覆盖首关前 381 个模拟步各自开始长按空格或左键，共 762 次。要逐步检查全部 11 处缺口，在 Windows 用下面两行运行。它会从复位点起步，分别测试普通奔跑、滑铲和不同冲刺时机。
+
+```powershell
+.\gradlew.bat testClasses installDist
+java -cp "build/classes/java/test;build/install/cutline/lib/*" bell.breakline.BreaklineChecks --jump-sweep
+```
+
+旧版录像按原始规则播放。[这局录制](../src/test/resources/legacy/port-early-jump.ctape)来自提交 `72c9f81`。自动驾驶器在第 300 步开始长按，掉落一次，恢复后跑完六道门。[回放测试](../src/test/java/bell/TapeChecks.java)要求新版本能重现这次掉落，倒带后仍然正确。新开一局会用新的起跳保护。
+
 ## 代码导览
 
 - [Course.java](../src/main/java/bell/breakline/Course.java) 定义手工放置的三维路段。沿程距离和横向偏移共同确定落脚点。同一平面坐标可有多层路面，脚下查询只接受当前可及的高度。
