@@ -10,6 +10,9 @@ import static java.lang.Math.*;
 
 /** Scouts shoot, rams lunge and armoured relays fire a spread of three pulses. */
 final class Swarm {
+    static final float RAM_SPEED=22f, RAM_RANGE=1.55f, RAM_TIME=.52f;
+    static final float PULSE_RANGE=.6f, PULSE_TIME=3f, SPREAD=.145f;
+
     static final class Drone {
         final int id, type;
         final float baseX, baseZ, hover;
@@ -36,7 +39,7 @@ final class Swarm {
     }
 
     static final class Pulse {
-        float x,y,z, vx,vy,vz, life=3f;
+        float x,y,z, vx,vy,vz, life=PULSE_TIME;
     }
 
     private final Whiteout game;
@@ -80,11 +83,11 @@ final class Swarm {
                 d.warn=max(0,d.warn-dt);
                 if (d.warn==0) {
                     if (d.type==2) {
-                        d.charge=.52f;
+                        d.charge=RAM_TIME;
                         d.retreat=1.25f;
                     } else {
                         pulse(d,0);
-                        if (d.type==3) { pulse(d,-.145f); pulse(d,.145f); }
+                        if (d.type==3) { pulse(d,-SPREAD); pulse(d,SPREAD); }
                     }
                     d.wait=1.54f-.095f*game.index;
                     game.emit(Kind.STRIKE,d.x,d.y,d.z);
@@ -127,7 +130,7 @@ final class Swarm {
                 continue;
             }
             b.x=x; b.y=y; b.z=z;
-            if (p.dist(x,z)<.6f && y>p.y-.15f && y<p.y+p.height()+.15f) {
+            if (p.dist(x,z)<PULSE_RANGE && y>p.y-.15f && y<p.y+p.height()+.15f) {
                 damage(x-b.vx,z-b.vz);
                 pulses.remove(i);
             }
@@ -149,24 +152,29 @@ final class Swarm {
 
     private void swoop(Drone d,float dt,float distance) {
         d.charge=max(0,d.charge-dt);
-        if (distance<1.55f && abs(d.y-p.y-.85f)<1.65f && open(d)) {
+        if (distance<RAM_RANGE && abs(d.y-p.y-.85f)<1.65f && open(d)) {
             damage(d.x,d.z);
             d.charge=0;
             return;
         }
-        fly(d,d.aimX,d.aimZ,dt*22f);
+        fly(d,d.aimX,d.aimZ,dt*RAM_SPEED);
         if (hypot(d.x-d.aimX,d.z-d.aimZ)<.15) d.charge=0;
     }
 
     private void pulse(Drone d,float angle) {
         Pulse b=new Pulse();
+        aim(b,d,angle,game.index);
+        pulses.add(b);
+    }
+
+    /** The warning follows exactly the same frozen aim point and spread. */
+    static void aim(Pulse b,Drone d,float angle,int course) {
         b.x=d.x; b.y=d.y; b.z=d.z;
         float dx=d.aimX-d.x, dy=d.aimY-d.y, dz=d.aimZ-d.z;
-        float speed=(16.5f+game.index*.8f)/max(.01f,(float)sqrt(dx*dx+dy*dy+dz*dz));
+        float speed=(16.5f+course*.8f)/max(.01f,(float)sqrt(dx*dx+dy*dy+dz*dz));
         b.vx=speed*(float)(dx*cos(angle)-dz*sin(angle));
         b.vz=speed*(float)(dz*cos(angle)+dx*sin(angle));
         b.vy=dy*speed;
-        pulses.add(b);
     }
 
     private void damage(float x,float z) {

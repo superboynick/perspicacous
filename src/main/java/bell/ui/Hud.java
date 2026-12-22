@@ -2,6 +2,8 @@ package bell.ui;
 
 import bell.*;
 import bell.game.*;
+import bell.whiteout.CombatOverlay;
+import bell.whiteout.Whiteout;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.Vector3;
 
@@ -14,6 +16,7 @@ import static java.lang.Math.*;
 public final class Hud {
     private final Canvas c;
     private final RouteMap map;
+    private final CombatOverlay snow=new CombatOverlay();
     private final Vector3 projection=new Vector3();
     private PerspectiveCamera camera;
     private Cutline a;
@@ -219,11 +222,8 @@ public final class Hud {
         c.slash(x-9,y+4,251,9,2,BLACK,.9f);
         c.slash(x-7,y+5,245*max(0,min(1,charge)),6,1,color,1);
         if(game.mode==PORT)c.slash(x+113,y+3,4,10,2,BLACK,1);
-        if(game.mode==SNOW){
-            c.slash(c.right-256,y-43,219,50,9,BLACK,.93f);
-            c.text(LABEL,panel.weapon(),c.right-53,y-20,24,WHITE,RIGHT,181);
-            c.slash(c.right-263,y-43,7,50,9,accent,1);
-        }
+        if(game.other instanceof Whiteout alpine)
+            snow.draw(c,alpine,camera.fieldOfView,panel.weapon(),zh);
         float right=c.right-38,base=y-(game.mode==SNOW?56:0);
         c.slash(right-138,base-33,134,34,7,BLACK,.82f);
         c.text(MONO,String.valueOf(round(p.speed)),right-59,base-18,21,accent,RIGHT,64);

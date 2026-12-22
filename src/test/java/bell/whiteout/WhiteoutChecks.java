@@ -91,6 +91,97 @@ public final class WhiteoutChecks {
         check(g.count()==0 && count(g,Cue.Kind.IMPACT)==1,"shot passed through overhead timber");
     }
 
+    private static void feedback() {
+        CombatSight sight=new CombatSight();
+        Whiteout g=new Whiteout(0);
+        Commands c=new Commands();
+        sight.scan(g,71,16/9f);
+        check(sight.shot && sight.hurl,"first target should allow both actions");
+        g.player.look(.18f,0);
+        sight.scan(g,71,16/9f);
+        check(!sight.shot && sight.hurl,"a throw has a wider cone");
+        g.player.look(-.18f,0);
+        check(g.events.isEmpty() && g.ticks==0 && g.magnet.ammo==3,"preview changed the game");
+        c.grapple=true;
+        ticks(g,c,10);
+        sight.scan(g,71,16/9f);
+        check(sight.state==CombatSight.State.THROWN && !sight.shot && !sight.hurl,"in-flight cue");
+        ticks(g,c,45);
+        sight.scan(g,71,16/9f);
+        check(sight.state==CombatSight.State.INBOUND && g.magnet.takedowns==1,"return cue");
+        ticks(g,c,45);
+        sight.scan(g,71,16/9f);
+        check(sight.state==CombatSight.State.LOADED && g.magnet.catches==1,"catch cue");
+
+        g=new Whiteout(3);
+        sight.scan(g,71,16/9f);
+        check(!sight.shot && !sight.hurl,"aim cue should respect overhead timber");
+
+        g=new Whiteout(0);
+        c.turn=c.fire=true;
+        ticks(g,c,62);
+        c.clear();
+        sight.scan(g,71,16/9f);
+        check(sight.state==CombatSight.State.EMPTY && !sight.shot,"dry weapon cue");
+        check(sight.danger>0 && sight.down>.9f,"the scout behind should be winding up");
+        c.grapple=true;
+        ticks(g,c,98);
+        sight.scan(g,71,16/9f);
+        check(sight.state==CombatSight.State.REISSUE,"glove reissue cue");
+        ticks(g,c,8);
+        sight.scan(g,71,16/9f);
+        check(sight.danger>0 && !g.swarm.pulses.isEmpty(),"warning lost when the scout fired");
+        c.strafe=1;
+        ticks(g,c,25);
+        sight.scan(g,71,16/9f);
+        check(sight.danger==0,"stale warning after a dodge");
+    }
+
+    private static void threats() {
+        CombatSight sight=new CombatSight();
+        Whiteout g=new Whiteout(0);
+        Runner p=g.player;
+        Swarm.Drone ram=g.swarm.drones.get(2);
+        ram.x=ram.aimX=p.x;
+        ram.aimZ=p.z;
+        ram.z=p.z-5;
+        ram.y=p.eyeY();
+        ram.charge=Swarm.RAM_TIME;
+        g.magnet.mode=g.magnet.ammo=0;
+        sight.scan(g,71,16/9f);
+        check(sight.shot && !sight.hurl && sight.danger==0,"close pulse on visible ram");
+        p.look((float)PI,0);
+        sight.scan(g,71,16/9f);
+        check(!sight.shot && sight.danger>0 && sight.down>.99f,"unseen ram");
+        ram.charge=.02f;
+        sight.scan(g,71,16/9f);
+        check(sight.danger==0,"ram cannot reach the player");
+
+        // A spread shot can still hit with one side pulse after a small dodge.
+        Swarm.Drone heavy=new Swarm.Drone(9,new Valley.Nest(p.x,p.z-7,3,2.55f),g.valley);
+        g.swarm.drones.add(heavy);
+        heavy.y=heavy.aimY=p.eyeY();
+        heavy.aimX=p.x+7*(float)tan(Swarm.SPREAD);
+        heavy.aimZ=p.z;
+        heavy.warn=.36f;
+        sight.scan(g,71,16/9f);
+        check(sight.danger>0,"ignored outer pulse");
+        p.low=true;
+        sight.scan(g,71,16/9f);
+        check(sight.danger==0,"slide beneath outer pulse");
+
+        g=new Whiteout(3);
+        p=g.player;
+        p.look((float)PI,0);
+        Swarm.Drone scout=g.swarm.drones.get(0);
+        scout.aimX=p.x;
+        scout.aimY=p.eyeY();
+        scout.aimZ=p.z;
+        scout.warn=.1f;
+        sight.scan(g,71,16/9f);
+        check(sight.danger==0,"warning behind timber");
+    }
+
     private static void timber() {
         for(int index : new int[]{1,3}) {
             Whiteout standing=new Whiteout(index), sliding=new Whiteout(index);
@@ -145,6 +236,7 @@ public final class WhiteoutChecks {
 
     private static void routes() {
         int chains=0;
+        CombatSight sight=new CombatSight();
         for(int i=0;i<Whiteout.COUNT;i++) {
             for(boolean walking : new boolean[]{false,true}) {
                 int[] frames={0};
@@ -152,6 +244,10 @@ public final class WhiteoutChecks {
                     Whiteout current=(Whiteout)a;
                     check(++frames[0]==a.ticks,"input recording skipped a tick");
                     clearOfWalls(current);
+                    sight.scan(current,71,16/9f);
+                    check(sight.danger>=0 && sight.danger<=1,"invalid danger meter");
+                    if (sight.danger>0)
+                        check(abs(hypot(sight.side,sight.down)-1)<.001,"invalid warning direction");
                     if(walking && a.ticks==Run.HZ) {
                         check(current.count()==0 && current.tool()==Magnet.SPARK
                                 && current.magnet.catches==1,"lost starter did not recover");
@@ -247,6 +343,8 @@ public final class WhiteoutChecks {
     public static void verify() {
         clockAndDanger();
         combat();
+        feedback();
+        threats();
         timber();
         aid();
         for(int i=0;i<Whiteout.COUNT;i++) connected(Valley.map(i));

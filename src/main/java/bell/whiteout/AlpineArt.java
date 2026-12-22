@@ -141,16 +141,38 @@ final class AlpineArt {
         game.arsenal.drop(m,item.type);
         m.pop();
         m.glow(.97f);
-        if (item.thrown) {
-            float trail=min(.046f,(range-.94f)/57);
-            m.rod(item.x,item.y,item.z,item.x-item.vx*trail,item.y-item.vy*trail,item.z-item.vz*trail,
-                    .10f,.02f,5,0xffd136);
-        } else if (!item.returning) {
+        if (item.thrown || item.returning) trail(item,range);
+        else {
             m.push(); m.translate(item.x,item.y-.39f,item.z); m.rotateX(90);
             m.ring(0,0,0,.63f,.063f,10,0x0ee9ff);
             m.pop();
         }
         m.glow(0);
+    }
+
+    /** Two flared ribbons remain visible when looking straight along the throw.
+     * A broken cyan tail leads back to the right glove after a successful hit. */
+    private void trail(Magnet.Tool t,float range) {
+        if (range<1.8f) return;
+        float dx=t.thrown ? -t.vx : t.x-p.x-.39f*(float)cos(p.yaw);
+        float dy=t.thrown ? -t.vy : t.y-p.eyeY()+.41f;
+        float dz=t.thrown ? -t.vz : t.z-p.z-.39f*(float)sin(p.yaw);
+        float length=max(.001f,(float)sqrt(dx*dx+dy*dy+dz*dz));
+        dx/=length; dy/=length; dz/=length;
+        float scale=min(1,(range-1.8f)*.22f);
+        float across=max(.001f,(float)hypot(dx,dz));
+        float angle=.58f*(float)sin(15*t.age);
+        float c=(float)cos(angle)/across, s=(float)sin(angle)/across;
+        float ux=scale*(dz*c-dx*dy*s),uy=scale*across*across*s,uz=scale*(-dx*c-dz*dy*s);
+        for (int side=-1;side<=1;side+=2) {
+            float x=t.x+dx*2*scale+ux*side, y=t.y+dy*2*scale+uy*side, z=t.z+dz*2*scale+uz*side;
+            m.rod(t.x+ux*.34f*side,t.y+uy*.34f*side,t.z+uz*.34f*side,x,y,z,
+                    .104f*scale,.022f*scale,5,t.thrown ? 0xffdb30 : 0x25ffff);
+            if (t.returning) {
+                float vx=dx+.54f*ux*side,vy=dy+.54f*uy*side,vz=dz+.54f*uz*side;
+                m.rod(x+vx*.31f,y+vy*.31f,z+vz*.31f,x+vx,y+vy,z+vz,.06f*scale,.01f,4,0x9fffff);
+            }
+        }
     }
 
     private void drone(Drone d,float time) {

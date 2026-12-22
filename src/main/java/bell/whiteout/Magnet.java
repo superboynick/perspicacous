@@ -14,6 +14,7 @@ import static java.lang.Math.*;
  * shut down a relay immediately and pull its replacement into the moving hand. */
 final class Magnet {
     static final float FIRE_TIME=.17f, THROW_TIME=.30f, CATCH_TIME=.24f;
+    static final float REISSUE_TIME=.86f;
     static final int SPARK=1, FAN=2, ARC=3;
 
     static final class Tool {
@@ -45,6 +46,11 @@ final class Magnet {
     }
 
     static int capacity(int mode) { return mode==SPARK ? 3 : 2; }
+
+    boolean inFlight() {
+        for (int i=0;i<tools.size();i++) if (tools.get(i).thrown) return true;
+        return false;
+    }
 
     String label(boolean zh) {
         String name=switch(mode) {
@@ -280,7 +286,7 @@ final class Magnet {
                 Tool t=nearest();
                 if (t!=null) summon(t);
             }
-            if (returning==null && empty>.86f) catchTool(SPARK);
+            if (returning==null && empty>REISSUE_TIME) catchTool(SPARK);
         }
     }
 }

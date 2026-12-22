@@ -59,11 +59,13 @@ public final class Whiteout extends Alternative {
         if (gateWarning>0) return zh ? "仍有无人机在空中" : "Clear the drones to open the gate";
         if (movement.nearBeam(14) && !player.low)
             return zh ? "按 Ctrl 从横木下滑过" : "CTRL  Slide under the stacked timber";
-        if (magnet.mode==0 && magnet.returning==null)
-            return zh ? "靠近敌机按左键释放磁力" : "LMB  Palm pulse at close range";
-        if (magnet.ammo==0 && magnet.mode!=0)
-            return zh ? "右键投掷空枪，命中后自动接枪" : "RMB  Hurl the empty tool to steal a fresh one";
         if (movement.spring()!=null) return zh ? "按空格借树弹跃" : "SPACE  Kick off the striped pine";
+        if (magnet.returning!=null || magnet.mode==0 && magnet.inFlight())
+            return zh ? "金色轨迹投出    青色轨迹接回" : "Gold trail out     Cyan trail back";
+        if (magnet.mode==0)
+            return zh ? "等待补发时可贴近敌机按左键磁击" : "LMB  Pulse nearby drones while the glove recharges";
+        if (magnet.ammo==0)
+            return zh ? "右键投掷空枪，命中后自动接枪" : "RMB  Hurl the empty tool to steal a fresh one";
         if (player.hearts<3) {
             for (Solid s : aid) if (player.dist(s.x,s.z)<11)
                 return zh ? "靠近黄色急救箱，恢复一格生命" : "Pass a yellow aid crate to regain one heart";
@@ -79,9 +81,9 @@ public final class Whiteout extends Alternative {
             return zh ? "冰面上按 Ctrl 滑铲加速" : "CTRL  Carry speed across blue ice";
         if (magnet.request>0)
             return zh ? "已准备吸取下一件掉落装备" : "Ready to catch your next drop";
-        if (magnet.returning==null && !magnet.tools.isEmpty() && ticks>360)
+        if (!magnet.tools.isEmpty() && ticks>360)
             return zh ? "E 吸取装备，右键投掷" : "E  Catch salvage     RMB  Hurl";
-        return zh ? "左键射击    右键投掷    E 接枪" : "LMB  Fire     RMB  Hurl     E  Catch";
+        return zh ? "青色准星  左键射击    金色双箭头  右键投掷" : "Cyan cross  LMB  Fire     Gold arrows  RMB  Hurl";
     }
 
     @Override public Panel panel(boolean zh) {

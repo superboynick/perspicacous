@@ -17,6 +17,12 @@
 | E | 吸取视线范围内的掉落物。提前按可以预订下一次掉落。 |
 | Q、R、Esc | 掉头、重试、暂停。 |
 
+## 跑动中看哪里
+
+- 白色十字变成四个向内的**青色尖角**时，左键可以命中。空手也能在近处磁击。两侧出现相对的**金色箭头**时，右键投掷会锁定目标。投掷物飞行时仍可能被地形挡住。
+- 金色长线跟随掷出的装备，青色断线跟随收回的装备。**右下角的短格**显示余弹。投空后，看到「补发」和青色进度条就等手套自动补充闪锥。
+- **两道红色折线**指向视野外最早可能击中当前位置的攻击。它们越靠近准星，预计留给你的时间越少。尝试横移、滑铲或躲到掩体后面，避开这条攻击路线后提示会消失。
+
 ## 装备和生存
 
 - **闪锥 SPARK** 有三发速射。侦察机和俯冲机各需一发，装甲机需要两发。
@@ -42,6 +48,7 @@
 - [Valley](../src/main/java/bell/whiteout/Valley.java) 用对象列表描述有角度的岩壁、圆形树干与不同高度的建筑。把坐标旋转到局部空间后，同一套数据可供碰撞、视线和场景绘制使用。
 - [Downhill](../src/main/java/bell/whiteout/Downhill.java) 每秒推进 120 步。离地后仍有 0.10 秒起跳宽限，提前 0.125 秒按跳会被记住。雪地、蓝冰和空中的转向分别计算。
 - [Magnet](../src/main/java/bell/whiteout/Magnet.java) 与 [Swarm](../src/main/java/bell/whiteout/Swarm.java) 分开管理装备和敌机。投掷物每一小步都检测上一点到当前点之间是否有遮挡。
+- [CombatSight](../src/main/java/bell/whiteout/CombatSight.java) 读取同一套瞄准和敌机攻击参数，估算攻击轨迹与角色当前位置的交点。[CombatOverlay](../src/main/java/bell/whiteout/CombatOverlay.java) 将结果画成准星与方向提示。
 - [AlpineArt](../src/main/java/bell/whiteout/AlpineArt.java) 组织静态地形与动态角色。[Arsenal](../src/main/java/bell/whiteout/Arsenal.java) 在相机空间绘制手套和武器，分别处理后坐、出手和接枪。
 
 ## 验证方式
