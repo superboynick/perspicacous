@@ -35,6 +35,10 @@
 
 ## 四条隐藏路线
 
+[《走不通？》60 秒课堂短片](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/No-Footpath.mp4) · [双语分镜和录制源码](https://github.com/superboynick/perspicacous/tree/lessons/NoFootpath)
+
+**步行搜索能找到七枚封印中的六枚。** 在第 34.5 秒看 `3-321` 怎么从屋檐上飞过。到第 39.33 秒暂停，视点距离院内封印还有 10.69 米，下一步缩短到 10.50 米，这时开火就能击中。第 45 秒开始，黄色圆圈标出四张图上共 14 个可以单独擦除的墙格。按工坊底栏的坐标，左上角是 `(0,0)`。试着在 `3-321` 只擦掉 `(9,15)` 的墙，按 **Tab** 比较步行和允许破障时各要走几格。
+
 **步行地图上标红的封印能不能拿到？** [下载四张迷宫](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Four-Routes.zip)，解压后把 `5-373.mazerun` 拖进工坊，核对槽位再按 **Enter**。文件包含地图和无伤录像。按 **Enter** 自己试，**V** 看完整示范，或 **G** 从头竞速。已有手绘地图时，可先按 **X** 导出备份。
 
 要单独练第二枚封印，按 **I** 复盘，按两次 **D**，再按英文逗号退一步。第 136 步按 **B** 接手，稍向右转，瞄准跳板对面的青色封印，按 **F** 开火。按 **R** 重试，**Backspace** 回到复盘。

@@ -104,7 +104,7 @@ Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/r
 
 **先试钥匙孔**　按 **J → 1 → 回车** 载入地图。再按一次回车，等计时器出现，保持朝向，按住 **Shift 和 F**。第一枪破门，第二枪可以穿过钟门打碎后面的封印。成功后按 **X** 导出 `.mazerun`，同学把这一个文件拖进工坊就能拿到地图和你的幽灵。
 
-[工坊操作和分享方法](docs/WORKSHOP.md) · [八条带按键的路线](workshop/src/main/resources/challenges/Routes.md) · [最短路线课堂实验](docs/WORKSHOP-LAB.md)
+[看 60 秒课堂短片《走不通？》](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/No-Footpath.mp4) · [工坊操作与分享](docs/WORKSHOP.md) · [八条带按键的路线](workshop/src/main/resources/challenges/Routes.md) · [最短路线课堂实验](docs/WORKSHOP-LAB.md)
 
 Launch **Workshop.exe** to draw, test and share your own maze. **J** opens three expert challenges. **I** shows a route, its first-person view and the actual controls. **B** lets you take over for practice. Drop a `.mazerun` file from the included `Challenges` folder onto the editor and press **G** after confirming to race its ghost.
 
