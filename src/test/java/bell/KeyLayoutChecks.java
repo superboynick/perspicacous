@@ -42,6 +42,9 @@ public final class KeyLayoutChecks {
                 "Chinese key hint");
         check(keys.hint("SPACE Q SHIFT CTRL E C RMB LMB SPARK",false).equals("CTRL NUM7 SHIFT SPACE C E RMB LMB SPARK"),
                 "Translation changed an unrelated word");
+        keys.bind(MAP,H);
+        check(keys.hint("Hold TAB for map",false).equals("Hold H for map")
+                && keys.hint("按住 TAB 看地图",true).equals("按住 H 看地图"),"Stale map key in gate hint");
         keys.hint("LMB   RMB",false);
         keys.bind(PRIMARY,NUM_1);keys.bind(SECONDARY,K);
         check(keys.hint("LMB   RMB",false).equals("LMB/1   RMB/K")

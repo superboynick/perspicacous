@@ -4,6 +4,7 @@ import bell.Alternative;
 import bell.game.Commands;
 import bell.game.Cue;
 import bell.game.Run;
+import bell.game.Runner;
 import bell.game.Trace;
 import bell.render.InkMesh;
 import bell.render.Palette;
@@ -54,12 +55,31 @@ public final class Whiteout extends Alternative {
     public int total() { return swarm.drones.size(); }
     public int tool() { return magnet.mode; }
 
-    private String hint(boolean zh) {
-        if (open()) return zh ? "穿过绿灯救援门" : "Cross the green rescue gate";
-        if (gateWarning>0) return zh ? "仍有无人机在空中" : "Clear the drones to open the gate";
+    // The rescue arch spans the X axis. A skinny pine can hide its centre
+    // even when a shoulder still has a clear line into the opening.
+    private boolean gateVisible() {
+        float y=valley.arch.floor+Runner.EYE;
+        if (valley.visible(player.x,player.eyeY(),player.z,valley.endX,y,valley.endZ)) return true;
+        for (int side=-1;side<=1;side+=2) {
+            if (valley.visible(player.x+side*Runner.RADIUS,player.eyeY(),player.z,
+                    valley.endX+side*2,y,valley.endZ)) return true;
+        }
+        return false;
+    }
+
+    private String hint(boolean zh,boolean canKick) {
+        boolean exiting=open();
+        if (exiting && gateVisible())
+            return zh ? "穿过绿灯救援门" : "Cross the green rescue gate";
+        if (!exiting && gateWarning>0) return zh ? "仍有无人机在空中" : "Clear the drones to open the gate";
         if (movement.nearBeam(14) && !player.low)
             return zh ? "按 Ctrl 从横木下滑过" : "CTRL  Slide under the stacked timber";
-        if (movement.spring()!=null) return zh ? "按空格借树弹跃" : "SPACE  Kick off the striped pine";
+        if (canKick) return zh ? "按空格借树弹跃" : "SPACE  Kick off the striped pine";
+        if (exiting) {
+            // Let the final hit flash finish before suggesting a detour.
+            if (player.hit>0) return "";
+            return zh ? "绕行前往绿门    按住 TAB 看地图" : "Go around cover    Hold TAB for map";
+        }
         if (magnet.returning!=null || magnet.mode==0 && magnet.inFlight())
             return zh ? "金色轨迹投出    青色轨迹接回" : "Gold trail out     Cyan trail back";
         if (magnet.mode==0)
@@ -88,9 +108,10 @@ public final class Whiteout extends Alternative {
 
     @Override public Panel panel(boolean zh) {
         String goal=open() ? (zh ? "前往救援门" : "EXTRACT") : (zh ? "击落无人机" : "DOWN DRONES");
-        String jet=movement.spring()!=null ? (zh ? "树跃" : "PINE KICK") : (zh ? "喷射" : "JET");
+        boolean canKick=movement.spring()!=null;
+        String jet=canKick ? (zh ? "树跃" : "PINE KICK") : (zh ? "喷射" : "JET");
         return new Panel(goal, disabled+"/"+total(),jet,player.charge,
-                magnet.label(zh),hint(zh),open() ? SAFE : ICE);
+                magnet.label(zh),hint(zh,canKick),open() ? SAFE : ICE);
     }
 
     void emit(Cue.Kind kind,float x,float y,float z) { cue(kind,x,y,z); }

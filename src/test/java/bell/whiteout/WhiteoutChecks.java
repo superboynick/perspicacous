@@ -269,6 +269,38 @@ public final class WhiteoutChecks {
         }
     }
 
+    private static void gateHints() {
+        for (int i=0;i<Whiteout.COUNT;i++) {
+            Whiteout g=new Whiteout(i);
+            Runner p=g.player;
+            Valley v=g.valley;
+            for (var drone:g.swarm.drones) g.disable(drone,3,false);
+            p.x=v.endX; p.z=v.endZ+7; p.y=v.ground(p.x,p.z);
+            clearOfWalls(g);
+            check(g.panel(false).hint().equals("Cross the green rescue gate")
+                    && g.panel(true).hint().equals("穿过绿灯救援门"),"Wrong hint with a clear gate");
+            if (i!=0) continue;
+            // The chalet can hide the gate both beside the striped pine and against the wall.
+            p.x=40; p.z=33; p.y=v.ground(p.x,p.z);
+            clearOfWalls(g);
+            check(g.panel(false).hint().contains("SPACE") && g.panel(true).hint().contains("空格"),
+                    "Missing tree kick after the last drone");
+            p.x=35.3f; p.z=30.7f; p.y=v.ground(p.x,p.z);
+            clearOfWalls(g);
+            check(g.panel(false).hint().isEmpty(),"Detour flashed during the last hit");
+            p.hit=0;
+            check(g.panel(false).hint().contains("TAB") && g.panel(true).hint().contains("地图"),
+                    "Missing detour at the chalet");
+            // A single pine covers the centre, leaving another lane into the gate.
+            p.x=21; p.z=11; p.y=v.ground(p.x,p.z);
+            clearOfWalls(g);
+            check(!v.visible(p.x,p.eyeY(),p.z,v.endX,v.arch.floor+Runner.EYE,v.endZ)
+                    && g.panel(false).hint().equals("Cross the green rescue gate"),
+                    "Narrow obstruction hid the open side of the gate");
+            guide(g);
+        }
+    }
+
     private static void routes() {
         int chains=0;
         CombatSight sight=new CombatSight();
@@ -387,6 +419,7 @@ public final class WhiteoutChecks {
         threats();
         timber();
         aid();
+        gateHints();
         for(int i=0;i<Whiteout.COUNT;i++) connected(Valley.map(i));
         routes();
         collisions(48);

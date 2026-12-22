@@ -179,6 +179,7 @@ public final class KeyLayout {
             out.append(switch(word){
                 case "WASD" -> movement(zh);
                 case "SPACE" -> label(JUMP);
+                case "TAB" -> label(MAP);
                 case "SHIFT","Shift" -> label(DASH);
                 case "CTRL","Ctrl" -> label(SLIDE_ALT);
                 case "C" -> label(SLIDE);
