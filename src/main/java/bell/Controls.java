@@ -18,7 +18,7 @@ final class Controls {
     private final double[] x=new double[1], y=new double[1];
     private double lastX,lastY;
     private boolean captured, waitForRelease, pendingFire, pendingSlide;
-    private boolean heldFire, heldSlide, waitForRight, refocusing;
+    private boolean heldFire, heldSlide, waitForRight, refocusing, activeLeft;
     private int heldForward, heldStrafe;
     private boolean directionLocked;
     private enum FollowUp { NONE, FIRE, THROW }
@@ -37,10 +37,20 @@ final class Controls {
         followUp=FollowUp.NONE;
     }
 
-    void resetActions(boolean fromMenu) {
+    // The mouse button is also used for menus. Only an uninterrupted hold
+    // that began as a real shot may continue through a keyboard retry.
+    void observeTrigger(){
+        if(activeLeft && (!Gdx.input.isButtonPressed(Input.Buttons.LEFT) ||
+                Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)))activeLeft=false;
+    }
+
+    void resetActions(boolean fromMenu) {resetActions(fromMenu,false);}
+
+    void resetActions(boolean fromMenu,boolean preserveTrigger) {
         clearPending();
         refocusing=false;
-        waitForRelease=Gdx.input.isButtonPressed(Input.Buttons.LEFT);
+        activeLeft&=preserveTrigger;
+        waitForRelease=!activeLeft && Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         waitForRight=Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
         // A player can map fire to Enter, Space or a course's number.
         // Require release before the same press can fire in the new scene.
@@ -67,6 +77,7 @@ final class Controls {
     // Re-arm each held action separately on release or on a fresh press.
     void lostFocus() {
         clearPending();
+        activeLeft=false;
         refocusing=true;
         blockHeld();
     }
@@ -158,7 +169,8 @@ final class Controls {
         boolean jump=tapped(JUMP),dash=tapped(DASH);
         movement(dash || slide || jump || session.mode==Session.PORT && (fire || secondary));
         pendingSlide |= slide;
-        heldFire=(left&&!waitForRelease)||down(PRIMARY);
+        activeLeft=left&&!waitForRelease;
+        heldFire=activeLeft||down(PRIMARY);
         heldSlide=down(SLIDE)||down(SLIDE_ALT);
         weapons(session.mode,fire,secondary);
         input.slide=pendingSlide||heldSlide;

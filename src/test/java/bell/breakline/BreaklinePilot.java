@@ -39,6 +39,10 @@ public final class BreaklinePilot {
         return drive(index, 0, Pace.SPRINT, frame, beforeTick);
     }
 
+    public static Breakline coast(int index, BiConsumer<Alternative,Commands> beforeTick, Consumer<Alternative> frame) {
+        return drive(index,-1,Pace.COAST,frame,beforeTick);
+    }
+
     static Breakline drive(int index, int detours, Pace pace, Consumer<Alternative> frame) {
         return drive(index, detours, pace, frame, null);
     }

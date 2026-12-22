@@ -1,6 +1,7 @@
 package bell.ui;
 
 import bell.*;
+import bell.breakline.Breakline;
 import bell.game.*;
 import bell.whiteout.CombatOverlay;
 import bell.whiteout.Whiteout;
@@ -24,7 +25,7 @@ public final class Hud {
     private Session game;
     private Runner p;
     private Alternative.Panel panel;
-    private boolean zh, ready;
+    private boolean zh, ready, firstMoves;
     private int accent;
     private float hit, impact, damage, surge, locked;
     private Cue.Kind last;
@@ -33,7 +34,13 @@ public final class Hud {
 
     public Hud(Canvas c) { this.c=c; map=new RouteMap(c); }
 
-    public void reset() {hit=impact=damage=surge=locked=toast=0; last=null;}
+    public void reset() {reset(false);}
+
+    public void reset(boolean firstMoves) {
+        this.firstMoves=firstMoves;
+        hit=impact=damage=surge=locked=toast=0;
+        last=null;
+    }
 
     public void event(Session game, Cue e) {
         switch(e.kind()) {
@@ -130,6 +137,7 @@ public final class Hud {
         boolean practice=a.page==Cutline.Page.PRACTICE;
         String retry=a.options.keys.label(RETRY)+(practice?t("  RETRY    ESC   REPLAY","  重练    ESC  返回录像"):
                 t("   RETRY     ESC   PAUSE","  重试    ESC  暂停"));
+        if(a.practiceFromResult())retry=a.options.keys.label(RETRY)+t("  RETRY    ESC   RESULTS","  重练    ESC  返回结算");
         c.text(LABEL,retry,x,y+56,14,BLACK,RIGHT,278);
         c.text(LABEL,retry,x-1,y+55,14,WHITE,RIGHT,278);
         if(practice){
@@ -176,15 +184,53 @@ public final class Hud {
             if(won && leg!=null)heading+="     "+Catalog.diff(duration-leg.duration())+"s";
             else if(won && a.practicingFinish())heading+="     "+Catalog.diff(game.time()-a.opponent().time())+"s";
             text=retry+t("   Try again      Esc   Return to the recording","   从练习点再来一次     Esc   返回录像");
+            if(a.practiceFromResult())text=retry+t("   Retry this leg     Esc   Back to results","   重练这段     Esc   返回结算");
         }else{
             heading=leg==null?t("Move or act to continue","移动或使用能力，接手这一段"):
                     t("Move to start    /    Stops at the selected split","行动后开始计时，完成选定目标时停表");
             text=retry+t("  Reset      Esc  Back to replay      No scores saved","  重练     Esc  返回录像     练习不计入纪录");
+            if(a.practiceFromResult())text=retry+t("  Retry     Esc  Results      Compare with this run",
+                    "  重练     Esc  返回结算     对比本局，练习不计入纪录");
         }
         c.slash(473,y,640,48,9,a.practiceDone()&&!won?RED:GOLD,1);
         c.text(LABEL,heading,800,y+24,22,BLACK,MID,585);
         c.slash(463,y+48,641,40,9,BLACK,.95f);
         c.text(LABEL,text,793,y+68,18,WHITE,MID,592);
+    }
+
+    private String jumpKey(){
+        return zh && !a.options.keys.changed(JUMP)?"空格":a.options.keys.label(JUMP);
+    }
+
+    // All three opening routes start facing north. A changed aim invalidates
+    // the two-key shortcut, but looking around before the start is free.
+    private String firstMove(){
+        KeyLayout k=a.options.keys;
+        if(abs(p.yaw)>.02f || game.mode!=PORT && abs(p.pitch)>.02f)
+            return k.label(RETRY)+t("    Reset your aim to try the opening move","    回到开局视角，试试双键起步");
+        String forward=k.label(RUN_FORWARD), right=k.label(STRAFE_RIGHT);
+        return switch(game.mode){
+            case BELL -> t("Hold ","按住 ")+k.label(PRIMARY)+" + "+k.label(SECONDARY)
+                    +t("    Hook and break the first seal","    钩向正前方，击破第一枚封印");
+            case SNOW -> t("Hold ","按住 ")+forward+" + "+k.label(SECONDARY)
+                    +t("    Run straight to throw, catch and vault","    向前投枪，接枪后越过横木");
+            default -> t("Hold ","按住 ")+forward+" + "+jumpKey()+t("    2/6  ","    2/6 换 ")+forward+" + "+right
+                    +t("    3/6  Release ","    3/6  先松 ")+right+t(" then "," 再松 ")+forward;
+        };
+    }
+
+    private String gateHint(Breakline b){
+        if(!firstMoves || b.gates>3 || abs(p.yaw)>.02f || b.falls+b.resets+b.dashes>0)return null;
+        KeyLayout k=a.options.keys;
+        String forward=k.label(RUN_FORWARD), right=k.label(STRAFE_RIGHT);
+        String release=t("Release ","先松 ")+right+t(" then "," 再松 ")+forward;
+        return switch(b.gates){
+            case 0 -> t("Hold ","按住 ")+forward+" + "+jumpKey()+t("    Run straight to 2/6","    向前跑到 2/6");
+            case 1 -> forward+" + "+jumpKey()+t("    At 2/6 switch to ","    到 2/6 换成 ")+forward+" + "+right;
+            case 2 -> forward+" + "+right+"    3/6  "+release;
+            case 3 -> game.time()-game.trace.splits.get(2).time()<1 ? release : null;
+            default -> null;
+        };
     }
 
     private void launch(){
@@ -198,16 +244,21 @@ public final class Hud {
             case SNOW -> t("WASD  Run    LMB  Fire    RMB  Throw    E  Catch","WASD  跑动    左键  开火    右键  投掷    E  磁吸");
             default -> panel.hint();
         };
-        c.slash(493,y+48,584,39,8,accent,1);
-        c.text(LABEL,a.options.keys.hint(keys,zh),790,y+67,17,BLACK,MID,555);
+        boolean opening=firstMoves && a.options.guide;
+        String line=opening?firstMove():a.options.keys.hint(keys,zh);
+        float width=opening?min(800,max(584,c.measure(LABEL,line,17)+29)):584;
+        c.slash(785-width*.5f,y+48,width,39,8,accent,1);
+        c.text(LABEL,line,790,y+67,17,BLACK,MID,width-29);
         c.slash(624,y+91,326,27,6,BLACK,.81f);
         c.centre(t("Move to start    /    F1  Controls","行动后开始计时    /    F1  操作说明"),790,y+104,14,WHITE);
     }
 
     private void prompts() {
         if(game.bell==null) {
-            if (a.options.guide && !panel.hint().isBlank())
-                hint(a.options.keys.hint(panel.hint(),zh),accent,c.bottom-66);
+            if(!a.options.guide)return;
+            String opening=game.other instanceof Breakline b?gateHint(b):null;
+            if(opening!=null)hint(opening,accent,c.bottom-66);
+            else if(!panel.hint().isBlank())hint(a.options.keys.hint(panel.hint(),zh),accent,c.bottom-66);
             return;
         }
         Run g=game.bell;

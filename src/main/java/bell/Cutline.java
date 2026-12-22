@@ -28,7 +28,7 @@ public class Cutline extends ApplicationAdapter {
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
-    public static final int WATCH=107, MARATHON=108, DEMO=109, TWO_PLAYERS=110;
+    public static final int WATCH=107, MARATHON=108, DEMO=109, TWO_PLAYERS=110, TRAIN_LEG=111;
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
@@ -71,7 +71,7 @@ public class Cutline extends ApplicationAdapter {
     private int lastX=-1, lastY=-1;
     private float restX,restY,restSeconds;
     private double accumulator;
-    private boolean pausedByFocus, newFrame=true, dirty;
+    private boolean pausedByFocus, discardEdges, refocusing, newFrame=true, dirty;
     private float saveAfter;
     private int frameLimit=-1;
     private int scroll;
@@ -85,6 +85,8 @@ public class Cutline extends ApplicationAdapter {
     private String droppedTape;
     private RaceExchange.Rival rival;
     private Practice practice;
+    private RaceSplits resultSplits;
+    private Trace suggestedRoute;
     private Session practiceRun;
     private RecordBook.Best practiceGhost;
     private boolean waiting;
@@ -95,7 +97,23 @@ public class Cutline extends ApplicationAdapter {
     public boolean waitingForPractice(){return page==Page.PRACTICE && waiting && !practiceDone();}
     public RaceSplits.Row practiceLeg(){return practice.leg();}
     public double practiceStart(){return practice.from();}
-    public boolean practicingFinish(){return viewer.recording().state()==Run.State.CLEARED;}
+    public boolean practiceFromResult(){return practice!=null && viewer==null;}
+    public boolean practicingFinish(){return practiceFromResult() || viewer.recording().state()==Run.State.CLEARED;}
+    public RaceSplits.Row suggestedLeg(){
+        if(resultSplits==null || resultSplits.mostTimeLost<0)return null;
+        RaceSplits.Row row=resultSplits.rows.get(resultSplits.mostTimeLost);
+        return row.duration()>0 && row.event()!=RaceSplits.Event.LOSS?row:null;
+    }
+    public RaceSplits.Reference resultReference(){
+        return resultSplits==null?RaceSplits.Reference.NONE:resultSplits.comparison;
+    }
+    public Trace suggestedRoute(){return suggestedRoute;}
+    public Trace resultOpponent(){
+        if(suggestedRoute!=null)return resultSplits.reference;
+        return opponent()==null?null:opponent().trace();
+    }
+    private int legKey(){return options.keys.menuRetry()==B?V:B;}
+    public String legBinding(){return KeyLayout.name(legKey());}
 
     public Cutline(Path home,Options options,boolean silent) {
         this.home=home;
@@ -134,6 +152,8 @@ public class Cutline extends ApplicationAdapter {
     public void focus(boolean on) {
         focused=on;
         if(!on){
+            discardEdges=refocusing=true;
+            tab=false;
             if(sound!=null)sound.stopEffects();
             if(page==Page.PLAY) pausedByFocus=true;
             if(page==Page.PRACTICE)waiting=true;
@@ -176,12 +196,26 @@ public class Cutline extends ApplicationAdapter {
         newFrame=false;
         lastTime=now;
         float dt=(float)min(.060,seconds);
-        // Don't let a buffered key dismiss the pause on a quick focus change.
+        controls.observeTrigger();
+        // A key already in this frame predates a rapid focus switch. The
+        // click used to bring a window back may arrive several frames later.
+        boolean focusClick=refocusing && (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
+                || Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)
+                || Gdx.input.isButtonJustPressed(Input.Buttons.MIDDLE));
+        boolean ignore=discardEdges || focusClick;
+        discardEdges=false;
+        if(focused)refocusing=false;
         if (pausedByFocus){
             pausedByFocus=false;
             if(page==Page.PLAY) pauseGame();
         } else if(droppedTape!=null && (page==Page.HOME || page==Page.COURSES)) {
             loadSharedRace();
+        } else if(focused && ignore){
+            controls.blockHeld();
+            if(page==Page.PRACTICE){
+                controls.resetActions(true);
+                captureMouse(true);
+            }
         } else if (focused && page==Page.KEYS && listening) {
             captureBinding();
         } else if (focused) {
@@ -195,7 +229,7 @@ public class Cutline extends ApplicationAdapter {
                 else showChild(Page.HELP);
             } else if(page.controlsRunner()) {
                 if(pressed(ESCAPE)||pressed(P)) {
-                    if(page==Page.PRACTICE)returnToReplay();
+                    if(page==Page.PRACTICE)leavePractice();
                     else pauseGame();
                 } else if(controls.tapped(KeyLayout.Action.RETRY)){
                     if(page==Page.PRACTICE)restartPractice();
@@ -306,6 +340,8 @@ public class Cutline extends ApplicationAdapter {
         level=course;
         game=Catalog.start(mode,course);
         lastTape=null;
+        resultSplits=null;
+        suggestedRoute=null;
         if(duel!=null) {
             duel.begin();
             recorder=null;
@@ -326,11 +362,11 @@ public class Cutline extends ApplicationAdapter {
         record=false;
         noticeTime=0;
         accumulator=0;
-        hud.reset();
+        hud.reset(course==0 && previous==null && duel==null && circuit==null && !challenge);
         renderer.prepare(game,options);
         sound.stage(mode,course);
         sound.ui(retry?"restart":"ready");
-        screen(Page.PLAY,0);
+        screen(Page.PLAY,0,retry && (page==Page.PLAY || pressed(options.keys.menuRetry())));
         if(duel!=null && !retry) controls.blockHeld();
         if(challenge && benchmark==null)
             notify(t("Guide unavailable. Running solo.","示范路线不可用，已切换到普通挑战"));
@@ -368,6 +404,11 @@ public class Cutline extends ApplicationAdapter {
             return;
         }
         screen(Page.RESULTS,0);
+        if(lastTape!=null && game.state()==Run.State.CLEARED){
+            resultSplits=splitsFor(lastTape,false,false);
+            RaceSplits.Row leg=suggestedLeg();
+            if(leg!=null)suggestedRoute=leg.section(game.trace);
+        }
     }
 
     private void startCircuit(){
@@ -503,7 +544,11 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void updateReplay(double seconds){
-        if(viewer.practiceRequested()){beginPractice();return;}
+        if(viewer.practiceRequested()){
+            viewer.suspend();
+            beginPractice(viewer.recording(),viewer.time(),viewer.selectedLeg());
+            return;
+        }
         if(viewer.shareRequested()){shareRace();return;}
         if(viewer.challengeRequested()){
             Tape tape=viewer.recording();
@@ -533,10 +578,16 @@ public class Cutline extends ApplicationAdapter {
 
     /** Practice borrows the camera and controls. The original session,
      * its result, the circuit and the viewer's playhead remain untouched. */
-    private void beginPractice(){
-        viewer.suspend();
+    private void practiceSuggestion(){
+        RaceSplits.Row leg=suggestedLeg();
+        if(page!=Page.RESULTS || leg==null || lastTape==null)return;
+        returnChoice=choice;
+        beginPractice(lastTape,leg.from(),leg);
+    }
+
+    private void beginPractice(Tape tape,double at,RaceSplits.Row leg){
         try {
-            practice=new Practice(viewer.recording(),viewer.time(),viewer.selectedLeg());
+            practice=new Practice(tape,at,leg);
         } catch(IllegalArgumentException e){
             notify(t("Cannot practice from this recording","此录像无法进入练习"));
             return;
@@ -553,26 +604,37 @@ public class Cutline extends ApplicationAdapter {
         hud.reset();
         accumulator=0;
         waiting=true;
-        screen(Page.PRACTICE,0);
+        screen(Page.PRACTICE,0,page==Page.PRACTICE);
         newFrame=true;
     }
 
-    private void returnToReplay(){
+    private void leavePractice(){
         sound.stopEffects();
         practice=null;
         practiceRun=null;
         practiceGhost=null;
         waiting=false;
-        renderer.seek(viewer.session(),options);
-        screen(Page.REPLAY,0);
+        if(viewer==null){
+            renderer.seek(game,options);
+            screen(Page.RESULTS,returnChoice);
+        }else{
+            renderer.seek(viewer.session(),options);
+            screen(Page.REPLAY,0);
+        }
         newFrame=true;
     }
 
     protected void screen(Page next,int selected){
+        screen(next,selected,false);
+    }
+
+    private void screen(Page next,int selected,boolean retry){
         if((page==Page.RESULTS || page==Page.CIRCUIT || duel!=null) && (next==Page.HOME || next==Page.COURSES))
             sound.stopEffects();
         if(page.controlsRunner() || next.controlsRunner()) {
-            controls.resetActions(next.controlsRunner() && !page.controlsRunner());
+            boolean canRetry=page==Page.PLAY && (next==Page.PAUSE || next==Page.RESULTS || next==Page.DUEL);
+            controls.resetActions(next.controlsRunner() && !page.controlsRunner(),retry||canRetry);
+            if(next==Page.PRACTICE && !retry)controls.blockHeld();
             dashBuffer.clear();
             eyeOffset.reset();
             captureMouse(next.controlsRunner());
@@ -581,6 +643,8 @@ public class Cutline extends ApplicationAdapter {
         if(next==Page.COURSES || next==Page.HOME){
             benchmark=null;
             rival=null;
+            resultSplits=null;
+            suggestedRoute=null;
             if(duel!=null){duel=null;game=null;}
         }
         tab=false;scroll=0;draggedSlider=-1;
@@ -752,6 +816,7 @@ public class Cutline extends ApplicationAdapter {
         if(pressed(J)&&page==Page.COURSES){openDuel();return;}
         if(page==Page.DUEL && duel.phase()==Duel.Phase.LOST && pressed(options.keys.menuRetry())){retry();return;}
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
+        if(page==Page.RESULTS && pressed(legKey()) && suggestedLeg()!=null){practiceSuggestion();return;}
         if(page==Page.SETTINGS && pressed(K)){showKeys();return;}
         if(pressed(M)&&page==Page.COURSES) {screen(Page.CIRCUIT,0);return;}
         if(pressed(M)&&page==Page.CIRCUIT) {startCircuit();return;}
@@ -804,6 +869,7 @@ public class Cutline extends ApplicationAdapter {
         sound.ui("confirm");
         if(id==BACK) {back();return;}
         if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}
+        if(id==TRAIN_LEG){practiceSuggestion();return;}
         if(id==MARATHON){screen(Page.CIRCUIT,0);return;}
         if(id==TWO_PLAYERS){openDuel();return;}
         if(id==LANGUAGE) {language();return;}

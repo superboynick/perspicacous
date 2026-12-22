@@ -2,6 +2,10 @@
 
 如果学校电脑已经安装 JDK 17 或 21，可以把[离线 Java 课堂包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)带到课堂。解压后在包内打开终端。Windows 用 `.\Lab.cmd maze`，macOS 或 Linux 用 `sh lab.sh maze`。终端会把同一张地图的两条路径画在一起。把 `maze` 换成 `test` 可检查 18 关，省略它会编译并启动游戏。
 
+想画自己的关卡，运行 `.\Lab.cmd workshop`，再按 `1`。按 [工坊实验](WORKSHOP-LAB.md) 改一格墙，记下两条路线的步数。运行 `.\Lab.cmd paths` 对照程序算出的结果。这个命令还会比较开火时加不加钩索的区别，两次都开了两枪，哪一次能在第 23 步拿到封印？在 macOS 或 Linux 上把 `.\Lab.cmd` 换成 `sh lab.sh`。
+
+课堂包会把成绩和草稿保存在解压目录的 `classroom-data/.cutline` 里。替换课堂包前备份 `classroom-data`。使用旧版课堂包留下的纪录仍在用户主目录的 `.cutline`，和正式版共用。
+
 **打碎一道木障能省几步？** 打开终钟的[第三关地图](../src/main/resources/maps/03.txt)，找到这行。两个 `S` 是封印，中间的 `%` 是能打碎的木障。
 
 ```text
