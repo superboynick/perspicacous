@@ -284,11 +284,11 @@ final class SnowLandscape {
         m.mat(PLAIN);
         for (int i=0;i<8;i++) {
             float x=r(-.83f,.83f)*w;
-            m.rod(x-.71f,.77f,0,x+.66f,.77f,0,.22f,r(.17f,.24f),5,colors.paving());
+            m.rod(x-.71f,.73f,0,x+.66f,.73f,0,.2f,r(.17f,.20f),5,colors.paving());
         }
         for (int j=-1;j<=1;j+=2) {
             float x=j*.48f*w;
-            m.rod(x,.55f,0,x+j*.33f,1.03f,.16f,.156f,.076f,5,0x55333b);
+            m.rod(x,.55f,0,x+j*.33f,.95f,.16f,.156f,.076f,5,0x55333b);
         }
     }
 

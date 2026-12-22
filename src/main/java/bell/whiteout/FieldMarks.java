@@ -143,7 +143,7 @@ final class FieldMarks {
         int count=cap ? 4 : 3;
         for (int i=0;i<count;i++) {
             float xx=x+r(-.43f,.43f)*size, zz=z+r(-.4f,.4f)*size;
-            float width=r(.15f,.53f)*size, h=width*r(.56f,1.12f);
+            float width=r(.15f,.53f)*size, h=min(.32f,width*r(.56f,1.12f));
             float y=v.ground(xx,zz);
             m.rod(xx,y-.14f,zz,xx+.13f*size,y+h,zz-.08f*size,width,width*.64f,5,
                     random.nextBoolean() ? 0x243957 : 0x395372);
@@ -173,7 +173,8 @@ final class FieldMarks {
         m.mat(LEAF);
         int pine=Palette.tint(v.palette.foliage(),r(.8f,1.12f));
         for (int i=0;i<7;i++) {
-            float dx=h*r(-.94f,.94f), dz=h*r(-.87f,.87f), dy=h*r(.35f,1.01f);
+            // Spread the boughs over the snow below a sliding runner's sights.
+            float dx=h*r(-.94f,.94f), dz=h*r(-.87f,.87f), dy=min(.48f,h)*r(.35f,1.01f);
             float tx=x+dx,tz=z+dz;
             m.rod(x,y-.03f,z,tx,y+dy,tz,h*.08f,.009f,3,0x593a33);
             m.tri(x,y,z,x+dx*.55f-.21f*h,y+dy*.73f,z+dz*.53f,tx,y+dy,tz,pine);

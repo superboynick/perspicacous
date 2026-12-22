@@ -216,6 +216,9 @@ final class RescueWorks {
     }
 
     private void deck(float w,float d,float h) {
+        // Leave room for the striped rim at eye height.
+        w-=.07f;
+        d-=.07f;
         m.box(0,h*.5f-.55f,0,w*2,h+.92f,d*2,DEEP);
         m.box(0,h-.47f,0,w*2+.15f,.52f,d*2+.15f,HOT);
         m.box(0,h-.13f,0,w*2+.23f,.23f,d*2+.23f,SKY);
@@ -269,8 +272,8 @@ final class RescueWorks {
             for (int i=0;i<4;i++) m.box(0,.48f+i*.9f,0,.47f,.43f,.47f,HOT);
             return;
         }
-        m.box(0,.55f,0,1.4f,2.2f,1.4f,STEEL);
-        m.box(0,1.14f,0,1.46f,.45f,1.46f,AMBER);
+        m.box(0,.55f,0,1.3f,2.2f,1.3f,STEEL);
+        m.box(0,1.14f,0,1.32f,.45f,1.32f,AMBER);
         for (int face=0;face<4;face++) {
             m.push(); m.rotateY(face*90);
             m.box(.48f,h*.5f,.48f,.18f,h,.18f,DEEP);
