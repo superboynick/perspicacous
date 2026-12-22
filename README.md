@@ -1,6 +1,6 @@
 # CUTLINE · Windows x64
 
-**[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)
+**[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · [离线影片对比包 / All films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)
 
 解压整个文件夹，双击 **CUTLINE.exe**。已附带 Java。首次推荐按 **2 → 1** 进入雪盲，左键瞄准第一架无人机开火。按 **F1** 看操作，**R** 重试，**L** 切换语言。在选关页按 **V** 观看 S 级示范，再按 **V** 和示范幽灵竞速。
 
@@ -12,4 +12,4 @@ In a replay, hold **Tab** and click a row to visit a split. Use **B** to time th
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/eabca8fb3668d19294e79f789cf10df686681000) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/4ae285f6faa25c6d9fef344a8b926a1eeb00da72) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
