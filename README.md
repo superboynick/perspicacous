@@ -12,7 +12,7 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
 
-[自己画一关，进 3D 里试跑 / Maze Workshop](docs/WORKSHOP.md) · [课堂实验，拆掉一格墙能省几步？](docs/WORKSHOP-LAB.md)
+[自己画一关，进 3D 里试跑 / Maze Workshop](docs/WORKSHOP.md) · [看 40 秒工坊教学 / Watch](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4) · [课堂实验，拆掉一格墙能省几步？](docs/WORKSHOP-LAB.md)
 
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
 
@@ -26,7 +26,7 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 | Race through a maze. Transform and hunt the pursuers. | Chain throws and tree launches in the snow. | Run along walls and jump from high-speed rails. |
 | [第六关原速示范 · 29.175 秒](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Last-Bell.mp4) | [第六关原速示范 · 19.367 秒](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Whiteout.mp4) | [第六关原速示范 · 32.058 秒](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Breakline.mp4) |
 
-想先对比三套玩法，可以解压[离线对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)，用浏览器打开 `index.html`。点「三路同看」让三关同步起跑。单看雪盲时，点「空中夺械」再用逗号和句号逐帧看换手。影片由游戏内自动示范输入录制。
+想先对比三套玩法，可以解压[离线对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)，用浏览器打开 `index.html`。点「三路同看」让三关同步起跑。单看雪盲时，点「空中夺械」再用逗号和句号逐帧看换手。按 **L** 切换中英文。六部影片都在游戏里使用模拟输入录制。
 
 | 世界 | 你要做什么 | 第一关试一试 |
 | --- | --- | --- |

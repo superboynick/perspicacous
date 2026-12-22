@@ -2,7 +2,7 @@
 
 用鼠标画一张俯视图，按 **Enter** 跳进图里跑一趟。按 **Backspace** 回来挪一块木障，再试一次。六个槽位沿用终钟的山城、追猎者和化魔规则。自制图的计时与主游戏十八关分开保存。
 
-[跟着第一张图做一次 Java 实验](WORKSHOP-LAB.md) · [终钟的射击、钩索与化魔](ROUTES.md) · [返回游戏主页](../README.md)
+[看 40 秒工坊教学 / Watch the tour](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4) · [跟着第一张图做一次 Java 实验](WORKSHOP-LAB.md) · [终钟的射击、钩索与化魔](ROUTES.md) · [返回游戏主页](../README.md)
 
 ![双院回廊的俯视图，出生预览指向青色封印](images/workshop.jpg)
 
@@ -34,6 +34,12 @@
 表中数据由模拟输入完成。想跑另一种顺序，可以把 Windows 包里 `Challenges/02-Intact.mazerun` 拖到工坊。它会先拿左边的封印，把三扇木门都留在原处，用时 4.517 秒。[看八条路线的按键时间表](../workshop/src/main/resources/challenges/Routes.md)，或[只看各关提示](../workshop/src/main/resources/challenges/README.md)。
 
 ## 复盘和接手
+
+**跟着影片找第四钩。** 在编辑器按 **J → 3 → Enter** 载入「天际线」。按 **I**，确认左侧选中高手路线，如果需要可按 **2** 切换。按四次 `]`，再按一次逗号，就停在第 252 步。按 **B** 接手，等左上角出现 2.100 秒，按住 **W + G** 飞向最后一枚封印。能量满了就按 **E + Shift** 化魔冲刺。
+
+[![第二次出钩时的实机画面。右侧折线依次标出四钩和高度，底部显示按键](images/tour.jpg)](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4)
+
+影片右侧的曲线来自 120 Hz 物理模拟。打开[离线放映室](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)里的「迷宫工坊」，点「B 接手」直达第 27.6 秒。[录制方法和按帧时间表](../tools/demos/WorkshopTour.md)里列出了整条路线。
 
 在编辑页或播放全屏示范时按 **I**。左侧亮起的是物理模拟收到的动作，键名按这台电脑的设置显示。中间是当前角色、追猎者和路线，右上角是同一时刻的 3D 场景。底部金色短线标记新动作，绿色菱形标记拿到封印。
 

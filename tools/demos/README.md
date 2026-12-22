@@ -1,4 +1,7 @@
-# 双键开局的按键测试与录制
+# CUTLINE 实机教学录制
+
+- **[迷宫工坊，40 秒](WorkshopTour.md)**　改一块墙、跑钥匙孔，再在天际线的第四钩前接手。含双语提示、按键和实时高度曲线。
+- **双键开局，35 秒**　下文讲解三种开局的测量与录制。
 
 [图文上手指南](../../docs/START.md) · [35 秒短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [离线放映室](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)
 

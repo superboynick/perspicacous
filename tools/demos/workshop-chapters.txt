@@ -1,0 +1,29 @@
+;FFMETADATA1
+title=CUTLINE · Maze Workshop
+artist=CUTLINE
+comment=Recorded in game with scripted inputs. Height and action data from the 120 Hz simulation.
+[CHAPTER]
+TIMEBASE=1/60
+START=0
+END=360
+title=改一格墙 / One tile
+[CHAPTER]
+TIMEBASE=1/60
+START=360
+END=1100
+title=钥匙孔 / Keyhole
+[CHAPTER]
+TIMEBASE=1/60
+START=1100
+END=1656
+title=天际线 / Skyline
+[CHAPTER]
+TIMEBASE=1/60
+START=1656
+END=1992
+title=接手练习 / Takeover
+[CHAPTER]
+TIMEBASE=1/60
+START=1992
+END=2400
+title=高手示范 / Full run
