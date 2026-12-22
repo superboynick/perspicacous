@@ -6,10 +6,10 @@
 
 Extract the whole folder and double-click **CUTLINE.exe**. Java is included. Keep the app and runtime folders beside the game. Start with **2 → 1** for Whiteout. Press **F1** for help, **R** to retry and **L** for English or Chinese. Press **V** in course select to watch an S-rank demonstration, then **V** again to race it.
 
-回放时按住 **Tab** 查看路线和分段差。点击一段暂停在起点，**B** 接手练习，**R** 回到练习点，**Esc** 返回录像。
+回放时按住 **Tab** 查看路线和分段差。点击一段暂停在起点，**B** 单独计时练习，**R** 回到练习点，**Esc** 返回录像。
 
-In a replay, hold **Tab** and click a row to visit a split. Use **B** to practice that leg, **R** to try again, and **Esc** to return to the replay.
+In a replay, hold **Tab** and click a row to visit a split. Use **B** to time that leg, **R** to try again, and **Esc** to return to the replay.
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/486ae60ea5df7fdf83d6109ff81d9cdd9306f10a) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/51e7a782b32cfcafd805535413bc5e2058bcef90) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
