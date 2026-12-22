@@ -162,7 +162,9 @@ public final class InkMesh {
             if (data.level != 0) throw new IllegalStateException("Unbalanced mesh transforms");
             count=data.size();
             if (count==0) return;
-            if (count > capacity) {
+            // Scenery keeps its exact size across edits. Dynamic effects can
+            // reuse a larger buffer when the number of particles falls.
+            if (fixed ? count != capacity : count > capacity) {
                 if (mesh != null) mesh.dispose();
                 capacity=fixed ? count : max(2048,Integer.highestOneBit(count)*2);
                 mesh=new Mesh(fixed,capacity,0,VertexAttribute.Position(),VertexAttribute.Normal(),

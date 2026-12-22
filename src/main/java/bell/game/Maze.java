@@ -13,6 +13,8 @@ public final class Maze {
     public static final int CELL = 4;
     public static final float WALL = 5.4f, CEILING = 1.16f, PLATFORM = 2.6f;
     public final int width, depth;
+    /** Original map text stays constant when a runner breaks a gate. */
+    public final String layout;
     private final char[][] cells;
     public final Point start, exit;
     public final List<Point> seals = new ArrayList<>(), rings = new ArrayList<>();
@@ -27,6 +29,7 @@ public final class Maze {
     }
 
     public Maze(String source) {
+        layout = source;
         String[] rows = source.stripTrailing().split("\\R");
         depth = rows.length;
         width = rows[0].length();

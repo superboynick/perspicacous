@@ -142,11 +142,20 @@ public final class WorkshopJourney extends Workshop {
         button(188,603,REDO);
         verify(changed.equals(slot.source()),"Redo button");
         key(Z);
+        // The preview and the next race share the same slot. A new wall
+        // needs fresh geometry without recreating the cameras or shaders.
+        ready();
+        var stageRenderer=renderer;
+        int triangles=renderer.totalTriangles();
         cell(9,8);press(Input.Buttons.LEFT);release();
         verify(slot.walk.steps()==26 && slot.open.steps()==26,"Closed shortcut");
+        ready();
+        verify(renderer==stageRenderer && renderer.totalTriangles()!=triangles,"Replace the preview geometry");
         cell(9,8);press(Input.Buttons.RIGHT);release();
         verify(slot.walk.steps()==16 && slot.open.steps()==16,"Open passage");
         key(Z);key(Z);
+        ready();
+        verify(renderer==stageRenderer && renderer.totalTriangles()==triangles,"Restore the original preview");
         cell(9,8);press(Input.Buttons.MIDDLE);release();
         verify(MapBoard.TOOLS.charAt(brush)=='%',"Pick tile");
         button(82,315,TILE+4);
