@@ -1,6 +1,11 @@
 * text=auto
 *.java text eol=lf
 *.maze text eol=lf
+*.txt text eol=lf
+*.md text eol=lf
+*.frag text eol=lf
+*.vert text eol=lf
+*.sha256 text eol=lf
 gradlew text eol=lf
 *.bat text eol=crlf
 *.cmd text eol=crlf
