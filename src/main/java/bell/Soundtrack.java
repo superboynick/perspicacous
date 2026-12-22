@@ -42,7 +42,7 @@ public final class Soundtrack implements Disposable {
     }
 
     private static String prefix(int mode) { return mode==1 ? "snow_" : mode==2 ? "port_":""; }
-    private static String name(int mode, Cue.Kind kind) {
+    static String name(int mode, Cue.Kind kind) {
         return mode==0 && kind==Cue.Kind.BREAK ? "shatter" : prefix(mode)+kind.name().toLowerCase(Locale.ROOT);
     }
 
@@ -90,17 +90,18 @@ public final class Soundtrack implements Disposable {
             s.play(gain*options.effects*.01f,pitch,pan);
     }
 
-    public void emit(Cue cue,Session session) {
-        if(!enabled) return;
+    /** Shared by the desktop sound device and the offline movie exporter. */
+    static String effect(Cue cue,Session session,int step) {
         Cue.Kind kind=cue.kind();
         int mode=session.mode;
-        Runner p=session.player;
-        String id=name(mode,kind);
-        if(kind==Cue.Kind.FOOT) id=prefix(mode)+"foot"+(step++%4+1);
+        if(kind==Cue.Kind.FOOT)return prefix(mode)+"foot"+(step%4+1);
         if(kind==Cue.Kind.FIRE && session.other instanceof Whiteout game && game.tool()!=1)
-            id="snow_fire"+game.tool();
-        if(!sounds.containsKey(id)) id=kind==Cue.Kind.FOOT?"foot1":name(0,kind);
-        float vol=switch(kind) {
+            return "snow_fire"+game.tool();
+        return name(mode,kind);
+    }
+
+    static float gain(Cue.Kind kind){
+        return switch(kind) {
             case FOOT -> .30f;
             case FIRE -> .46f;
             case IMPACT -> .25f;
@@ -110,6 +111,16 @@ public final class Soundtrack implements Disposable {
             case HUNT,STRIKE -> .41f;
             default -> .52f;
         };
+    }
+
+    public void emit(Cue cue,Session session) {
+        if(!enabled) return;
+        Cue.Kind kind=cue.kind();
+        Runner p=session.player;
+        String id=effect(cue,session,step);
+        if(kind==Cue.Kind.FOOT)step++;
+        if(!sounds.containsKey(id)) id=kind==Cue.Kind.FOOT?"foot1":name(0,kind);
+        float vol=gain(kind);
         float pitch=switch(kind) {
             case FIRE,HIT,IMPACT,BREAK,FOOT -> .94f+random.nextFloat()*.105f;
             default -> 1;

@@ -72,3 +72,14 @@ tasks.register('verifyControls', JavaExec) {
     if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
 }
 tasks.named('verifyGraphics') { dependsOn verifyControls }
+
+tasks.register('captureReel', JavaExec) {
+    group = 'media'
+    description = 'Record actual runs into a silent 60 fps movie and audio cue sheet using FFmpeg.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'bell.Showreel'
+    args providers.gradleProperty('reelDir').orElse('build/reel').get(),
+            providers.gradleProperty('reelWidth').orElse('1920').get()
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+}

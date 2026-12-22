@@ -209,8 +209,15 @@ public final class SceneRenderer implements Disposable {
     }
 
     public void draw(Session s,Options options,Trace ghost,float dt,CameraOffset offset) {
+        draw(s,options,ghost,dt,offset,null);
+    }
+
+    /** An optional target is used by the movie exporter. Its dimensions
+     * are independent of the desktop resolution and window decorations. */
+    public void draw(Session s,Options options,Trace ghost,float dt,CameraOffset offset,FrameBuffer output) {
         prepare(s,options);
-        int bw=Gdx.graphics.getBackBufferWidth(),bh=Gdx.graphics.getBackBufferHeight();
+        int bw=output==null?Gdx.graphics.getBackBufferWidth():output.getWidth();
+        int bh=output==null?Gdx.graphics.getBackBufferHeight():output.getHeight();
         if(bw<1||bh<1) return;
         float scale=options.quality==2?min(1.5f,1800f/bh):min(1f,(options.quality==0?720f:1080f)/bh);
         scale=min(scale,3840f/bw);
@@ -276,7 +283,8 @@ public final class SceneRenderer implements Disposable {
         visibleTris+=actors.triangles()+hands.triangles();
         canvas.end();
         Gdx.gl.glDisable(GL_DEPTH_TEST);
-        Gdx.gl.glViewport(0,0,bw,bh);
+        if(output!=null)output.begin();
+        else Gdx.gl.glViewport(0,0,bw,bh);
         noise.bind(1);
         canvas.getColorBufferTexture().bind(0);
         ink.bind();
@@ -291,6 +299,7 @@ public final class SceneRenderer implements Disposable {
         ink.setUniformf("u_pain",min(1,p.hurt*2.1f));
         ink.setUniformf("u_demon",demon);
         screen.render(ink,GL_TRIANGLES);
+        if(output!=null)output.end();
     }
 
     private void drawSky(Session s) {

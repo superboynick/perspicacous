@@ -72,7 +72,10 @@ public final class Canvas implements Disposable {
     }
 
     public void resize() {
-        int w=max(1,Gdx.graphics.getWidth()),h=max(1,Gdx.graphics.getHeight());
+        resize(max(1,Gdx.graphics.getWidth()),max(1,Gdx.graphics.getHeight()));
+    }
+
+    public void resize(int w,int h) {
         scale=min(w/1600f,h/900f);
         span=w/scale; height=h/scale;
         left=(1600-span)*.5f; top=(900-height)*.5f;

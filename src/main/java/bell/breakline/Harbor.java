@@ -100,7 +100,7 @@ final class Harbor {
         glints(m,time);
         for (int i=0;i<course.legs.size();i++) {
             Leg leg=course.legs.get(i);
-            lights(m,leg,time,run.gates==i,run.gates>i,run.gates==i+1 ? pulse : 0);
+            lights(m,leg,time,i-run.gates,i+1==course.legs.size(),run.gates==i+1 ? pulse : 0);
             machinery(m,leg,time);
         }
         paceCraft(m,run,time);

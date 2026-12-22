@@ -122,28 +122,57 @@ final class Raceworks {
             chevron(m,0,.057f,z,1.39f,INK);
             chevron(m,0,.065f,z-.06f,1.13f,YELLOW);
         }
+        if(abs(leg.turn)>1.4f) turnBoard(m,leg);
         m.pop();
     }
 
-    private static void arrow(InkMesh m, float turn) {
+    /** On right-angle turns the overhead sign leaves the field of view
+     * before the gate. Repeat its direction on the outside of the bend.
+     * The plate sits beyond the landing, cantilevered from its underside. */
+    private static void turnBoard(InkMesh m, Leg leg) {
+        float dir=signum(leg.turn);
+        m.push();
+        m.translate(-dir*3.4f,leg.b.y()-leg.a.y(),-leg.length-7.32f);
+        m.rotateY(dir*18);
+        m.scale(dir,1,1);
+        for(int s=-1;s<=1;s+=2) {
+            float x=s*1.44f;
+            m.box(x,.74f,0,.29f,2.76f,.3f,NAVY);
+            m.box(x,1.51f,0,.33f,.34f,.34f,WHITE);
+            m.rod(x,-.51f,0,x*.55f,-1.12f,3.71f,.21f,.16f,4,RED);
+        }
+        m.translate(0,1.54f,0);
+        m.box(0,1.34f,0,4.38f,1.71f,.35f,INK);
+        m.box(0,.43f,0,4.47f,.19f,.39f,WHITE);
+        for(int s=-1;s<=1;s+=2) {
+            m.box(s*2.2f,1.32f,.03f,.18f,1.88f,.43f,RED);
+        }
+        m.glow(.82f);
+        for(int i=-1;i<=1;i++) for(int s=-1;s<=1;s+=2) {
+            float x=i*1.25f;
+            m.quad(x+.63f,1.34f,.22f,x-.04f,1.34f+.67f*s,.22f,
+                    x-.72f,1.34f+.67f*s,.22f,x-.05f,1.34f,.22f,YELLOW);
+        }
+        m.glow(0);
+        m.pop();
+    }
+
+    private static void arrow(InkMesh m, float turn, int rgb) {
         m.push();
         m.translate(-.23f,6.38f,.71f);
-        m.box(0,0,0,2.95f,1.83f,.35f,INK);
-        m.glow(1);
         if (abs(turn)>.34f) {
             m.scale(signum(turn),1,1);
             if (abs(turn)<1.4f) m.rotateZ(15);
             for (int i=0;i<2;i++) for(int s=-1;s<=1;s+=2) {
                 float x=i*.92f;
                 m.quad(x+.29f,0,.21f,x-.52f,.65f*s,.21f,
-                        x-1.18f,.65f*s,.21f,x-.35f,0,.21f,YELLOW);
+                        x-1.18f,.65f*s,.21f,x-.35f,0,.21f,rgb);
             }
         } else {
             for(int s=-1;s<=1;s+=2) {
-                m.quad(0,.65f,.21f,1.14f*s,-.03f,.21f,1.14f*s,-.65f,.21f,0,.03f,.21f,YELLOW);
+                m.quad(0,.65f,.21f,1.14f*s,-.03f,.21f,1.14f*s,-.65f,.21f,0,.03f,.21f,rgb);
             }
         }
-        m.glow(0);
         m.pop();
     }
 
@@ -151,50 +180,47 @@ final class Raceworks {
     static void gate(InkMesh m, Leg leg, int number, boolean finish) {
         place(m,leg.gate);
         m.mat(InkMesh.METAL);
-        int paint = finish ? WHITE : YELLOW;
         for (int s=-1; s<=1; s+=2) {
             float x = s*5.82f;
             m.box(x,.49f,0,1.17f,.97f,1.4f,INK);
             m.box(x,.4f,.05f,1.24f,.43f,1.43f,RED);
             m.box(x,2.76f,0,.72f,4.6f,.88f,NAVY);
-            m.glow(.75f);
-            m.box(x,2.96f,.15f,.61f,4.27f,.82f,paint);
-            m.glow(0);
             m.box(x+s*.37f,2.78f,0,.17f,4.21f,.93f,INK);
             m.box(x,4.95f,0,.86f,.67f,.97f,INK);
             m.rod(x,4.86f,0,s*4.46f,6.12f,0,.58f,.64f,8,INK);
-            m.rod(x,4.93f,.06f,s*4.48f,6.14f,.06f,.51f,.54f,8,paint);
             for (int i=0; i<3; i++) {
                 float y = 1.4f+i*.47f;
-                m.quad(x-.29f,y,.568f,x+.29f,y+.21f,.568f,
-                        x+.29f,y+.43f,.568f,x-.29f,y+.22f,.568f,INK);
+                m.quad(x-.29f,y,.60f,x+.29f,y+.21f,.60f,
+                        x+.29f,y+.43f,.60f,x-.29f,y+.22f,.60f,INK);
             }
             m.rod(x,5,0,x,7.36f,0,.064f,.04f,5,INK);
             m.box(x,7.32f,0,.19f,.27f,.19f,RED);
         }
         m.box(0,6.17f,0,9.76f,1.09f,1.12f,INK);
-        m.glow(.8f);
-        m.box(0,6.26f,.07f,9.47f,.85f,1.1f,paint);
-        m.glow(0);
         if (finish) {
+            // A missed gate can be crossed from either side. Keep the
+            // chequered finish visible on the return approach as well.
+            m.glow(.8f);
+            m.box(0,6.26f,0,9.47f,.85f,1.24f,WHITE);
+            m.glow(0);
             for (int i=0;i<24;i++) for (int k=0;k<2;k++)
-                if ((i+k)%2 == 0) m.box((i-11.5f)*.39f,6.055f+k*.4f,.64f,.391f,.4f,.05f,INK);
+                if ((i+k)%2 == 0) m.box((i-11.5f)*.39f,6.055f+k*.4f,0,.391f,.4f,1.37f,INK);
         } else {
             for (int i=0;i<3;i++) {
                 float x = -4.03f + .56f*i;
-                m.quad(x,5.84f,.635f,x+.38f,5.84f,.635f,x+.88f,6.68f,.635f,x+.5f,6.68f,.635f,INK);
+                m.quad(x,5.84f,.67f,x+.38f,5.84f,.67f,x+.88f,6.68f,.67f,x+.5f,6.68f,.67f,INK);
             }
-            arrow(m,leg.turn);
+            m.box(-.23f,6.38f,.71f,2.95f,1.83f,.35f,INK);
             m.box(3.12f,6.53f,.45f,2.85f,2.29f,.52f,INK);
-            m.glow(1);
+            m.glow(.85f);
             digit(m,number/10,2.53f,6.52f,.78f,.82f,WHITE);
-            digit(m,number%10,3.73f,6.52f,.78f,.82f,paint);
+            digit(m,number%10,3.73f,6.52f,.78f,.82f,WHITE);
             m.glow(0);
         }
         m.box(0,.052f,0,10.6f,.025f,.56f,INK);
-        for (int i=0; i<22; i++) {
-            m.box((i-10.5f)*.47f,.074f,0,.394f,.027f,.37f,i%2==0 ? paint : WHITE);
-        }
+        int stripe=finish?INK:YELLOW;
+        for (int i=0; i<22; i++)
+            m.box((i-10.5f)*.47f,.074f,0,.394f,.027f,.37f,i%2==0 ? stripe : WHITE);
         m.pop();
     }
 
@@ -219,9 +245,31 @@ final class Raceworks {
         m.pop();
     }
 
-    static void lights(InkMesh m, Leg leg, float time, boolean active, boolean done, float pulse) {
+    /** The steelwork stays in the static shadow map. Facing panels change
+     * as the runner advances, keeping the amber arch distinct in a stack
+     * of targets. The next arch stays ivory so it can be read in advance. */
+    static void lights(InkMesh m, Leg leg, float time, int ahead, boolean finish, float pulse) {
         place(m,leg.gate);
         m.mat(InkMesh.PLAIN);
+        boolean active=ahead==0, done=ahead<0;
+        int paint=active ? YELLOW : done ? 0x22869e : ahead==1 ? 0xffedbd : 0x94acc3;
+        m.glow(active ? .88f : ahead==1 ? .75f : .23f);
+        if(!finish) {
+            m.box(0,6.26f,.07f,9.47f,.85f,1.1f,paint);
+            arrow(m,leg.turn,paint);
+        }
+        for(int s=-1;s<=1;s+=2) {
+            float x=s*5.82f;
+            m.quad(x-.31f,.87f,.56f,x+.31f,.87f,.56f,x+.31f,4.75f,.56f,x-.31f,4.75f,.56f,paint);
+            m.quad(x-.31f,.87f,-.51f,x+.31f,.87f,-.51f,x+.31f,4.75f,-.51f,x-.31f,4.75f,-.51f,paint);
+        }
+        if(active) {
+            for(int s=-1;s<=1;s+=2) for(int face=-1;face<=1;face+=2) {
+                float z=.68f*face;
+                m.quad(s*5.61f,4.87f,z,s*5.96f,5.21f,z,s*4.95f,6.15f,z,s*4.6f,5.81f,z,YELLOW);
+            }
+            if(!finish) m.quad(-4.72f,5.82f,-.59f,4.72f,5.82f,-.59f,4.72f,6.62f,-.59f,-4.72f,6.62f,-.59f,YELLOW);
+        }
         int lamp = active ? LEMON : done ? CYAN : STEEL;
         m.glow(active ? 1 : done ? .5f : .05f);
         for (int s=-1; s<=1; s+=2) {
@@ -261,6 +309,7 @@ final class Raceworks {
                 m.box(0,-.21f,-leg.entry+.38f,9.12f,.48f,.83f, YELLOW);
                 m.box(0,y-.44f,-leg.exit-.31f,9.82f,.88f,.65f, RED);
                 m.box(0,y-.2f,-leg.exit-.31f,9.87f,.43f,.77f, WHITE);
+                landing(m,leg,y);
                 for(int i=-5;i<=5;i++) {
                     float x=i*.8f;
                     m.quad(x-.3f,.046f,-leg.entry+.03f, x+.06f,.046f,-leg.entry+.03f,
@@ -329,6 +378,40 @@ final class Raceworks {
         m.pop();
     }
 
+    /** Facing lights stay visible from below. Matching corner stripes on
+     * the deck take over as the player rises above the landing. */
+    private static void landing(InkMesh m, Leg leg,float rise) {
+        boolean lift=leg.kind==Kind.LIFT;
+        int paint=lift?CYAN:YELLOW;
+        m.push();
+        m.translate(0,rise,-leg.exit);
+        if(lift) {
+            m.box(0,-.68f,.13f,7.77f,1.28f,.28f,INK);
+            m.glow(.92f);
+            for(int k=-2;k<=2;k++) for(int s=-1;s<=1;s+=2) {
+                float x=k*1.43f;
+                m.quad(x,-.19f,.32f,x+s*.58f,-.59f,.32f,
+                        x+s*.58f,-1.04f,.32f,x,-.64f,.32f,CYAN);
+            }
+            m.glow(0);
+        }
+        for(int s=-1;s<=1;s+=2){
+            m.push();
+            m.scale(s,1,1);
+            m.box(4.29f,-.58f,.11f,1.63f,1.22f,.32f,INK);
+            m.glow(.88f);
+            m.box(4.29f,-.47f,.29f,1.22f,.44f,.13f,paint);
+            for(int i=0;i<3;i++) {
+                float z=-.35f-i*.78f;
+                m.quad(3.04f,.059f,z,4.56f,.059f,z,4.56f,.059f,z-.63f,3.36f,.059f,z-.63f,INK);
+                m.quad(3.2f,.08f,z-.12f,4.43f,.08f,z-.12f,4.43f,.08f,z-.5f,3.39f,.08f,z-.5f,paint);
+            }
+            m.glow(0);
+            m.pop();
+        }
+        m.pop();
+    }
+
     private static void railSection(InkMesh m,Leg leg,float from,float to) {
         float y=leg.railHeight(from), rise=leg.railHeight(to)-y;
         float span=(float)hypot(to-from,rise), z=-.5f*span;
@@ -371,7 +454,17 @@ final class Raceworks {
             for(int i=0;i<13;i++) {
                 float y = (time*4.6f+i*.283f)%2.74f;
                 float x = (i-6)*.62f;
-                m.rod(x,y,-.4f,x,y+.5f,-.6f,.023f,0,3,CYAN);
+                m.rod(x,y,-.4f,x,y+.54f,-.6f,.044f,0,3,CYAN);
+            }
+            for(int k=0;k<2;k++){
+                float phase=(time*1.26f+k*.5f)%1;
+                float y=.42f+phase*2.43f;
+                float scale=min(1,4*min(phase,1-phase));
+                for(int side=-1;side<=1;side+=2) for(int s=-1;s<=1;s+=2){
+                    float x=3.53f*side;
+                    m.quad(x,y,0,x+.68f*s*scale,y-.42f*scale,0,
+                            x+.68f*s*scale,y-.73f*scale,0,x,y-.31f*scale,0,CYAN);
+                }
             }
         } else if (leg.kind == Kind.RAIL) {
             m.glow(.85f);

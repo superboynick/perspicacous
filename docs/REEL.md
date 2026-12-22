@@ -1,0 +1,30 @@
+# 录制 CUTLINE 实机短片
+
+成片长 68 秒，共 4,080 帧。60 秒为游戏实机画面，另外 8 秒为章节标题和片尾。场景、手部动作、敌人、粒子、准星和计时器都来自游戏的正常绘制流程。跑法由自动测试驾驶器输入，使用相同的碰撞和命中判定。角落显示的时间属于该段游戏。不同关卡之间有剪切。
+
+| 位置 | 内容 |
+| --- | --- |
+| 00:00 | 雪盲，落木坡最后两次借树弹跃 |
+| 00:03 | 雪盲，冰面滑铲、投掷和空中夺械。标有 `0.5x` 的三段以一半速度播放 |
+| 00:19 | 终钟，牵引越过屋檐、夜市化魔、追猎反击 |
+| 00:35 | 断层，连续跑墙、风口起飞、磁轨冲线 |
+| 00:52 | 回到雪盲，运木列车、极光索道与最后一扇救援门 |
+| 01:05 | 片尾 |
+
+## 从源码生成
+
+游玩无需安装以下录制工具。自行导出影片需要 JDK 17 或 21、可用的 OpenGL 驱动、带 libx264 和 AAC 编码器的 FFmpeg、ffprobe，以及带 NumPy 的 Python 3。默认输出 1920×1080。下面用 PowerShell 生成 960×540 预览。每次导出选一个新的目录，以保留之前的素材。
+
+```powershell
+.\gradlew.bat captureReel '-PreelWidth=960' '-PreelDir=build/preview'
+py -3.12 tools/sound/reel.py build/preview/cutline.tsv build/preview/cutline.wav --video build/preview/cutline.mp4
+ffmpeg -n -i build/preview/cutline.mp4 -i build/preview/cutline.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart build/preview/CUTLINE-mix.mp4
+```
+
+第一步使用隐藏的游戏窗口，把自己的帧缓冲送给 FFmpeg，不录桌面。第二步检查帧数，按事件时间线混入 [原声和音效](AUDIO.md)。最后一步保留原视频并加入音轨。
+
+## 调整镜头
+
+[Showreel.java](../src/test/java/bell/Showreel.java) 里的 `EDIT` 表决定剪辑。每个 `shot` 指定世界、从零开始的关卡号、已走过的步数和最后一步。选偶数步作为切点。游戏每秒模拟 120 步，正常速度每帧前进两步，慢放每帧一步。每一步的声音都会在下一步清空事件前记录。
+
+每段开头先模拟最多 72 步，用来恢复近处的动作和粒子。每个输出帧对应 44.1 kHz 音频的 735 个采样帧。改变总片长后要同步更新最后的帧数断言。片头标题使用 [ReelCards.java](../src/test/java/bell/ReelCards.java) 和游戏的三张原创封面。
