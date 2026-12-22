@@ -258,7 +258,9 @@ public final class Hud {
             c.label(forest?t("DRONES","无人机"):t("ENEMIES","敌人"),990,746,18,WHITE);
         }
         String key=a.options.keys.label(MAP);
-        c.centre(zh?"松开 "+key+" 关闭    ·    计时继续":key+"   Release to close    ·    Clock is live",800,778,16,GOLD);
+        String close=zh?"松开 "+key+" 关闭":"Release "+key+" to close";
+        String clock=ready?t("Clock not started","尚未计时"):t("Clock is live","计时继续");
+        c.centre(close+"    ·    "+clock,800,778,16,GOLD);
     }
 
     private void crosshair(){

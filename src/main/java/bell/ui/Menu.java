@@ -142,6 +142,7 @@ public final class Menu {
             float y=374+i*62,x=102-i*5.9f;
             boolean hot=i==a.choice;
             if(hot) c.slash(x-14,y,637,56,8,accent,1);
+            else if(i==a.hover)c.slash(x-14,y,637,56,8,accent,.18f);
             else c.rect(x+7,y+55,571,1,0xbcc0dd,.24f);
             int col=hot?BLACK:WHITE;
             c.text(MONO,number(i+1),x+13,y+28,15,hot?BLACK:accent,LEFT,0);
@@ -154,7 +155,8 @@ public final class Menu {
             target(i,x-11,y,632,59);
         }
         c.slash(55,789,378,60,10,BLACK,.98f);
-        c.text(LABEL,t("ENTER   RUN","回车   开跑"),76,819,22,accent,LEFT,147);
+        String course=number(a.level+1);
+        c.text(LABEL,t("ENTER   RUN  ","回车   开跑  ")+course,76,819,22,accent,LEFT,147);
         c.text(LABEL,t("1-6  /  QUICK START","数字键 1-6   开始"),414,819,17,WHITE,RIGHT,179);
         target(a.choice,55,789,388,60);
         boolean over=a.hover==MARATHON;
@@ -166,9 +168,9 @@ public final class Menu {
         boolean guide=a.hover==DEMO;
         c.slash(899,789,297,60,10,guide?WHITE:accent,1);
         c.tri(924,809,924,829,939,819,BLACK,1);
-        c.text(LABEL,t("V   WATCH S ROUTE","V   观看 S 级示范"),958,819,20,BLACK,LEFT,217);
+        c.text(LABEL,t("V   S ROUTE  /  ","V   S 级示范  /  ")+course,958,819,20,BLACK,LEFT,217);
         target(DEMO,899,789,307,60);
-        if(a.canReplay())watchButton(1222,795,310,t("T   WATCH PERSONAL BEST","T   观看最佳回放"));
+        if(a.canReplay())watchButton(1222,795,310,t("T   PERSONAL BEST  /  ","T   最佳回放  /  ")+course);
         else {
             c.slash(1216,789,321,60,10,BLACK,.96f);
             boolean hasTime=a.scores.time(a.mode*100+a.level)>0;
@@ -451,9 +453,13 @@ public final class Menu {
             c.text(LABEL,t("UP NEXT","下一关"),891,731,18,MUTED,LEFT,0);
             c.text(TITLE,caps(a.catalog.preview(a.mode,a.level+1).title(zh)),889,793,zh?37:54,WHITE,LEFT,611);
         } else {
-            c.text(LABEL,a.mode==0?t("Dash through a hunter to break its mask.","冲刺撞碎追猎者的面具。"):
-                    t("Throw an empty tool at a drone to take its weapon.","把空枪掷向敌机，就能夺取下一把武器。"),
-                    890,739,22,theme,LEFT,606);
+            String hint;
+            if(s.bell!=null)hint=t("Dash through a hunter to break its mask.","冲刺撞碎追猎者的面具。");
+            else if(s.other instanceof Whiteout snow && snow.count()==0)
+                hint=t("Fire with LMB when the cross turns cyan. Strafe to dodge.",
+                        "准星变青时按左键开火，左右移动躲避来袭火力。");
+            else hint=t("Throw an empty tool at a drone to take its weapon.","把空枪掷向敌机，就能夺取下一把武器。");
+            c.text(LABEL,hint,890,739,22,theme,LEFT,606);
         }
     }
 

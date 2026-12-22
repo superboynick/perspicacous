@@ -62,6 +62,8 @@ public final class PlayerJourney extends Cutline {
         super.advance(elapsed,input);
     }
 
+    @Override protected void menuInput(float dt) { super.menuInput((float)elapsed); }
+
     private void check(boolean condition,String description) {
         if(!condition) throw new AssertionError(description+" at frame "+frames+
                 " on "+page+" mode="+mode+" course="+level+" choice="+choice+" hover="+hover);
@@ -148,12 +150,24 @@ public final class PlayerJourney extends Cutline {
             page(Page.COURSES);
             for(int i=0;i<Catalog.COUNTS[m];i++) {
                 pointer(287,402+62*i);
-                frame();
+                for(int tick=0;tick<8;tick++)frame();
                 check(choice==i && level==i,"Course hover");
             }
             Gdx.input.getInputProcessor().scrolled(0,1);
             frame();
             check(choice==0,"Scroll wrap");
+            pointer(287,402);
+            frame();
+            for(int tick=1;tick<=26;tick++) {
+                pointer(287+(1042-287)*tick/26f,402+(819-402)*tick/26f);
+                frame();
+                check(choice==0 && level==0,"Crossing rows changed the intended demo");
+            }
+            click(1042,819,DEMO);
+            page(Page.REPLAY);
+            check(viewer.guide && viewer.session().key()==m*100,"Wrong course demo");
+            key(ESCAPE);
+            page(Page.COURSES);
             click(104,41,BACK);
             page(Page.HOME);
         }
@@ -223,6 +237,7 @@ public final class PlayerJourney extends Cutline {
         release();
         key(TAB);
         check(tab && game.time()==0,"Map started the clock");
+        saveImage("map-before-start");
         frame();
         check(!tab,"Map stuck open");
         key(F1);
@@ -519,6 +534,17 @@ public final class PlayerJourney extends Cutline {
         page(Page.RESULTS);
         check(game.state()==Run.State.LOST && scores.finished()==0,"Loss saved as a win");
         check(canReplay(),"Failed attempts should be reviewable");
+        saveImage("first-loss");
+        button=buttonEdge=Input.Buttons.RIGHT;
+        frame();release();
+        key(W);key(SPACE);key(D);
+        page(Page.RESULTS);
+        check(choice==0,"Accidental post-finish action");
+        for(int i=0;i<6;i++)frame();
+        key(D);
+        check(choice==1,"Result navigation stayed blocked");
+        key(A);
+        check(choice==0,"Retry could not be reselected");
         key(T);
         page(Page.REPLAY);
         key(END);

@@ -34,7 +34,8 @@ public class Cutline extends ApplicationAdapter {
     public RecordBook.Best opponent(){return benchmark==null?previous:benchmark;}
     public boolean record, focused=true, settingsSaved=true;
     public int mode, level, choice, hover=-1;
-    public float age, clock, resultAge;
+    public float age, clock;
+    private float resultAge;
     public String notice="";
     public float noticeTime;
     public boolean tab;
@@ -56,6 +57,7 @@ public class Cutline extends ApplicationAdapter {
     private int draggedSlider=-1;
     private long lastTime;
     private int lastX=-1, lastY=-1;
+    private float restX,restY,restSeconds;
     private double accumulator;
     private boolean pausedByFocus, newFrame=true, dirty;
     private float saveAfter;
@@ -155,7 +157,7 @@ public class Cutline extends ApplicationAdapter {
                     tab=controls.down(KeyLayout.Action.MAP);
                     advance(seconds,controls.input);
                 }
-            } else menuInput();
+            } else menuInput(dt);
         }
         if(dirty && (saveAfter-=dt)<=0) save();
         display(dt);
@@ -473,11 +475,32 @@ public class Cutline extends ApplicationAdapter {
         sound.ui("ui");
     }
 
-    private void menuInput() {
+    // Course rows also set the target of the three buttons below the table.
+    // Only settle on a row after the pointer rests, or on a direct click.
+    // Use design pixels so pointer jitter on high-DPI displays is harmless.
+    private void pointAtMenu(int x,int y,float mx,float my,boolean click,float dt) {
+        if(x!=lastX||y!=lastY||click) {
+            int next=menu.hit(mx,my);
+            if(next!=hover || abs(mx-restX)>8 || abs(my-restY)>8) {
+                restX=mx;restY=my;restSeconds=0;
+            }
+            hover=next;
+            lastX=x;lastY=y;
+        }
+        if(hover<0||hover>=count())return;
+        if(page!=Page.COURSES || click || restSeconds>=.09f)focusChoice(hover);
+        else restSeconds+=dt;
+    }
+
+    protected void menuInput(float dt) {
+        // A final throw, jump or strafe may arrive just after the finish.
+        // Leave Retry, Enter, Esc, arrow navigation and button clicks live.
+        boolean settling=page==Page.RESULTS && resultAge<.14f;
+        if(settling)resultAge+=dt;
         int x=Gdx.input.getX(),y=Gdx.input.getY();
         float mx=canvas.mouseX(x),my=canvas.mouseY(y);
         boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
-        if(pressed(ESCAPE)||pressed(BACKSPACE)||Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)){
+        if(pressed(ESCAPE)||pressed(BACKSPACE)||(!settling && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT))){
             sound.ui("ui");back();return;
         }
         // A pointer drag belongs to the slider where the press began. Its
@@ -490,11 +513,7 @@ public class Cutline extends ApplicationAdapter {
             }
             draggedSlider=-1;hover=-1;
         }
-        if(x!=lastX||y!=lastY||click) {
-            hover=menu.hit(mx,my);
-            if (hover>=0&&hover<count()) focusChoice(hover);
-            lastX=x;lastY=y;
-        }
+        pointAtMenu(x,y,mx,my,click,dt);
         if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay(false);return;}
         if(pressed(V)&&page==Page.COURSES){replay(true);return;}
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
@@ -510,8 +529,8 @@ public class Cutline extends ApplicationAdapter {
                 return;
             }
         }
-        int vertical=(pressed(DOWN)||pressed(S)?1:0)-(pressed(UP)||pressed(W)?1:0);
-        int horizontal=(pressed(RIGHT)||pressed(D)?1:0)-(pressed(LEFT)||pressed(A)?1:0);
+        int vertical=(pressed(DOWN)||!settling&&pressed(S)?1:0)-(pressed(UP)||!settling&&pressed(W)?1:0);
+        int horizontal=(pressed(RIGHT)||!settling&&pressed(D)?1:0)-(pressed(LEFT)||!settling&&pressed(A)?1:0);
         if(page==Page.SETTINGS&&choice<5) {
             if(horizontal!=0) settingsRepeat=System.nanoTime()+325_000_000L;
             else if((controls.down(LEFT)||controls.down(RIGHT))&&System.nanoTime()>settingsRepeat){
@@ -540,7 +559,7 @@ public class Cutline extends ApplicationAdapter {
                 }
                 else adjust(hover,mx<815?-1:1);
             } else activate(hover);
-        } else if(pressed(ENTER)||pressed(SPACE)||pressed(NUMPAD_ENTER))activate(choice);
+        } else if(pressed(ENTER)||(!settling&&pressed(SPACE))||pressed(NUMPAD_ENTER))activate(choice);
     }
 
     private static boolean downMouse(){return Gdx.input.isButtonPressed(Input.Buttons.LEFT);}
