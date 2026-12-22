@@ -127,6 +127,15 @@ video{background:var(--bg);display:block;width:100%;height:auto;aspect-ratio:16/
 footer{flex-wrap:wrap;margin-top:var(--s6);padding:var(--s5) 0 var(--s7);border-top:1px solid var(--border);justify-content:space-between;color:var(--c-400);font-size:var(--fs-sm);gap:var(--s3)}
 .shortcuts{gap:var(--s4);flex-wrap:wrap}
 kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-200)}
+@media(max-width:439px){
+  .tools button{padding:0 var(--s1)}
+  .tools svg{display:none}
+}
+@media(max-width:359px){
+  .page{padding-inline:var(--s3)}
+  .timer{font-size:12px}
+  #rates{min-width:40px}
+}
 @media(max-width:639px){
   header{gap:var(--s3)}
   .tools{justify-content:stretch}
@@ -181,6 +190,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
 <body>
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-reel" viewBox="0 0 24 24"><path d="M2 9h20v12H2zM2 9l-1-4 19-4 1 4zM6 4l3 3m3-4 3 3"/><path fill="currentColor" d="M10 13v4l4-2z"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M5 12h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M8 15h8"/></symbol>
   <symbol id="i-many" viewBox="0 0 24 24"><path d="M2 4h20v16H2z M8.5 4v16M15.5 4v16"/></symbol>
   <symbol id="i-one" viewBox="0 0 24 24"><path d="M3 20l17-17m-10 0h10v10M3 7v14h14"/></symbol>
   <symbol id="i-go" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z"/></symbol>
@@ -198,6 +208,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
     <div class="stamp"><h1>CUTLINE</h1><span>实机放映室</span></div>
     <nav class="tools" aria-label="播放模式">
       <button id="reel" aria-pressed="false"><svg aria-hidden="true"><use href="#i-reel"/></svg>68 秒剪辑</button>
+      <button id="moves" aria-pressed="false"><svg aria-hidden="true"><use href="#i-keys"/></svg>双键开局</button>
       <button id="compare" aria-pressed="false"><svg aria-hidden="true"><use href="#i-many"/></svg><span>三路同看</span></button>
     </nav>
   </header>
@@ -234,10 +245,10 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
     </aside>
   </div>
   <footer>
-    <p>游戏实机录制 · 自动示范输入 · 720p / 60 fps</p>
+    <p>游戏实机录制 · 自动示范输入 · 60 fps</p>
     <div class="shortcuts"><span><kbd>空格</kbd>播放 / 暂停</span><span><kbd>← →</kbd>前后 2 秒</span><span><kbd>, .</kbd>逐帧</span><span><kbd>1 2 3</kbd>切换世界</span></div>
   </footer>
-  <noscript>请直接打开文件夹中的 Whiteout.mp4、Last-Bell.mp4、Breakline.mp4 或 CUTLINE.mp4 播放。</noscript>
+  <noscript>请直接打开文件夹中的 Whiteout.mp4、Last-Bell.mp4、Breakline.mp4、First-Moves.mp4 或 CUTLINE.mp4 播放。</noscript>
 </main>
 <script>
 'use strict';
@@ -253,7 +264,10 @@ const tracks = [
    jumps:[[7.9,'贴墙转弯'],[20.8,'高速上轨'],[22.7,'风口连跳']]},
   {file:'CUTLINE', title:'实机剪辑', route:'三座世界', frames:4080,
    note:'68 秒看完三种玩法。三处慢镜头标有 0.5×，完整挑战均按原速录制。',
-   jumps:[[0,'雪林夺械'],[19,'山城追逐'],[35,'高架跑酷'],[52,'雪地撤离']]}
+   jumps:[[0,'雪林夺械'],[19,'山城追逐'],[35,'高架跑酷'],[52,'雪地撤离']]},
+  {file:'First-Moves', title:'双键开局', route:'第一关', frames:2100,
+   note:'开局不动鼠标，跟着下方亮起的键操作。断层看到 2/6，按住 W，把空格换成 D。到 3/6 先松 D，再松 W。',
+   jumps:[[0,'终钟 · F + G'],[8,'雪盲 · W + G'],[18,'断层 · W + 空格'],[24.6,'换键过弯']]}
 ];
 const $ = s => document.getElementById(s);
 const app=$('app'), player=$('player'), line=$('line');
@@ -431,7 +445,7 @@ function sceneName(i){
 }
 function describe(){
   const data=tracks[selected];
-  $('idx').textContent=group?'1–3':selected===3?'68s':'0'+(1+selected);
+  $('idx').textContent=group?'1–3':selected>=3?data.frames/60+'s':'0'+(1+selected);
   $('name').textContent=group?'三路同步':sceneName(selected);
   $('rank').innerHTML=group||!data.time?'':'<small>S 级</small>00:'+data.time;
   $('details').textContent=group?'三条录像同时起跑，先完成的画面停在结算页。点击片名放大，继续看同一刻。':data.note;
@@ -448,13 +462,13 @@ function describe(){
 function show(i,multi=false,keep=false){
   const before=videos[main()].currentTime;
   const resume=running;
-  const oldReel=selected===3;
+  const oldCourse=selected<3;
   pause();
   message();
   selected=i;
   group=multi;
   if(i<3)lastWorld=i;
-  const at=keep&&!oldReel&&i!==3&&before<lengths[main()]-.005?before:0;
+  const at=keep&&oldCourse&&i<3&&before<lengths[main()]-.005?before:0;
   player.classList.toggle('compare',multi);
   app.classList.toggle('multi',multi);
   document.querySelectorAll('.stream').forEach((block,k)=>{
@@ -464,6 +478,7 @@ function show(i,multi=false,keep=false){
   $('compare').setAttribute('aria-pressed',String(multi));
   $('compare').querySelector('span').textContent=multi?'返回单路':'三路同看';
   $('reel').setAttribute('aria-pressed',String(i===3));
+  $('moves').setAttribute('aria-pressed',String(i===4));
   describe();
   if(multi&&at===0)for(const n of active())videos[n].currentTime=0;
   jump(at);
@@ -475,6 +490,7 @@ function show(i,multi=false,keep=false){
 choices.forEach((b,i)=>b.addEventListener('click',()=>show(i)));
 $('compare').addEventListener('click',()=>show(lastWorld,!group,true));
 $('reel').addEventListener('click',()=>show(selected===3?lastWorld:3));
+$('moves').addEventListener('click',()=>show(selected===4?lastWorld:4));
 $('play').addEventListener('click',toggle);
 $('mute').addEventListener('click',()=>{muted=!muted;refreshAudio()});
 $('restart').addEventListener('click',()=>seek(0,true));
@@ -548,7 +564,7 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&group&&!document.fullscreenElement)show(lastWorld,false,true);
 });
 rateLabel();
-show(1);
+show(location.hash==='#moves'?4:1);
 </script>
 </body>
 </html>
