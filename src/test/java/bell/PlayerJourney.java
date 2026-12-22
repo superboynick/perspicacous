@@ -472,6 +472,74 @@ public final class PlayerJourney extends Cutline {
         check(choice==3 && mode==Session.SNOW,"Replay did not restore selected course");
     }
 
+    private void circuitTour(){
+        page(Page.COURSES);
+        click(775,812,MARATHON);
+        page(Page.CIRCUIT);
+        check(circuit==null,"Circuit started before confirmation");
+        saveImage("relay-intro");
+        key(ESCAPE);
+        page(Page.COURSES);
+        check(choice==3 && circuit==null,"Preview changed selected course");
+        key(M);key(ENTER);
+        page(Page.PLAY);
+        check(circuit!=null && level==0,"Circuit must start at the first level");
+        key(W);key(W);
+        double missed=game.time();
+        check(missed>0,"Clock did not start");
+        key(R);
+        check(circuit.penalty()==missed && game.time()==0,"Retry should charge elapsed running time");
+        key(ESCAPE);
+        page(Page.PAUSE);
+        double heldTime=circuit.elapsed(game);
+        frame();frame();
+        check(circuit.elapsed(game)==heldTime,"Pause charged the circuit");
+        key(ESCAPE);
+        double total=missed;
+        for(int i=0;i<Catalog.COUNTS[mode];i++) {
+            check(level==i && circuit.index()==i,"Circuit order");
+            if(i==2)saveImage("relay-clock");
+            game=DemoRuns.visit(mode,level,s->s.events.clear());
+            total+=game.time();
+            frame();
+            check(Math.abs(circuit.elapsed(game)-total)<.0001,"Lost leg time");
+            if(i+1<Catalog.COUNTS[mode]){
+                page(Page.RESULTS);
+                if(i==1) {
+                    saveImage("relay-leg");
+                    key(ESCAPE);
+                    page(Page.END_CIRCUIT);
+                    saveImage("relay-leave");
+                    key(ENTER);
+                    page(Page.RESULTS);
+                    check(choice==0 && circuit.index()==1,"Cancelled exit lost circuit progress");
+                }
+                key(ENTER);
+                page(Page.PLAY);
+            }
+        }
+        page(Page.CIRCUIT);
+        check(circuit.record && circuit.complete(),"Final leg did not set circuit time");
+        check(circuit.result().retries()==1,"Forgot a retry");
+        check(new CircuitBook(home).best(mode).total()==circuit.result().total(),"Circuit save");
+        saveImage("relay-complete");
+        key(L);saveImage("relay-complete-en");key(L);
+        key(R);
+        page(Page.PLAY);
+        check(level==0 && circuit.elapsed(game)==0,"New circuit did not reset clock");
+        key(P);key(UP);key(ENTER);
+        page(Page.END_CIRCUIT);
+        key(ESCAPE);
+        page(Page.PAUSE);
+        check(choice==4 && circuit!=null,"Cancel did not restore pause");
+        key(ENTER);key(RIGHT);key(ENTER);
+        page(Page.COURSES);
+        check(circuit==null && circuits.best(mode)!=null,"Abandon corrupted best");
+        key(M);frame();
+        saveImage("relay-pb");
+        key(ESCAPE);
+    }
+
     @Override public void render() {
         if(complete) return;
         Input nativeInput=Gdx.input;
@@ -483,6 +551,7 @@ public final class PlayerJourney extends Cutline {
             focusLoss();
             results();
             theatre();
+            circuitTour();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
@@ -509,6 +578,8 @@ public final class PlayerJourney extends Cutline {
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(Tape.path(profile,103));
             Files.deleteIfExists(profile.resolve("replays"));
+            Files.deleteIfExists(profile.resolve("circuits/circuit-1.bin"));
+            Files.deleteIfExists(profile.resolve("circuits"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
             Files.deleteIfExists(profile);
         }

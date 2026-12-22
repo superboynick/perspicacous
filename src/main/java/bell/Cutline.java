@@ -16,13 +16,15 @@ import static java.lang.Math.*;
 
 /** Desktop screens, clock and input. Course logic never reads wall time. */
 public class Cutline extends ApplicationAdapter {
-    public enum Page { HOME, COURSES, PLAY, PAUSE, SETTINGS, HELP, RESULTS, REPLAY, QUIT }
+    public enum Page { HOME, COURSES, CIRCUIT, PLAY, PAUSE, SETTINGS, HELP, RESULTS, REPLAY, END_CIRCUIT, QUIT }
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
-    public static final int WATCH=107;
+    public static final int WATCH=107, MARATHON=108;
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
+    public final CircuitBook circuits;
+    public Circuit circuit;
     public Session game;
     public Page page=Page.HOME;
     public RecordBook.Best previous;
@@ -63,6 +65,7 @@ public class Cutline extends ApplicationAdapter {
         this.options=options;
         this.silent=silent;
         scores=new RecordBook(home);
+        circuits=new CircuitBook(home);
         Arrays.fill(last,0);
         choice=mode=options.newProfile?Session.SNOW:options.lastMode;
         if(!options.newProfile) last[mode]=options.lastCourse;
@@ -127,12 +130,12 @@ public class Cutline extends ApplicationAdapter {
             if(pressed(L)) language();
             if(page==Page.REPLAY) {
                 updateReplay(seconds);
-            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.SETTINGS) {
+            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.SETTINGS) {
                 if(page==Page.HELP) back();
                 else showChild(Page.HELP);
             } else if(page==Page.PLAY) {
                 if(pressed(ESCAPE)||pressed(P)) pauseGame();
-                else if(pressed(R)) start(mode,level,true);
+                else if(pressed(R)) retry();
                 else {
                     controls.read(game.player,options,dt);
                     tab=controls.down(TAB);
@@ -200,7 +203,7 @@ public class Cutline extends ApplicationAdapter {
             canvas.centre(notice,800,109,20,Canvas.GOLD);
         }
         canvas.end();
-        boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.HELP||page==Page.RESULTS||
+        boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.HELP||page==Page.RESULTS||page==Page.END_CIRCUIT||
                 (page==Page.REPLAY&&viewer.paused());
         sound.volume(dt,soft,focused);
     }
@@ -238,14 +241,34 @@ public class Cutline extends ApplicationAdapter {
         }
         resultAge=0;
         if (!scores.writable) notify(t("Record held in memory only","成绩仅保存在本次运行中"));
+        if(circuit!=null && game.state()==Run.State.CLEARED && level+1==Catalog.COUNTS[mode]){
+            circuit.finishLeg(game);
+            if(circuits.submit(circuit) && !circuits.writable)
+                notify(t("Circuit time held in memory only","全程成绩仅保存在本次运行中"));
+            screen(Page.CIRCUIT,0);
+            return;
+        }
         screen(Page.RESULTS,0);
+    }
+
+    private void startCircuit(){
+        circuit=circuits.start(mode);
+        start(mode,0,false);
+    }
+
+    private void retry(){
+        if(circuit!=null) {
+            if(circuit.complete()){startCircuit();return;}
+            circuit.retry(game);
+        }
+        start(mode,level,true);
     }
 
     public void pauseGame(){screen(Page.PAUSE,0);}
     public void resumeGame(){screen(Page.PLAY,0);newFrame=true;}
 
     private Tape availableTape(){
-        if(page==Page.RESULTS)return lastTape;
+        if(page==Page.RESULTS || page==Page.CIRCUIT && circuit!=null && circuit.complete())return lastTape;
         if(page!=Page.COURSES)return null;
         int key=mode*100+level;
         if(bestTapeKey!=key){
@@ -285,7 +308,7 @@ public class Cutline extends ApplicationAdapter {
         if(!stay || !viewer.valid()){
             if(!viewer.valid())notify(t("This replay no longer matches the course","此录像与当前关卡不兼容"));
             viewer=null;
-            if(replayOrigin==Page.RESULTS)renderer.seek(game,options);
+            if(replayOrigin==Page.RESULTS || replayOrigin==Page.CIRCUIT)renderer.seek(game,options);
             screen(replayOrigin,returnChoice);
             newFrame=true;
         } else if(viewer.clearEffects())renderer.seek(viewer.session(),options);
@@ -315,8 +338,14 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void courses(int selected){
+        circuit=null;
         level=max(0,min(Catalog.COUNTS[mode]-1,selected));
         screen(Page.COURSES,level);
+    }
+
+    private void leaveCourse(){
+        if(circuit!=null && !circuit.complete()) showChild(Page.END_CIRCUIT);
+        else courses(level);
     }
 
     public void selectCampaign(int id) {
@@ -327,13 +356,14 @@ public class Cutline extends ApplicationAdapter {
     private void back(){
         switch(page) {
             case COURSES -> screen(Page.HOME,mode);
+            case CIRCUIT -> courses(level);
             case PAUSE -> resumeGame();
-            case HELP, SETTINGS -> {
+            case HELP, SETTINGS, END_CIRCUIT -> {
                 mode=helpOrigin;
                 if(dirty)save();
                 screen(parent,parentChoice);
             }
-            case RESULTS -> courses(level);
+            case RESULTS -> leaveCourse();
             case QUIT -> screen(Page.HOME,mode);
             case HOME -> screen(Page.QUIT,0);
             default -> { }
@@ -347,7 +377,7 @@ public class Cutline extends ApplicationAdapter {
             case PAUSE -> 5;
             case SETTINGS -> SETTINGS_COUNT;
             case RESULTS -> game.state()==Run.State.CLEARED ? 3:2;
-            case QUIT -> 2;
+            case QUIT,CIRCUIT,END_CIRCUIT -> 2;
             default -> 1;
         };
     }
@@ -382,8 +412,10 @@ public class Cutline extends ApplicationAdapter {
             if (hover>=0&&hover<count()) focusChoice(hover);
             lastX=x;lastY=y;
         }
-        if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES)) {replay();return;}
-        if(pressed(R)&&(page==Page.RESULTS||page==Page.PAUSE)) {start(mode,level,true);return;}
+        if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay();return;}
+        if(pressed(R)&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
+        if(pressed(M)&&page==Page.COURSES) {screen(Page.CIRCUIT,0);return;}
+        if(pressed(M)&&page==Page.CIRCUIT) {startCircuit();return;}
         if(page==Page.PAUSE&&pressed(P)){resumeGame();return;}
         if(page==Page.COURSES||page==Page.HOME) {
             if(pressed(O)){showChild(Page.SETTINGS);return;}
@@ -427,6 +459,7 @@ public class Cutline extends ApplicationAdapter {
         sound.ui("confirm");
         if(id==BACK) {back();return;}
         if(id==WATCH) {replay();return;}
+        if(id==MARATHON){screen(Page.CIRCUIT,0);return;}
         if(id==LANGUAGE) {language();return;}
         if(id==LEAVE) {screen(Page.QUIT,0);return;}
         if(id==OPTIONS) {showChild(Page.SETTINGS);return;}
@@ -439,22 +472,29 @@ public class Cutline extends ApplicationAdapter {
         switch(page) {
             case HOME -> selectCampaign(id);
             case COURSES -> start(mode,id,false);
+            case CIRCUIT -> {
+                boolean done=circuit!=null && circuit.complete();
+                if(id==(done?1:0)) startCircuit();
+                else courses(level);
+            }
             case HELP -> back();
             case PAUSE -> {
                 if(id==0) resumeGame();
-                else if(id==1) start(mode,level,true);
+                else if(id==1) retry();
                 else if(id==2) showChild(Page.HELP);
                 else if(id==3) showChild(Page.SETTINGS);
-                else courses(level);
+                else leaveCourse();
             }
             case RESULTS -> {
-                if(game.state()==Run.State.LOST) { if(id==0)start(mode,level,true);else courses(level); }
+                if(game.state()==Run.State.LOST) { if(id==0)retry();else leaveCourse(); }
                 else if(id==0) {
+                    if(circuit!=null)circuit.finishLeg(game);
                     if(level+1<Catalog.COUNTS[mode]) start(mode,level+1,false);
                     else screen(Page.HOME,mode);
-                } else if(id==1) start(mode,level,true);
-                else courses(level);
+                } else if(id==1) retry();
+                else leaveCourse();
             }
+            case END_CIRCUIT -> { if(id==1) courses(level); else back(); }
             case SETTINGS -> adjust(id,1);
             case QUIT -> { if(id==1) Gdx.app.exit(); else back(); }
             default -> { }

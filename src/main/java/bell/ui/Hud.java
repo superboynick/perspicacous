@@ -120,6 +120,12 @@ public final class Hud {
         c.text(LABEL,name,x-79,y+16,21,WHITE,RIGHT,292);
         c.text(LABEL,t("R   RETRY     ESC   PAUSE","R  重试    ESC  暂停"),x,y+56,14,BLACK,RIGHT,245);
         c.text(LABEL,t("R   RETRY     ESC   PAUSE","R  重试    ESC  暂停"),x-1,y+55,14,WHITE,RIGHT,245);
+        if(a.circuit!=null){
+            c.slash(x-301,y+78,301,34,8,BLACK,.94f);
+            c.text(LABEL,t("CIRCUIT ","连跑 ")+(game.index+1)+"/"+Catalog.COUNTS[game.mode],
+                    x-280,y+95,15,accent,LEFT,122);
+            c.text(MONO,Catalog.time(a.circuit.elapsed(game)),x-12,y+94,15,WHITE,RIGHT,139);
+        }
     }
 
     private void launch(){

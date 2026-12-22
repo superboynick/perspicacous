@@ -12,6 +12,8 @@ Three first-person time trials. Eighteen courses. One more run.
 
 在主界面按数字选世界，再按 `1` 到 `6` 直接选关。推荐先试 **2 → 1**。起跑前可以转动镜头观察。做出第一个动作才开始计时。按 **R** 原地重开一局，按 **Esc** 暂停。每关的最快路线会成为下次挑战时的幽灵。
 
+按住 **Tab** 查看地图。选关时按 **M** 再按回车，连续挑战同一世界的六关。重跑会计入全程时间，暂停和看菜单时停表。全程纪录和单关纪录分别保存。结算时按 **T** 回看本次尝试，选关时按 **T** 回看个人最佳。
+
 ## Run from source
 
 Use JDK 17 or 21 and a desktop with an OpenGL driver. The Gradle wrapper downloads dependencies on the first build. On Windows, double-click [Play.cmd](Play.cmd) or use PowerShell.
@@ -36,10 +38,13 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | E | Transform in Last Bell, retrieve a tool in Whiteout, recover at the last gate in Breakline. |
 | Tab | Hold for the course map. The clock keeps running. |
 | R · Esc | Retry or pause. |
+| M | Start a six-course circuit from course select. Confirm with Enter. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
 
 ## Race review
+
+Circuit times include the time spent on retries and failed attempts. Pauses and menus stop the clock. Each world keeps its own circuit record alongside the six individual course records.
 
 Press **Space** to pause a recording. Use **A / D** to visit the previous or next split,
 **left / right** to move one second, **up / down** to change speed and **.** to advance a single simulation tick.
@@ -48,6 +53,8 @@ The game records up to 15 minutes per attempt. Longer runs keep their times and 
 
 ## Project notes
 
-This CSA project was made with AI assistance. The course logic runs in Java independently of the desktop renderer. [Design and sources](docs/DESIGN.md), [original artwork and generation notes](docs/ART.md), [soundtrack and audio tools](docs/AUDIO.md).
+在 [Java 课堂导览](docs/CLASSROOM.md) 里，可以沿着一次破障动作读懂一帧游戏，动手验证迷宫最短路随障碍物的变化。
+
+This CSA project was made with AI assistance. The course logic runs in Java independently of the desktop renderer. [Design and sources](docs/DESIGN.md), [movement measurements](docs/FEEL.md), [original artwork and generation notes](docs/ART.md), [soundtrack and audio tools](docs/AUDIO.md).
 
 `check` runs the headless simulation, timing, movement and save tests. `verifyGraphics` uses a hidden OpenGL window to run all the courses and render the menus. A graphics driver is required for that second command. The desktop game uses libGDX, LWJGL and FreeType. The bundled fonts carry their [OFL licenses](src/main/resources/fonts).

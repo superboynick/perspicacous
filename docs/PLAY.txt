@@ -19,6 +19,11 @@ CUTLINE     /     WINDOWS x64
     Q 掉头      R 立即重跑          Esc 暂停       F1 操作说明    F11 全屏
     L 切换语言   O 主菜单设置         F3 帧率        F 和 G 也能代替鼠标左右键
 
+三个世界都能按住 Tab 查看地图，查看时计时继续。选关时按 M 进入六关联跑，再按回车开始。
+连跑中重试，之前的用时会累计。暂停和菜单不计时。中途退出保留单关纪录。
+按 T 回看刚结束的一局，也可以在选关时回放个人最佳。录像上限为每局 15 分钟。
+回放中用空格暂停，左右键快退快进一秒，A 和 D 跳分段，上下键变速，H 隐藏界面。
+
 画面有卡顿时可先把渲染精度调低。可以在设置里关闭镜头动感、路线引导和最佳幽灵。
 游戏内可以随时按 Esc 暂停。移动画面让你不舒服时，请停下来休息。
 
@@ -43,6 +48,13 @@ Try 2 then 1 for Lift Pass. Look around before moving. Your first action starts 
     C or Ctrl slide  Q turn around              R retry             Esc pause
     F1 controls      L language                 O home settings     F11 fullscreen
     F3 frame rate    F / G can replace the left and right mouse buttons.
+
+Hold Tab for a map in any world. The clock keeps running. At course select press
+M then Enter to race all six courses. Retries add time. Pauses and menus are free.
+Leaving a circuit early keeps your individual course records.
+Press T to review an attempt or watch your personal best from course select.
+Recordings last up to 15 minutes. Space pauses playback. Left and right seek by
+one second. A and D jump between splits. Up and down change speed. H hides the UI.
 
 Turn down render scale if the game stutters. Camera motion, navigation hints and
 personal-best ghosts can all be turned off. Pause and take a break if you feel unwell.

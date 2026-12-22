@@ -73,7 +73,8 @@ public abstract class CourseChart {
         }
         Runner p=s.player;
         x0=min(x0,p.x);z0=min(z0,p.z);x1=max(x1,p.x);z1=max(z1,p.z);
-        float margin=s.bell!=null?(detail?5:3):detail?14:6;
+        boolean compact=live&&!detail;
+        float margin=s.bell!=null?(compact?3:5):(compact?6:14);
         k=min((w-2*margin)/(x1-x0),(h-2*margin)/(z1-z0));
         if(!(k>0))return;
         originX=l+(w-(x1-x0)*k)*.5f-x0*k;

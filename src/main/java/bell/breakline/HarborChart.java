@@ -142,13 +142,12 @@ public final class HarborChart extends CourseChart {
             // Keep the chronological order readable when the track doubles
             // back. The race itself remains timed by the oriented gate plane.
             float x=sx(gate.a.x()),z=sy(gate.a.z());
-            float width=i>=9?23:17;
-            float height=active?23:18;
-            c.slash(x-width*.5f-3,yOffset(z,height)-2,width+4,height+4,3,BLACK,1);
-            c.slash(x-width*.5f-1,yOffset(z,height),width,height,3,color,1);
-            c.text(Face.LABEL,numbers[i],x+.5f,z-.35f,active?13:11,BLACK,MID,width-4);
+            float width=i>=9?25:18;
+            float height=active?23:19,y=z-height*.5f;
+            c.slash(x-width*.5f-3,y-2,width+4,height+4,3,BLACK,1);
+            c.slash(x-width*.5f-1,y,width,height,3,color,1);
+            c.text(Face.LABEL,numbers[i],x+.5f,z-.35f,active?14:12.5f,BLACK,MID,width-4);
         }
     }
 
-    private float yOffset(float z,float height){return z-height*.5f;}
 }

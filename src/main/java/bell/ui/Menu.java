@@ -44,11 +44,12 @@ public final class Menu {
         switch(a.page){
             case HOME -> home();
             case COURSES -> courses();
+            case CIRCUIT -> circuit();
             case PAUSE -> pause();
             case HELP -> help();
             case SETTINGS -> settings();
             case RESULTS -> results();
-            case QUIT -> quit();
+            case QUIT, END_CIRCUIT -> quit();
             default -> { }
         }
     }
@@ -154,6 +155,12 @@ public final class Menu {
         c.text(LABEL,t("ENTER   RUN","回车   开跑"),80,819,23,accent,LEFT,181);
         c.text(LABEL,t("1-6  /  QUICK START","数字键 1-6   直接开始"),551,819,18,WHITE,RIGHT,285);
         target(a.choice,55,789,544,60);
+        boolean over=a.hover==MARATHON;
+        c.slash(614,789,472,60,10,over?accent:BLACK,.98f);
+        c.text(LABEL,t("M   SIX-COURSE RUN","M   六关联跑"),637,819,22,over?BLACK:accent,LEFT,232);
+        CircuitBook.Result full=a.circuits.best(a.mode);
+        c.text(MONO,full==null?"--:--.---":time(full.total()),1065,819,17,over?BLACK:WHITE,RIGHT,177);
+        target(MARATHON,614,789,482,60);
         if(a.canReplay()) watchButton(1192,788,338,t("T   WATCH PERSONAL BEST","T   观看最佳回放"));
     }
 
@@ -174,6 +181,64 @@ public final class Menu {
         target(id,x,y,w+10,59);
     }
 
+    private void circuit() {
+        boolean complete=a.circuit!=null&&a.circuit.complete();
+        CircuitBook.Result old=complete?a.circuit.previous:a.circuits.best(a.mode);
+        CircuitBook.Result result=complete?a.circuit.result():old;
+        c.background(a.mode);
+        c.fill(BLACK,.55f);
+        c.quad(c.left,c.top,856,c.top,686,c.bottom,c.left,c.bottom,BLACK,.94f);
+        nav(BACK,t("<   COURSES","<  选关"),41,30,154,true);
+        c.text(LABEL,NAMES[a.mode],248,53,25,accent,LEFT,407);
+        c.text(TITLE,complete?t("FINISHED","全程完赛"):t("CIRCUIT","六关联跑"),
+                89,187,zh?79:110,WHITE,LEFT,629);
+        int target=0;
+        for(int i=0;i<COUNTS[a.mode];i++)target+=a.catalog.preview(a.mode,i).target();
+        c.text(LABEL,complete?t("TOTAL TIME","全程用时"):t("PERSONAL BEST","全程最佳"),
+                97,314,22,accent,LEFT,325);
+        if(complete){
+            int grade=result.total()<=target?GOLD:WHITE;
+            String rank=result.total()<=target?"S":result.total()<=target*1.30?"A":result.total()<=target*1.75?"B":"C";
+            c.slash(602,271,82,79,15,grade,1);
+            c.text(TITLE,rank,650,311,53,BLACK,MID,72);
+        }
+        c.text(MONO,result==null?"--:--.---":time(result.total()),91,406,60,WHITE,LEFT,610);
+        if(complete){
+            c.text(LABEL,a.circuit.record?t("NEW CIRCUIT RECORD","刷新全程纪录"):
+                    t("BEST    ","全程最佳    ")+time(old.total()),97,498,24,a.circuit.record?MINT:WHITE,LEFT,405);
+            if(old!=null)c.text(MONO,diff(result.total()-old.total())+"s",661,498,18,
+                    result.total()<=old.total()?MINT:RED,RIGHT,186);
+            c.text(LABEL,t("RETRIES   ","重试次数   ")+result.retries(),99,549,18,MUTED,LEFT,400);
+        } else {
+            c.text(LABEL,t("Run all six courses in order. Every attempt counts.","依次跑完六关。即使重试，已经用掉的时间也会保留。"),96,497,20,WHITE,LEFT,615);
+            c.text(LABEL,t("Pauses and menus stop the clock. Leaving ends the run.","暂停和选单不计时。返回选关会结束本次连跑。"),96,546,20,MUTED,LEFT,604);
+        }
+        option(0,complete?t("COURSE SELECT","返回选关"):t("START CIRCUIT    [M]","开始连跑   [M]"),97,644,493,a.choice==0);
+        option(1,complete?t("RUN AGAIN    [R]","再跑一次   [R]"):t("BACK","返回选关"),83,728,493,a.choice==1);
+
+        c.slash(853,121,643,579,48,BLACK,.94f);
+        c.text(LABEL,t("COURSE","赛道"),947,166,18,MUTED,LEFT,240);
+        c.text(LABEL,t("S TARGET","S 目标"),1275,166,18,GOLD,MID,135);
+        c.text(LABEL,complete?t("THIS RUN","本次"):t("BEST RUN","最佳全程"),1454,166,18,WHITE,RIGHT,136);
+        for(int i=0;i<COUNTS[a.mode];i++){
+            float y=231+i*71;
+            Session s=a.catalog.preview(a.mode,i);
+            float l=927-i*6;
+            c.rect(l,y-32,538,1,WHITE,.21f);
+            c.text(MONO,number(i+1),l,y,17,accent,LEFT,52);
+            c.text(LABEL,caps(s.title(zh)),l+52,y,zh?20:23,WHITE,LEFT,237);
+            c.text(MONO,s.target()+"s",1275,y,16,GOLD,MID,68);
+            double t=result==null?0:result.leg(i);
+            c.text(MONO,t>0?time(t):"--:--.---",1454,y,15,t>0&&t<=s.target()?MINT:WHITE,RIGHT,138);
+            if(result!=null && result.attempts(i)>1)c.text(LABEL,
+                    t("RETRIES  ","重试  ")+(result.attempts(i)-1),l+52,y+21,11,MUTED,LEFT,150);
+        }
+        c.slash(866,620,604,52,9,accent,1);
+        c.text(LABEL,t("S TARGET    /    ALL SIX","全程 S 目标"),898,645,21,BLACK,LEFT,302);
+        c.text(MONO,time(target),1454,645,20,BLACK,RIGHT,213);
+        if(a.canReplay())watchButton(1074,750,376,t("T  REPLAY LAST COURSE","T   观看最后一关"));
+    }
+
     private void pause(){
         c.fill(BLACK,.53f);
         c.quad(c.left,c.top,708,c.top,553,c.bottom,c.left,c.bottom,BLACK,.96f);
@@ -181,9 +246,10 @@ public final class Menu {
         c.text(LABEL,number(a.level+1)+"  /  "+caps(a.game.title(zh)),101,276,25,accent,LEFT,443);
         String[] labels=zh?new String[]{"继续","重新开始  [R]","操作说明","设置","选关"}
                 :new String[]{"RESUME","RESTART     [R]","CONTROLS","SETTINGS","COURSE SELECT"};
+        if(a.circuit!=null)labels[4]=t("END CIRCUIT","结束连跑，返回选关");
         for(int i=0;i<labels.length;i++)option(i,labels[i],106-i*10,333+i*75,425,a.choice==i);
-        c.mono(time(a.game.time()),84,771,26,WHITE);
-        c.label(t("CLOCK STOPPED","计时暂停"),87,817,17,MUTED);
+        c.mono(time(a.circuit==null?a.game.time():a.circuit.elapsed(a.game)),84,771,26,WHITE);
+        c.label(a.circuit==null?t("CLOCK STOPPED","计时暂停"):t("CIRCUIT PAUSED","全程计时暂停"),87,817,17,MUTED);
     }
 
     private void help() {
@@ -204,7 +270,9 @@ public final class Menu {
             c.text(LABEL,rows[i][1],308,y,zh?19:23,WHITE,LEFT,523);
         }
         c.text(LABEL,t("Move or act to start the clock. Looking around is free.",
-                "移动或使用技能才会起表，可以先观察路线。"),78,835,zh?18:21,MUTED,LEFT,744);
+                "移动或使用技能才会起表，可以先观察路线。"),78,815,zh?18:21,MUTED,LEFT,744);
+        c.text(LABEL,t("COURSE SELECT     M   Circuit     /     T   Watch your best",
+                "选关时按 M 六关联跑，按 T 观看最佳回放。"),78,852,zh?18:21,accent,LEFT,744);
     }
 
     private static String[][] controls(int mode, boolean zh) {
@@ -218,7 +286,7 @@ public final class Menu {
             {"LMB  /  F",zh?"射击，11 米内可击破封印":"Fire. Break seals within 11 m"},
             {"RMB  /  G",zh?"牵引至 22 米内的封印或金环":"Zip to seals or gold rings within 22 m"},
             {"E",zh?"蓄满后化魔，撞碎敌人并加速":"Transform at full charge. Rush through foes"},
-            {"Q  /  TAB",zh?"掉头，按住 Tab 查看地图":"Turn around / Hold TAB for the map"},
+            {"Q  /  TAB",turn},
             {"R  /  ESC",end}};
         if (mode==1)return new String[][]{
             {"WASD",move},{"MOUSE",look},{"SPACE / C",jump},{"SHIFT",zh?"喷射冲刺，靠近条纹松树时借力弹跃":"Jet forward or kick off a striped pine"},
@@ -297,15 +365,20 @@ public final class Menu {
         maps.draw(s,a.previous==null?null:a.previous.trace(),892,144,593,386,false,true);
         c.text(LABEL,stats(s),889,582,21,WHITE,LEFT,615);
         if (old>0)c.text(LABEL,t("WHITE   THIS RUN      GREY   BEST GHOST","白线  本次路线     灰线  之前的最佳路线"),890,627,17,MUTED,LEFT,606);
+        String exit=a.circuit==null?t("COURSE SELECT","选择关卡"):t("END CIRCUIT","结束连跑，返回选关");
         if(won) {
             option(0,last?t("WORLDS","返回世界"):t("NEXT COURSE","下一关"),91,620,490,a.choice==0);
-            option(1,t("RETRY   [R]","重跑   [R]"),80,696,490,a.choice==1);
-            option(2,t("COURSE SELECT","选择关卡"),69,772,490,a.choice==2);
+            option(1,a.circuit==null?t("RETRY   [R]","重跑   [R]"):t("RETRY   [R]    ADD TIME","重跑   [R]    用时累计"),80,696,490,a.choice==1);
+            option(2,exit,69,772,490,a.choice==2);
         } else {
             option(0,t("RETRY   [R]","重跑   [R]"),91,620,490,a.choice==0);
-            option(1,t("COURSE SELECT","选择关卡"),80,696,490,a.choice==1);
+            option(1,exit,80,696,490,a.choice==1);
         }
-        if(won&&last) {
+        if(a.circuit!=null){
+            c.text(LABEL,t("CIRCUIT   /   TOTAL","连跑   /   累计用时"),891,709,18,MUTED,LEFT,430);
+            c.text(MONO,time(a.circuit.elapsed(s)),889,773,36,accent,LEFT,527);
+            c.text(LABEL,t("All retries count toward your total.","重试产生的时间也计入全程。"),891,827,17,WHITE,LEFT,536);
+        } else if(won&&last) {
             c.text(TITLE,NAMES[a.mode],888,735,56,theme,LEFT,604);
             c.text(LABEL,t("COURSES CLEARED","已通关")+"    "+a.scores.completed(a.mode)+" / "+COUNTS[a.mode],
                     891,799,23,WHITE,LEFT,574);
@@ -332,8 +405,11 @@ public final class Menu {
         c.fill(BLACK,1);
         c.grain(0x8895c1,.063f);
         logo(667,247,56);
-        c.text(TITLE,t("LEAVE THE GAME?","退出游戏？"),800,422,80,WHITE,MID,1234);
+        boolean ending=a.page==Page.END_CIRCUIT;
+        c.text(TITLE,ending?t("END THIS CIRCUIT?","结束本次连跑？"):t("LEAVE THE GAME?","退出游戏？"),800,422,80,WHITE,MID,1234);
+        if(ending)c.text(LABEL,t("You keep your course records but lose this circuit's progress.",
+                "已获得的单关纪录会保留。本次连跑进度将会丢失。"),800,513,zh?22:26,accent,MID,1234);
         option(0,t("STAY","返回"),433,585,334,a.choice==0);
-        option(1,t("QUIT","退出游戏"),815,585,334,a.choice==1);
+        option(1,ending?t("END CIRCUIT","结束连跑"):t("QUIT","退出游戏"),815,585,334,a.choice==1);
     }
 }
