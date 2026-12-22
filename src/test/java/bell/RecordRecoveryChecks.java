@@ -76,6 +76,33 @@ public final class RecordRecoveryChecks {
         Files.deleteIfExists(home);
     }
 
+    /** Convert the position portion to the original five-float sample layout.
+     * Loading an old best should still permit its matching input replay. */
+    private static void poses(Path home, Attempt attempt, Path file, byte[] data) throws IOException {
+        int header=24+16*attempt.game.trace.splits.size();
+        int count=attempt.game.trace.points.size();
+        check(data.length==header+21*count,"Unexpected pose record layout");
+        ByteBuffer old=ByteBuffer.allocate(header+20*count);
+        old.put(data,0,header);
+        check(old.getInt(0)==0x43555432,"Missing pose version");
+        old.putInt(0,0x43555431);
+        for(int i=0;i<count;i++)old.put(data,header+21*i+1,20);
+        Files.write(file,old.array());
+        RecordBook.Best legacy=new RecordBook(home).best(attempt.game.key());
+        check(legacy!=null && legacy.trace().points.size()==count && !legacy.trace().points.get(0).hasPose(),
+                "Pre-animation best lost or assigned a pose");
+        check(attempt.tape.matches(legacy) && available(home,0),"Old best lost its replay");
+        byte[] corrupt=data.clone();
+        corrupt[header]=(byte)255;
+        Files.write(file,corrupt);
+        check(new RecordBook(home).best(attempt.game.key())==null,"Invalid pose flags accepted");
+        Files.write(file,data);
+        RecordBook.Best current=new RecordBook(home).best(attempt.game.key());
+        check(current.trace().points.stream().allMatch(p->p.hasPose()),"Missing recorded stance");
+        check(current.trace().points.stream().anyMatch(p->!p.grounded()),"Jump pose lost");
+        check(current.trace().points.stream().anyMatch(p->p.low()),"Slide pose lost");
+    }
+
     public static void run() throws IOException {
         Path home=Files.createTempDirectory("cutline-records-");
         try {
@@ -93,6 +120,7 @@ public final class RecordRecoveryChecks {
             check(!book.record(fast.game) && !book.record(slow.game),"Tie or slower retry replaced a best");
             check(Arrays.equals(good,Files.readAllBytes(score)) && Arrays.equals(recording,Files.readAllBytes(replay)),
                     "Retry damaged the existing files");
+            poses(home,fast,score,good);
 
             // Change only the final facing. Matching times and splits are insufficient.
             ByteBuffer changed=ByteBuffer.wrap(good.clone());

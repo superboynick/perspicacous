@@ -12,7 +12,8 @@ import static java.nio.file.StandardCopyOption.*;
  * file before replacing the score, using an atomic move when supported.
  */
 public final class RecordBook {
-    private static final int MAGIC = 0x43555431;
+    private static final int POSITION_ONLY = 0x43555431;
+    private static final int WITH_POSE = 0x43555432;
     private final Path directory;
     private final Map<Integer, Best> saved = new HashMap<>();
     public record Best(double time, Trace trace) {}
@@ -60,7 +61,7 @@ public final class RecordBook {
             Files.createDirectories(directory);
             tmp=Files.createTempFile(directory,"race-"+key+"-", ".tmp");
             try (DataOutputStream out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))) {
-                out.writeInt(MAGIC);
+                out.writeInt(WITH_POSE);
                 out.writeInt(key);
                 out.writeDouble(best.time);
                 out.writeInt(best.trace.splits.size());
@@ -70,6 +71,7 @@ public final class RecordBook {
                 }
                 out.writeInt(best.trace.points.size());
                 for (Trace.Sample s:best.trace.points) {
+                    out.writeByte(s.pose());
                     out.writeFloat(s.time()); out.writeFloat(s.x()); out.writeFloat(s.y());
                     out.writeFloat(s.z()); out.writeFloat(s.yaw());
                 }
@@ -97,7 +99,8 @@ public final class RecordBook {
         Path path=path(key);
         if (!Files.isRegularFile(path)) return null;
         try (DataInputStream in=new DataInputStream(new BufferedInputStream(Files.newInputStream(path)))) {
-            if (in.readInt()!=MAGIC || in.readInt()!=key) return null;
+            int format=in.readInt();
+            if ((format!=POSITION_ONLY && format!=WITH_POSE) || in.readInt()!=key) return null;
             double seconds=in.readDouble();
             if (!(seconds>0 && seconds<1_000_000)) return null;
             Trace trace=new Trace();
@@ -115,9 +118,11 @@ public final class RecordBook {
             if(count<2 || count>Trace.MAX_SAMPLES) return null;
             last=-1;
             for(int i=0;i<count;i++) {
+                int pose=format==WITH_POSE?in.readUnsignedByte():0;
+                if (!Trace.Sample.validPose(pose)) return null;
                 float t=number(in);
                 if(t<=last || (i==0 && t!=0)) return null;
-                trace.points.add(new Trace.Sample(t,number(in),number(in),number(in),number(in)));
+                trace.points.add(new Trace.Sample(t,number(in),number(in),number(in),number(in),pose));
                 last=t;
             }
             if(Math.abs(last-seconds)>.1 || in.read()!=-1) return null;

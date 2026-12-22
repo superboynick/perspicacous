@@ -72,6 +72,8 @@ public final class Tape {
     }
 
     private static int stamp(Trace trace) {
+        // Check the original five motion fields. Cosmetic poses were added
+        // after version 1 and are absent from older personal bests.
         CRC32 crc = new CRC32();
         ByteBuffer row = ByteBuffer.allocate(20);
         for (Trace.Sample s : trace.points) {

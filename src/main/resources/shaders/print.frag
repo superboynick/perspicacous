@@ -31,6 +31,10 @@ void main() {
     vec4 t=texture2D(u_world,v_uv+n);
     vec4 b=texture2D(u_world,v_uv-n);
     float edge=max(max(line(pixel,l),line(pixel,r)),max(line(pixel,t),line(pixel,b)));
+    // The ghost's holes show the true depth of the world behind it. Treat
+    // these depth jumps as a halftone, or ink will fill the entire figure.
+    float nearest=min(pixel.a,min(min(l.a,r.a),min(t.a,b.a)));
+    if (nearest<.028) edge*=.12;
     vec3 c=pixel.rgb;
     vec3 ink=mix(vec3(.039,.030,.080),vec3(.018,.030,.071),step(.5,u_style));
     c=mix(c,ink,clamp(edge*u_ink,0.,.96));

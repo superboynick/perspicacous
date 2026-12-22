@@ -233,7 +233,7 @@ public final class SceneRenderer implements Disposable {
         if(s.bell!=null) spirits.build(pen,s.bell,time);
         else s.other.actors(pen,time);
         sparks.draw(pen,dt,camera);
-        if (options.ghost) sparks.ghost(pen,ghost,(float)s.time(),p.x,p.z);
+        if (options.ghost) sparks.ghost(pen,ghost,s,camera);
         actors.set(pen);
         pen.clear();
         float fx=options.cameraMotion();

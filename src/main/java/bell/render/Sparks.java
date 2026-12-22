@@ -64,20 +64,7 @@ final class Sparks {
         m.glow(0);
     }
 
-    void ghost(InkMesh m, Trace trace,float t,float x,float z) {
-        if(trace==null || t<=.05f) return;
-        Trace.Sample s=trace.position(t);
-        if(s==null || hypot(s.x()-x,s.z()-z)<1.35f) return;
-        m.mat(InkMesh.GHOST);
-        m.push(); m.translate(s.x(),s.y(),s.z()); m.rotateY((float)-toDegrees(s.yaw()));
-        int c=0x9ae7ff;
-        m.rod(0,.72f,.09f,0,1.42f,-.04f,.16f,.31f,6,c);
-        m.rod(0,1.46f,-.12f,0,1.84f,-.14f,.19f,.16f,7,c);
-        float foot=(float)sin(t*15)*.48f;
-        for(int side=-1;side<=1;side+=2){
-            m.rod(side*.14f,.86f,.083f,side*.21f,.12f,foot*side+.17f,.122f,.067f,6,c);
-            m.rod(side*.21f,1.39f,-.08f,side*.34f,.96f,-foot*side,.09f,.063f,5,c);
-        }
-        m.pop(); m.mat(0);
+    void ghost(InkMesh m, Trace trace, bell.Session session, PerspectiveCamera eye) {
+        GhostRunner.draw(m,trace,session,eye);
     }
 }

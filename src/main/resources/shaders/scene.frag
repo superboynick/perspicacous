@@ -6,6 +6,7 @@ varying vec3 v_color;
 varying vec2 v_ink;
 uniform sampler2D u_noise;
 uniform sampler2D u_depth;
+uniform mat4 u_camera;
 uniform vec3 u_eye;
 uniform vec3 u_sun;
 uniform vec3 u_shade;
@@ -82,7 +83,13 @@ void main() {
         }
         mark+=.28*(wear-.5)+.1*(coarse-.5);
     } else if (mat==8.) {
-        if (mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),3.)<1.) discard;
+        // Leave the crosshair and the target directly underneath it clear.
+        vec4 clip=u_camera*vec4(v_pos,1.);
+        vec2 offset=clip.xy*vec2(1.5,1.)/clip.w;
+        if (dot(offset,offset)<.0002) discard;
+        // Keep enough adjacent samples to read the pattern after downscaling.
+        if (mod(floor(gl_FragCoord.x*.25)+floor(gl_FragCoord.y),4.)<1.) discard;
+        if (glow<1. && grain(gl_FragCoord.xy/256.)>=glow) discard;
         glow=1.;
     }
     col*=mark;
@@ -132,5 +139,7 @@ void main() {
     // Alpha is logarithmic eye distance for the ink contour post-process.
     float depth=u_hand>.5?.038+.14*min(dist,1.):
                           .23+.755*log(1.+min(dist,260.))/log(261.);
-    gl_FragColor=vec4(result,depth);
+    // Zero identifies stippled pixels for the ink pass. Even the hands,
+    // which use the nearest depth range, begin above .038.
+    gl_FragColor=vec4(result,mat==8.?0.:depth);
 }
