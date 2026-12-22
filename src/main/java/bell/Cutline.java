@@ -21,7 +21,7 @@ public class Cutline extends ApplicationAdapter {
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
-    public static final int WATCH=107, MARATHON=108;
+    public static final int WATCH=107, MARATHON=108, DEMO=109;
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
@@ -29,7 +29,9 @@ public class Cutline extends ApplicationAdapter {
     public Circuit circuit;
     public Session game;
     public Page page=Page.HOME;
-    public RecordBook.Best previous;
+    public RecordBook.Best previous, benchmark;
+    /** A guide can be the opponent without becoming a personal record. */
+    public RecordBook.Best opponent(){return benchmark==null?previous:benchmark;}
     public boolean record, focused=true, settingsSaved=true;
     public int mode, level, choice, hover=-1;
     public float age, clock, resultAge;
@@ -202,7 +204,8 @@ public class Cutline extends ApplicationAdapter {
         if(page==Page.REPLAY) {
             renderer.draw(viewer.session(),options,null,viewer.visualSeconds(),viewer.eyeOffset());
         } else if(world && game!=null) {
-            renderer.draw(game,options,previous==null?null:previous.trace(),page==Page.PLAY?dt:0,
+            RecordBook.Best ghost=opponent();
+            renderer.draw(game,options,ghost==null?null:ghost.trace(),page==Page.PLAY?dt:0,
                     page==Page.PLAY?eyeOffset:null);
         } else {
             Gdx.gl.glClearColor(.04f,.04f,.08f,1);
@@ -228,6 +231,10 @@ public class Cutline extends ApplicationAdapter {
     }
 
     public void start(int newMode,int course,boolean retry){
+        start(newMode,course,retry,false);
+    }
+
+    private void start(int newMode,int course,boolean retry,boolean challenge){
         mode=newMode;
         level=course;
         options.lastMode=mode;options.lastCourse=course;
@@ -237,6 +244,7 @@ public class Cutline extends ApplicationAdapter {
         recorder=new Tape.Recorder();
         lastTape=null;
         previous=scores.best(game.key());
+        benchmark=challenge?GuideRuns.best(mode,level):null;
         record=false;
         noticeTime=0;
         accumulator=0;
@@ -245,6 +253,8 @@ public class Cutline extends ApplicationAdapter {
         sound.stage(mode,course);
         sound.ui(retry?"restart":"ready");
         screen(Page.PLAY,0);
+        if(challenge && benchmark==null)
+            notify(t("Guide unavailable. Running solo.","示范路线不可用，已切换到普通挑战"));
         newFrame=true;
     }
 
@@ -280,7 +290,7 @@ public class Cutline extends ApplicationAdapter {
             if(circuit.complete()){startCircuit();return;}
             circuit.retry(game);
         }
-        start(mode,level,true);
+        start(mode,level,true,benchmark!=null);
     }
 
     public void pauseGame(){screen(Page.PAUSE,0);}
@@ -301,15 +311,15 @@ public class Cutline extends ApplicationAdapter {
 
     public boolean canReplay(){return availableTape()!=null;}
 
-    private void replay(){
-        Tape tape=availableTape();
+    private void replay(boolean guide){
+        Tape tape=guide?GuideRuns.get(mode,level):availableTape();
         if(tape==null) {
-            notify(t("No recording for this run","这次挑战没有可用的录像"));
+            notify(guide?t("Guide unavailable","示范路线不可用"):t("No recording for this run","这次挑战没有可用的录像"));
             return;
         }
         replayOrigin=page;
         returnChoice=choice;
-        viewer=new ReplayViewer(canvas,tape,page==Page.COURSES);
+        viewer=new ReplayViewer(canvas,tape,page==Page.COURSES && !guide,guide);
         renderer.seek(viewer.session(),options);
         sound.stage(mode,level);
         noticeTime=0;
@@ -318,6 +328,11 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void updateReplay(double seconds){
+        if(viewer.challengeRequested()){
+            viewer=null;
+            start(mode,level,false,true);
+            return;
+        }
         boolean stay=viewer.update(seconds,frame->{
             for(Cue e:frame.events) {
                 renderer.emit(e,frame.mode);
@@ -341,6 +356,7 @@ public class Cutline extends ApplicationAdapter {
             captureMouse(next==Page.PLAY);
         }
         page=next;choice=selected;hover=-1;age=0;
+        if(next==Page.COURSES || next==Page.HOME)benchmark=null;
         tab=false;scroll=0;draggedSlider=-1;
         lastX=Gdx.input.getX();lastY=Gdx.input.getY();
         if(menu!=null) menu.clear();
@@ -479,7 +495,8 @@ public class Cutline extends ApplicationAdapter {
             if (hover>=0&&hover<count()) focusChoice(hover);
             lastX=x;lastY=y;
         }
-        if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay();return;}
+        if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay(false);return;}
+        if(pressed(V)&&page==Page.COURSES){replay(true);return;}
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
         if(page==Page.SETTINGS && pressed(K)){showKeys();return;}
         if(pressed(M)&&page==Page.COURSES) {screen(Page.CIRCUIT,0);return;}
@@ -531,7 +548,7 @@ public class Cutline extends ApplicationAdapter {
     private void activate(int id){
         sound.ui("confirm");
         if(id==BACK) {back();return;}
-        if(id==WATCH) {replay();return;}
+        if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}
         if(id==MARATHON){screen(Page.CIRCUIT,0);return;}
         if(id==LANGUAGE) {language();return;}
         if(id==LEAVE) {screen(Page.QUIT,0);return;}
@@ -562,7 +579,7 @@ public class Cutline extends ApplicationAdapter {
                 if(game.state()==Run.State.LOST) { if(id==0)retry();else leaveCourse(); }
                 else if(id==0) {
                     if(circuit!=null)circuit.finishLeg(game);
-                    if(level+1<Catalog.COUNTS[mode]) start(mode,level+1,false);
+                    if(level+1<Catalog.COUNTS[mode]) start(mode,level+1,false,benchmark!=null);
                     else screen(Page.HOME,mode);
                 } else if(id==1) retry();
                 else leaveCourse();

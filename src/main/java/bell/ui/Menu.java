@@ -153,17 +153,29 @@ public final class Menu {
             else if(best>0)c.text(TITLE,s.grade(best),x+589,y+28,22,best<=s.target()?GOLD:WHITE,MID,0);
             target(i,x-11,y,632,59);
         }
-        c.slash(55,789,535,60,10,BLACK,.98f);
-        c.text(LABEL,t("ENTER   RUN","回车   开跑"),80,819,23,accent,LEFT,181);
-        c.text(LABEL,t("1-6  /  QUICK START","数字键 1-6   直接开始"),551,819,18,WHITE,RIGHT,285);
-        target(a.choice,55,789,544,60);
+        c.slash(55,789,378,60,10,BLACK,.98f);
+        c.text(LABEL,t("ENTER   RUN","回车   开跑"),76,819,22,accent,LEFT,147);
+        c.text(LABEL,t("1-6  /  QUICK START","数字键 1-6   开始"),414,819,17,WHITE,RIGHT,179);
+        target(a.choice,55,789,388,60);
         boolean over=a.hover==MARATHON;
-        c.slash(614,789,472,60,10,over?accent:BLACK,.98f);
-        c.text(LABEL,t("M   SIX-COURSE RUN","M   六关联跑"),637,819,22,over?BLACK:accent,LEFT,232);
+        c.slash(453,789,425,60,10,over?accent:BLACK,.98f);
+        c.text(LABEL,t("M   SIX-COURSE RUN","M   六关联跑"),477,819,20,over?BLACK:accent,LEFT,212);
         CircuitBook.Result full=a.circuits.best(a.mode);
-        c.text(MONO,full==null?"--:--.---":time(full.total()),1065,819,17,over?BLACK:WHITE,RIGHT,177);
-        target(MARATHON,614,789,482,60);
-        if(a.canReplay()) watchButton(1192,788,338,t("T   WATCH PERSONAL BEST","T   观看最佳回放"));
+        c.text(MONO,full==null?"--:--.---":time(full.total()),858,819,16,over?BLACK:WHITE,RIGHT,149);
+        target(MARATHON,453,789,435,60);
+        boolean guide=a.hover==DEMO;
+        c.slash(899,789,297,60,10,guide?WHITE:accent,1);
+        c.tri(924,809,924,829,939,819,BLACK,1);
+        c.text(LABEL,t("V   WATCH S ROUTE","V   观看 S 级示范"),958,819,20,BLACK,LEFT,217);
+        target(DEMO,899,789,307,60);
+        if(a.canReplay())watchButton(1222,795,310,t("T   WATCH PERSONAL BEST","T   观看最佳回放"));
+        else {
+            c.slash(1216,789,321,60,10,BLACK,.96f);
+            boolean hasTime=a.scores.time(a.mode*100+a.level)>0;
+            String hint=hasTime?t("NO RECORDING FOR THIS BEST","本关最佳录像不可用"):
+                    t("SET A TIME TO UNLOCK REPLAY","通关后可回放个人最佳");
+            c.text(LABEL,hint,1380,819,17,MUTED,MID,292);
+        }
     }
 
     private void watchButton(float x,float y,float width,String label){
@@ -274,8 +286,8 @@ public final class Menu {
         }
         c.text(LABEL,t("Move or act to start the clock. Looking around is free.",
                 "移动或使用技能才会起表，可以先观察路线。"),78,815,zh?18:21,MUTED,LEFT,744);
-        c.text(LABEL,t("COURSE SELECT     M   Circuit     /     T   Watch your best",
-                "选关时按 M 六关联跑，按 T 观看最佳回放。"),78,852,zh?18:21,accent,LEFT,744);
+        c.text(LABEL,t("COURSE SELECT     M   Circuit     /     V   S route     /     T   Your best",
+                "选关时按 M 六关联跑，V 观看示范，T 回放个人最佳。"),78,852,zh?18:21,accent,LEFT,744);
     }
 
     private static String[][] controls(int mode,boolean zh,KeyLayout k) {
@@ -409,9 +421,14 @@ public final class Menu {
         c.text(LABEL,t("ROUTE","路线复盘"),889,84,31,WHITE,LEFT,215);
         if(a.canReplay()) watchButton(1115,60,199,t("T   REPLAY","T   本局回放"));
         c.text(MONO,Math.round(s.player.travel)+" M",1495,87,20,theme,RIGHT,282);
-        maps.draw(s,a.previous==null?null:a.previous.trace(),892,144,593,386,false,true);
+        maps.draw(s,a.opponent()==null?null:a.opponent().trace(),892,144,593,386,false,true);
         c.text(LABEL,stats(s),889,582,21,WHITE,LEFT,615);
-        if (old>0)c.text(LABEL,t("WHITE   THIS RUN      GREY   BEST GHOST","白线  本次路线     灰线  之前的最佳路线"),890,627,17,MUTED,LEFT,606);
+        if(a.benchmark!=null) {
+            double rival=a.benchmark.time();
+            c.text(LABEL,t("WHITE   THIS RUN      GREY   S ROUTE","白线  本次路线     灰线  示范路线"),890,627,17,MUTED,LEFT,606);
+            c.text(LABEL,t("S ROUTE   ","示范用时   ")+time(rival),890,670,21,accent,LEFT,336);
+            if(won)c.text(MONO,diff(s.time()-rival)+"s",1490,670,20,s.time()<=rival?MINT:RED,RIGHT,241);
+        } else if (old>0)c.text(LABEL,t("WHITE   THIS RUN      GREY   BEST GHOST","白线  本次路线     灰线  之前的最佳路线"),890,627,17,MUTED,LEFT,606);
         String exit=a.circuit==null?t("COURSE SELECT","选择关卡"):t("END CIRCUIT","结束连跑，返回选关");
         if(won) {
             option(0,last?t("WORLDS","返回世界"):t("NEXT COURSE","下一关"),91,620,490,a.choice==0);

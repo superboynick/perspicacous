@@ -24,6 +24,7 @@ CUTLINE     /     WINDOWS x64
 
 三个世界都能按住 Tab 查看地图，查看时计时继续。选关时按 M 进入六关联跑，再按回车开始。
 连跑中重试，之前的用时会累计。暂停和菜单不计时。中途退出保留单关纪录。
+选关时按 V 看 S 级示范，再按 V 可从起点和示范幽灵竞速。示范不会替你写入个人纪录。
 按 T 回看刚结束的一局，也可以在选关时回放个人最佳。录像上限为每局 15 分钟。
 回放中用空格暂停，左右键快退快进一秒，A 和 D 跳分段，上下键变速，H 隐藏界面。
 
@@ -59,6 +60,8 @@ active. Menu and replay shortcuts are separate.
 Hold Tab for a map in any world. The clock keeps running. At course select press
 M then Enter to race all six courses. Retries add time. Pauses and menus are free.
 Leaving a circuit early keeps your individual course records.
+Press V in course select to watch an S-rank route, then V to race its ghost.
+Demonstrations never set your personal records.
 Press T to review an attempt or watch your personal best from course select.
 Recordings last up to 15 minutes. Space pauses playback. Left and right seek by
 one second. A and D jump between splits. Up and down change speed. H hides the UI.

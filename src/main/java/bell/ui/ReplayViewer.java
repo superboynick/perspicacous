@@ -26,7 +26,7 @@ public final class ReplayViewer {
     private static final String[] LABELS={"0.25x","0.5x","1x","1.5x","2x"};
     private static final float TRACK_X=180, TRACK_W=1240;
     private static final int RETURN=1, PLAY=2, PREV=3, NEXT=4, SLOW=5, FAST=6,
-            SCRUB=7, CLEAN=8, REWIND=9;
+            SCRUB=7, CLEAN=8, REWIND=9, RACE=10;
     private final Tape tape;
     private final Tape.Player player;
     private final CameraOffset offset=new CameraOffset();
@@ -36,11 +36,12 @@ public final class ReplayViewer {
     private boolean paused,clean,scrubbing,wasPaused,seeked,showMap;
     private float visualSeconds;
     private Trace.Split latest;
-    public final boolean best;
+    public final boolean best, guide;
 
-    public ReplayViewer(Canvas canvas,Tape tape,boolean best) {
+    public ReplayViewer(Canvas canvas,Tape tape,boolean best,boolean guide) {
         this.tape=tape;
         this.best=best;
+        this.guide=guide;
         player=tape.player();
         c=canvas;
         map=new RouteMap(c);
@@ -55,6 +56,12 @@ public final class ReplayViewer {
     public boolean valid(){return player.valid();}
     public void suspend(){paused=true;scrubbing=false;visualSeconds=0;}
     public boolean clearEffects(){boolean reset=seeked; seeked=false; return reset;}
+    public boolean challengeRequested(){
+        if(!guide || scrubbing)return false;
+        if(pressed(V))return true;
+        return Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
+                && hit(c.mouseX(Gdx.input.getX()),c.mouseY(Gdx.input.getY()))==RACE;
+    }
     private static boolean pressed(int key){return Gdx.input.isKeyJustPressed(key);}
 
     private static boolean inside(float x,float y,float l,float t,float w,float h) {
@@ -63,6 +70,7 @@ public final class ReplayViewer {
 
     private int hit(float x,float y){
         if(clean)return 0;
+        if(guide && inside(x,y,c.right-547,c.top+25,295,48))return RACE;
         if(inside(x,y,c.left+31,c.top+26,153,48))return RETURN;
         if(inside(x,y,c.right-227,c.top+25,185,46))return CLEAN;
         float b=c.bottom-138;
@@ -163,8 +171,13 @@ public final class ReplayViewer {
         c.slash(x,y,148,47,8,hover==RETURN?WHITE:BLACK,.97f);
         c.text(LABEL,a.t("ESC   BACK","Esc  返回"),x+77,y+23,18,hover==RETURN?BLACK:WHITE,MID,131);
         c.slash(x+159,y,189,47,8,accent,1);
-        c.text(LABEL,best?a.t("PERSONAL BEST","最佳回放"):a.t("REPLAY","本局回放"),x+257,y+23,20,BLACK,MID,167);
+        String type=guide?a.t("S ROUTE","S 级示范"):best?a.t("PERSONAL BEST","最佳回放"):a.t("REPLAY","本局回放");
+        c.text(LABEL,type,x+257,y+23,20,BLACK,MID,167);
         c.text(LABEL,Catalog.number(s.index+1)+"   /   "+s.title(a.options.zh),x+373,y+23,21,WHITE,Canvas.LEFT,375);
+        if(guide) {
+            c.slash(c.right-547,y,287,46,8,hover==RACE?WHITE:accent,1);
+            c.text(LABEL,a.t("V   RACE THIS GHOST","V   和示范幽灵竞速"),c.right-399,y+22,20,BLACK,MID,260);
+        }
         c.slash(c.right-227,c.top+26,182,45,8,hover==CLEAN?WHITE:BLACK,.87f);
         c.text(LABEL,a.t("H   HIDE UI","H   隐藏界面"),c.right-130,y+21,16,hover==CLEAN?BLACK:WHITE,MID,165);
         if(!showMap) {

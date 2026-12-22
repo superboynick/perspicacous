@@ -639,6 +639,57 @@ public final class PlayerJourney extends Cutline {
         check(choice==3 && mode==Session.SNOW,"Replay did not restore selected course");
     }
 
+    private void guideTour(){
+        page(Page.COURSES);
+        check(mode==Session.SNOW && choice==3,"Selection before guide");
+        double pb=scores.time(103);
+        key(DOWN);
+        check(level==4 && !canReplay(),"Need a course without a PB");
+        saveImage("guide-course");
+        click(1010,817,DEMO);
+        page(Page.REPLAY);
+        check(viewer.guide && !viewer.best,"Expected a guide");
+        key(END);
+        check(viewer.session().state()==Run.State.CLEARED && scores.time(104)==0,
+                "Demo wrote a score");
+        double reference=viewer.time();
+        key(LEFT);key(L);saveImage("guide-playback-en");key(L);
+        key(TAB);saveImage("guide-map");
+        key(ESCAPE);
+        page(Page.COURSES);
+        check(level==4 && !canReplay() && benchmark==null,"Guide changed selected PB");
+        key(V);
+        saveImage("guide-playback");
+        pointer(canvas.right-399,canvas.top+43);
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame();
+        page(Page.PLAY);
+        release();
+        check(viewer==null && benchmark!=null && opponent().time()==reference,"Challenge missing");
+        check(previous==null && game.time()==0 && game.trace.splits.isEmpty(),"Challenge click fired");
+        saveImage("guide-clock");
+        key(R);
+        check(benchmark!=null && opponent().time()==reference && game.time()==0,"Retry lost opponent");
+        key(P);key(UP);key(ENTER);
+        page(Page.COURSES);
+        check(benchmark==null && scores.time(104)==0,"Stale guide after leaving");
+        key(UP);key(V);key(V);
+        page(Page.PLAY);
+        check(level==3 && previous.time()==pb && opponent()!=previous,"Guide replaced PB");
+        game=DemoRuns.visit(mode,level,s->s.events.clear());
+        frame();
+        page(Page.RESULTS);
+        check(benchmark!=null && benchmark.time()==game.time() && !record,"Guide tie changed score");
+        saveImage("guide-results");
+        key(ENTER);
+        check(level==4 && benchmark!=null && opponent().time()==reference,"Next guide");
+        key(P);key(UP);key(ENTER);
+        key(UP);
+        page(Page.COURSES);
+        check(choice==3 && scores.time(103)==pb && scores.finished()==4 && canReplay(),
+                "Guide interfered with personal record");
+    }
+
     private void circuitTour(){
         page(Page.COURSES);
         click(775,812,MARATHON);
@@ -719,6 +770,7 @@ public final class PlayerJourney extends Cutline {
             focusLoss();
             results();
             theatre();
+            guideTour();
             circuitTour();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",

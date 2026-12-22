@@ -318,7 +318,24 @@ public final class Tape {
             try (InputStream in = Files.newInputStream(path)) {
                 bytes = in.readNBytes((int)size + 1);
             }
-            if (bytes.length != size) return null;
+            return bytes.length == size ? parse(bytes,key) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** A classpath stream has no reliable size. Bound it before decoding,
+     * using the same format and consistency checks as personal replays. */
+    static Tape read(InputStream in, int key) throws IOException {
+        if (in == null || key < 0 || key / 100 >= Catalog.MODES || key % 100 >= Catalog.COUNTS[key / 100])
+            return null;
+        byte[] bytes = in.readNBytes(MAX_FILE + 1);
+        if (bytes.length < HEADER_BYTES + FOOTER_BYTES || bytes.length > MAX_FILE) return null;
+        return parse(bytes,key);
+    }
+
+    private static Tape parse(byte[] bytes, int key) {
+        try {
             int length = bytes.length - FOOTER_BYTES;
             ByteBuffer source = ByteBuffer.wrap(bytes);
             if (checksum(bytes, length) != source.getInt(length)) return null;
@@ -345,7 +362,7 @@ public final class Tape {
             ByteBuffer input = source.slice();
             if (!verifyInput(source, ticks, duration)) return null;
             return new Tape(key, ticks, duration, Run.State.CLEARED, splits, stamp, input);
-        } catch (IOException | BufferUnderflowException e) {
+        } catch (BufferUnderflowException e) {
             return null;
         }
     }

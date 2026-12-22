@@ -82,19 +82,20 @@ public final class Hud {
         c.slash(x-3,y+11,6,37,8,accent,1);
         c.text(MONO,Catalog.time(game.time()),x+23,y+28,27,WHITE,LEFT,208);
         c.slash(x-48,y+59,229,31,7,BLACK,.78f);
-        if(a.previous==null){
+        RecordBook.Best opponent=a.opponent();
+        if(opponent==null){
             c.label(t("S RANK","S 目标"),x+2,y+74,14,GOLD);
             c.mono(Catalog.time(game.target()),x+62,y+74,13,WHITE);
         } else {
-            c.label(t("BEST","最佳"),x+3,y+74,14,accent);
-            c.mono(Catalog.time(a.previous.time()),x+62,y+74,13,WHITE);
+            c.label(a.benchmark==null?t("BEST","最佳"):t("GUIDE","示范"),x+3,y+74,14,accent);
+            c.mono(Catalog.time(opponent.time()),x+62,y+74,13,WHITE);
         }
         int n=game.trace.splits.size();
         if(n==0) return;
         Trace.Split split=game.trace.splits.get(n-1);
         if(game.time()-split.time()>2.65) return;
-        boolean compare=a.previous!=null && a.previous.trace().splits.size()>=n;
-        double delta=compare?split.time()-a.previous.trace().splits.get(n-1).time():0;
+        boolean compare=opponent!=null && opponent.trace().splits.size()>=n;
+        double delta=compare?split.time()-opponent.trace().splits.get(n-1).time():0;
         String text=compare ? Catalog.diff(delta):Catalog.time(split.time());
         int color=compare?(delta<=0?MINT:0xff7855):accent;
         c.slash(x-50,y+96,219,32,6,BLACK,.86f);
@@ -237,7 +238,7 @@ public final class Hud {
     private void fullMap() {
         c.fill(BLACK,.61f);
         c.rect(460,102,680,700,BLACK,.96f);
-        map.draw(game,a.previous==null?null:a.previous.trace(),493,132,614,589,true,true);
+        map.draw(game,a.opponent()==null?null:a.opponent().trace(),493,132,614,589,true,true);
         c.tri(549,734,540,754,558,754,WHITE,1);
         c.label(t("YOU","位置"),570,746,18,WHITE);
         if(game.mode==PORT){
