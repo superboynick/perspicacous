@@ -234,16 +234,53 @@ public final class WhiteoutChecks {
         }
     }
 
+    private static void guide(Whiteout g) {
+        var shot=g.magnet.sight(false);
+        var hurl=g.magnet.sight(true);
+        var markers=g.guideMarkers();
+        check(shot==g.magnet.sight(false) && hurl==g.magnet.sight(true),"guide changed the aim");
+        check(!markers.isEmpty() && markers.size()<=3,"missing or excessive markers");
+        if(g.open()) {
+            check(markers.size()==1 && markers.get(0).label().equals("OUT")
+                    && !markers.get(0).bearingOnly(),"missing exit");
+            return;
+        }
+        int visible=0;
+        float nearest=Float.MAX_VALUE, nearestVisible=Float.MAX_VALUE;
+        for(var drone:g.swarm.drones) if(drone.alive()) {
+            float distance=g.player.dist(drone.x,drone.z);
+            if(g.magnet.visible(drone)) {
+                visible++;
+                nearestVisible=min(nearestVisible,distance);
+            }
+            nearest=min(nearest,distance);
+        }
+        check(markers.size()==max(1,min(3,visible)),"wrong number of visible targets");
+        float previous=-1;
+        for(var marker:markers) {
+            var drone=g.swarm.drones.get(Integer.parseInt(marker.label())-1);
+            check(drone.alive() && marker.x()==drone.x && marker.z()==drone.z,"stale guide");
+            check(marker.bearingOnly()==(visible==0) && marker.bearingOnly()!=g.magnet.visible(drone),
+                    "solid marker through cover");
+            float distance=g.player.dist(drone.x,drone.z);
+            check(distance>=previous,"markers out of order");
+            if(previous<0)check(distance==(visible==0?nearest:nearestVisible),"guide missed nearest drone");
+            previous=distance;
+        }
+    }
+
     private static void routes() {
         int chains=0;
         CombatSight sight=new CombatSight();
         for(int i=0;i<Whiteout.COUNT;i++) {
+            guide(new Whiteout(i));
             for(boolean walking : new boolean[]{false,true}) {
                 int[] frames={0};
                 Consumer<Alternative> frame=a -> {
                     Whiteout current=(Whiteout)a;
                     check(++frames[0]==a.ticks,"input recording skipped a tick");
                     clearOfWalls(current);
+                    guide(current);
                     sight.scan(current,71,16/9f);
                     check(sight.danger>=0 && sight.danger<=1,"invalid danger meter");
                     if (sight.danger>0)
@@ -254,6 +291,9 @@ public final class WhiteoutChecks {
                     }
                 };
                 Whiteout g=walking ? WhiteoutPilot.walk(i,frame) : WhiteoutPilot.play(i,frame);
+                Whiteout plain=walking ? WhiteoutPilot.walk(i,a->{}) : WhiteoutPilot.play(i,a->{});
+                check(g.trace.points.equals(plain.trace.points) && g.trace.splits.equals(plain.trace.splits)
+                        && g.events.equals(plain.events),"guide changed the run");
                 check(g.state==Run.State.CLEARED && g.open() && g.count()==g.total(),
                         "route incomplete on "+g.title(false));
                 check(count(g,Cue.Kind.WIN)==1 && count(g,Cue.Kind.EXIT)==1

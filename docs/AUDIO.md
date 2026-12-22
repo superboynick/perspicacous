@@ -89,7 +89,7 @@ uv run --offline --python 3.11 tools/sound/render.py --only effects
 
 ```powershell
 .\gradlew.bat installDist
-java -cp "build/install/last-bell/lib/*" tools/sound/CheckDecoder.java
+java -cp "build/install/cutline/lib/*" tools/sound/CheckDecoder.java
 ```
 
 ## 60 fps 宣传片混音

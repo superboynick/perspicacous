@@ -322,9 +322,36 @@ public final class Hud {
             marker(x,turn?run.nav.hintY(next):3.15f,z,run.open()?GOLD:ICE,true,turn);
         } else {
             boolean first=true;
-            for(Alternative.Marker m:game.other.markers) {
-                marker(m.x(),m.y(),m.z(),m.rgb(),first,false);first=false;
+            for(Alternative.Marker m:game.other.guideMarkers()) {
+                if(m.bearingOnly()) bearing(m);
+                else marker(m.x(),m.y(),m.z(),m.rgb(),first,false);
+                first=false;
             }
+        }
+    }
+
+    /** A hidden drone gives a direction, never a solid target over cover.
+     * Keep the middle clear for the aiming reticle and low-beam arrows. */
+    private void bearing(Alternative.Marker m) {
+        float angle=(float)IEEEremainder(atan2(m.x()-p.x,p.z-m.z())-p.yaw,2*PI);
+        float halfFov=(float)atan(tan(toRadians(camera.fieldOfView*.5f))*c.span/c.height);
+        float y=c.bottom-(ready?210:108);
+        c.slash(656,y-9,280,18,8,BLACK,.83f);
+        c.line(682,y,918,y,2,MUTED,.9f);
+        for(int i=-2;i<=2;i++) {
+            float height=i==0?12:7;
+            c.rect(799+i*59,y-height*.5f,2,height,WHITE,.9f);
+        }
+        if(abs(angle)>=halfFov) {
+            boolean right=angle>=0;
+            float x=right?924:676;
+            c.arrow(x,y,15,right,BLACK);
+            c.arrow(x,y,10,right,m.rgb());
+        } else {
+            float x=800+angle/halfFov*118;
+            c.diamond(x,y,15,BLACK,.95f);
+            c.diamond(x,y,11,m.rgb(),1);
+            c.diamond(x,y,6,BLACK,1);
         }
     }
 

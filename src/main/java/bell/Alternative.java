@@ -14,13 +14,19 @@ public abstract class Alternative {
     public final Runner player = new Runner(0, 0);
     public final List<Cue> events = new ArrayList<>();
     public final Trace trace = new Trace();
-    public final List<Marker> markers = new ArrayList<>(); // current optional world-space waypoints
+    public final List<Marker> markers = new ArrayList<>(); // latest optional HUD waypoints
     public Run.State state = Run.State.READY;
     public int ticks;
     public float roll; // camera bank in degrees
     private double skipped;
 
-    public record Marker(float x, float y, float z, int rgb, String label) {}
+    public record Marker(float x, float y, float z, int rgb, String label, boolean bearingOnly) {
+        public Marker(float x,float y,float z,int rgb,String label) {
+            this(x,y,z,rgb,label,false);
+        }
+    }
+    /** Worlds with line-of-sight checks can prepare these on demand. */
+    public List<Marker> guideMarkers() { return markers; }
     public record Panel(String objective, String progress, String ability, float charge,
                         String weapon, String hint, int accent) {}
 

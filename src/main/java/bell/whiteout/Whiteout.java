@@ -28,6 +28,7 @@ public final class Whiteout extends Alternative {
     final AlpineArt art;
     final List<Solid> aid=new ArrayList<>();
     private final Drone[] nearest=new Drone[3];
+    private int waypointTick=-1;
     private float gateWarning;
     int disabled;
 
@@ -39,7 +40,6 @@ public final class Whiteout extends Alternative {
         magnet=new Magnet(this);
         art=new AlpineArt(this);
         for (Solid s : valley.solids) if (s.kind==Valley.Kind.CASE) aid.add(s);
-        waypoints();
     }
 
     @Override public float width() { return valley.width; }
@@ -120,7 +120,6 @@ public final class Whiteout extends Alternative {
             player.dashCooldown=0;
             cue(Cue.Kind.EXIT,valley.endX,valley.ground(valley.endX,valley.endZ)+2,valley.endZ);
         }
-        waypoints();
     }
 
     void lose() {
@@ -128,17 +127,28 @@ public final class Whiteout extends Alternative {
         sound(Cue.Kind.DEATH);
     }
 
-    private void waypoints() {
+    /** These rays belong to the optional guide. Query the same eye-to-core
+     * line as the weapon, once per displayed simulation tick at most. */
+    @Override public List<Marker> guideMarkers() {
+        if (waypointTick==ticks) return markers;
+        waypointTick=ticks;
         markers.clear();
         if (open()) {
             markers.add(new Marker(valley.endX,valley.ground(valley.endX,valley.endZ)+3.5f,
                     valley.endZ,SAFE,"OUT"));
-            return;
+            return markers;
         }
+        Drone hidden=null;
         for (int i=0;i<nearest.length;i++) nearest[i]=null;
         for (Drone d : swarm.drones) {
             if (!d.alive()) continue;
             float distance=player.dist(d.x,d.z);
+            Drone last=nearest[nearest.length-1];
+            if (last!=null && distance>=player.dist(last.x,last.z)) continue;
+            if (!magnet.visible(d)) {
+                if (hidden==null || distance<player.dist(hidden.x,hidden.z)) hidden=d;
+                continue;
+            }
             for (int i=0;i<nearest.length;i++) {
                 Drone previous=nearest[i];
                 if (previous==null || distance<player.dist(previous.x,previous.z)) {
@@ -150,6 +160,9 @@ public final class Whiteout extends Alternative {
         }
         for (Drone d : nearest) if (d!=null)
             markers.add(new Marker(d.x,d.y+1.25f,d.z,ALERT,Integer.toString(d.id+1)));
+        if (markers.isEmpty() && hidden!=null)
+            markers.add(new Marker(hidden.x,hidden.y,hidden.z,ALERT,Integer.toString(hidden.id+1),true));
+        return markers;
     }
 
     private void firstAid() {
@@ -173,7 +186,6 @@ public final class Whiteout extends Alternative {
         magnet.step(c,dt);
         swarm.step(dt);
         if (ended()) return;
-        if (ticks%6==0) waypoints();
         if (player.dist(valley.endX,valley.endZ)<3.45f
                 && player.y-valley.ground(valley.endX,valley.endZ)<6.4f) {
             if (open()) {
