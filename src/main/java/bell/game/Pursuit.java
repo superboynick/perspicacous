@@ -123,10 +123,39 @@ final class Pursuit {
         float dx = tx - s.x, dz = tz - s.z;
         float length = (float)hypot(dx, dz);
         if (length < .05f) return;
-        float v = min(1, dt * (5.95f + .36f * run.stage.ordinal() + (run.open() ? 1.18f : 0)) / length);
+        float startX = s.x, startZ = s.z;
+        float distanceLimit = dt * (5.95f + .36f * run.stage.ordinal() + (run.open() ? 1.18f : 0));
+        float v = min(1, distanceLimit / length);
         s.yaw = (float)atan2(dx, -dz);
         if (clear(s.x + dx * v, s.z)) s.x += dx * v;
         if (clear(s.x, s.z + dz * v)) s.z += dz * v;
+        if (maze.hunters.size() > 1) separate(s, startX, startZ, distanceLimit);
+    }
+
+    /** Keep a little room behind the nearest hunter. Leave the leader in
+     * front, freeze wind-ups, and never exceed the normal stride or slide
+     * a threat closer to the player. */
+    private void separate(Shade s, float startX, float startZ, float stride) {
+        final float space = .78f;
+        for (Shade lead : run.shades) {
+            if (lead == s || !lead.hunter || !lead.alive()) continue;
+            float dx = s.x - lead.x, dz = s.z - lead.z;
+            float d2 = dx * dx + dz * dz;
+            if (d2 >= space * space || p.dist(startX, startZ) < p.dist(lead.x, lead.z)) continue;
+            float d = (float)sqrt(d2);
+            float push = space - d;
+            if (d < .001f) {
+                dx = s.x - p.x; dz = s.z - p.z;
+                d = max(.001f, (float)hypot(dx, dz));
+            }
+            float vx = s.x + dx * (push / d) - startX;
+            float vz = s.z + dz * (push / d) - startZ;
+            float k = stride / max(stride, (float)hypot(vx, vz));
+            float x = startX + vx * k, z = startZ + vz * k;
+            if (clear(x, z) && p.dist(x, z) >= p.dist(s.x, s.z)) {
+                s.x = x; s.z = z;
+            }
+        }
     }
 
     private boolean corridor(float x, float z, float tx, float tz) {

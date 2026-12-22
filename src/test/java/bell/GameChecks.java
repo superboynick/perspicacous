@@ -271,6 +271,7 @@ public final class GameChecks {
             Files.deleteIfExists(profile.resolve("settings.properties"));
             Files.deleteIfExists(profile);
         }
+        BellChecks.verify();
         WhiteoutChecks.verify();
         BreaklineChecks.run();
         System.out.printf("Verified %d courses in %.2fs%n",Catalog.TOTAL,(System.nanoTime()-begin)/1e9);
