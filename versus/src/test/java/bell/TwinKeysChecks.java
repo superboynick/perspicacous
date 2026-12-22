@@ -136,6 +136,30 @@ public final class TwinKeysChecks {
             c=get(i);
             check(!c.jump && c.heldJump,"Key repeat");
         }
+        start(Session.PORT,0);
+        Commands previous=new Commands();
+        previous.heldJump=true;
+        previous.forward=1;
+        input=new TwinKeys(new Options(),false,previous);
+        input.reset();
+        frame(W,SPACE,I,COMMA);
+        input.prepare(lanes[0],lanes[1],.1f);
+        poll(W,SPACE,I,COMMA);
+        for(int i=0;i<2;i++){
+            Commands c=get(i);
+            check(!c.jump&&c.heldJump,"A continued hold injected an extra jump");
+            consume(i,c);
+        }
+        poll();
+        for(int i=0;i<2;i++)consume(i,get(i));
+        poll(SPACE);
+        check(get(0).jump&&!get(1).jump,"A new tap after a hold must work independently");
+        frame();
+        input.reset();
+        frame(W,SPACE,SHIFT_LEFT,K,COMMA);
+        input.prepare(lanes[0],lanes[1],.1f);
+        poll(W,SPACE,SHIFT_LEFT,K,COMMA);
+        check(get(0).jump&&get(0).dash&&get(1).jump,"Changed movement must preserve new taps");
     }
 
     private void taps() {

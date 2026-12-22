@@ -36,7 +36,9 @@ try {
     if ($jdkVersion -notmatch '^21\.') { throw "Packaging requires the JDK 21 jpackage utility." }
     if (![Environment]::Is64BitOperatingSystem) { throw "A Windows x64 host is required." }
     $gradle = @("--console", "plain", "check", "installDist")
-    if (!$CampaignOnly) { $gradle += @("workshopJar", "checkWorkshop", "verifyWorkshop") }
+    if (!$CampaignOnly) {
+        $gradle += @("workshopJar", "checkWorkshop", "verifyWorkshop", "versusJar", "checkVersus", "verifyVersus")
+    }
     if ($Offline) { $gradle += "--offline" }
     & .\gradlew.bat @gradle
     if ($LASTEXITCODE -ne 0) { throw "Gradle verification failed." }
@@ -86,8 +88,10 @@ try {
     if (!$CampaignOnly) {
         $combined = Join-Path $temp "combined\CUTLINE"
         & .\workshop\Add-Workshop.ps1 -Player $app -Jar ".\build\libs\workshop-$version.jar" -Output $combined
-        $app = $combined
+        $app = Join-Path $temp "players\CUTLINE"
+        & .\tools\Add-Mode.ps1 -Mode Versus -Player $combined -Jar ".\build\libs\versus-$version.jar" -Output $app
         Copy-Item -LiteralPath "workshop\src\main\resources\challenges" -Destination (Join-Path $app "Challenges") -Recurse
+        Copy-Item -LiteralPath "docs\VERSUS.txt" -Destination $app
     }
     Compress-Archive -LiteralPath $app -DestinationPath $staged -CompressionLevel Optimal
 
@@ -96,7 +100,10 @@ try {
     Expand-Archive -LiteralPath $staged -DestinationPath $testPath
     $unpacked = Join-Path $testPath "CUTLINE"
     Test-CutlineApplication -Path $unpacked
-    if (!$CampaignOnly) { Test-CutlineApplication -Path $unpacked -Name "Workshop.exe" }
+    if (!$CampaignOnly) {
+        Test-CutlineApplication -Path $unpacked -Name "Workshop.exe"
+        Test-CutlineApplication -Path $unpacked -Name "Versus.exe"
+    }
     foreach ($item in Get-ChildItem -LiteralPath $app -Recurse -Force -File) {
         $relative = $item.FullName.Substring($app.Length + 1)
         $received = Join-Path $unpacked $relative

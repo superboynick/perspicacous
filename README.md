@@ -16,6 +16,8 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 [自己画一关，进 3D 里试跑 / Maze Workshop](docs/WORKSHOP.md) · [看 40 秒工坊教学 / Watch](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4) · [课堂实验，拆掉一格墙能省几步？](docs/WORKSHOP-LAB.md)
 
+**[两个人同时跑 / VERSUS](versus/README.md)**　双击 `Versus.exe`，可在同一块键盘上分屏竞速。一个人时按 **2 → F6**，比较两条雪林路线的投枪顺序。
+
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
 
 ## 选一个世界
@@ -96,6 +98,18 @@ Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/r
 
 按 **X** 导出的挑战放在 `~/.cutline/races`，个人最佳录像放在 `~/.cutline/replays`。录像仅包含游戏输入、计时和路线校验信息。游戏不会自行上传文件。打开录像时会在本机重演整局，核对分段和终点。这个检查能发现损坏或不兼容的路线，无法证明是谁操作的。导入不改个人纪录。
 
+## 一台电脑同时起跑 / VERSUS
+
+| [选双人同跑](versus/README.md) | [看第 855 步的两种打法](docs/images/paired.jpg) |
+| --- | --- |
+| [![断层双人选关](docs/images/versus.jpg)](versus/README.md) | [![雪盲第一关，绕过 4 号机先打 5 号](docs/images/paired.jpg)](docs/images/paired.jpg) |
+
+**打开 `Versus.exe`，先按 3 和回车。** 倒计时出现时，P1 按住 **W + 空格**，P2 按住 **I + 逗号**。前五次过门后分别轻点 **E / O**。键盘有漏键时按 **F1** 一起试键。**F4** 改分屏方向。按 **F6** 可以在选关页直达这一关的教学动作，按空格半速循环。
+
+在双录像里按 **B** 或 **N** 挑一段，两人会从该段相同的位置、速度和装备起跑。也可以把两份同关 `.ctape` 一起拖入选关页，看同学在哪一次转弯超过了你。[双人键位与分段练习](versus/README.md)。
+
+Run `Versus.exe` and press **3**, then **Enter**. P1 holds **W + Space** and P2 holds **I + comma**. Tap **E / O** at each of the first five gates. **F6** on the selection screen finds a key move for any course. Watch both views, then race that segment from identical starting conditions with **B** or **N**.
+
 ## 迷宫工坊 / Maze Workshop
 
 解压 Windows 版后，双击 **Workshop.exe**。在第一张图按 **Tab** 比较步行和破障，按 **Enter** 跳进自己画的地图。按 **I** 看自动试跑的按键和第一人称画面，再按 **B** 从当前速度和位置接手。按 **J** 可以直接选三张手工挑战。
@@ -134,6 +148,8 @@ Use JDK 17 or 21 and a desktop with an OpenGL driver. The Gradle wrapper downloa
 .\gradlew.bat verifyGraphics
 .\gradlew.bat workshop
 .\gradlew.bat checkWorkshop verifyWorkshop
+.\gradlew.bat versus
+.\gradlew.bat checkVersus verifyVersus
 .\gradlew.bat classroomZip
 ```
 

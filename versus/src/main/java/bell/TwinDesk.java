@@ -20,7 +20,7 @@ import static java.lang.Math.*;
 /** Menu state and one shared accumulator. Both players use the very same
  * elapsed seconds, including slow frames, even at 240 Hz and above. */
 class TwinDesk extends ApplicationAdapter {
-    enum Page { ROOM, READY, RUN, REVIEW, BOARD }
+    enum Page { ROOM, READY, RUN, REVIEW, BOARD, DRILL_END }
     enum Panel { NONE, HOLD, KEYS, OPTIONS, RETRY, QUIT }
     static final float BEAT=.68f;
     static final float[] SPEED={.25f,.5f,1f,1.5f,2f};
@@ -41,6 +41,12 @@ class TwinDesk extends ApplicationAdapter {
     Panel panel=Panel.NONE;
     TwinRace race;
     TwinKeys keys;
+    TwinLesson lesson;
+    TwinDrill drill;
+    private String[] reviewTags;
+    private int reviewSpeed;
+    private boolean reviewInputs,reviewLoop;
+    boolean looping;
     TwinResult result;
     TwinSet.Event event=PAIR;
     TwinView view;
@@ -72,22 +78,23 @@ class TwinDesk extends ApplicationAdapter {
 
     String t(String en,String cn){return options.zh?cn:en;}
     String startHint(int side){
+        if(drill!=null)return drill.target(options.zh);
         if(!race.live(side))return tags[side];
         if(set.mode()==Session.SNOW&&set.course()==3)return side==0?"W + C":"I + /";
         return switch(set.mode()){
             case Session.PORT -> side==0?t("W + SPACE","W + 空格"):t("I + COMMA","I + 逗号");
             case Session.SNOW -> side==0?"W + G":"I + ENTER";
-            default -> side==0?"F + G":". + ENTER";
+            default -> side==0?"F + G":t("PERIOD + ENTER","句号 + 回车");
         };
     }
-    boolean still(){return panel!=Panel.NONE || !focused || page==Page.REVIEW&&frozen;}
+    boolean still(){return panel!=Panel.NONE || !focused || page==Page.DRILL_END || page==Page.REVIEW&&frozen;}
     boolean stack(){
         if(layout==0)return Gdx.graphics.getWidth()<1.5f*Gdx.graphics.getHeight();
         return layout==2;
     }
-    boolean canFinish(){return page==Page.RUN&&(race.game(0).state()==Run.State.CLEARED||race.game(1).state()==Run.State.CLEARED);}
+    boolean canFinish(){return page==Page.RUN&&(race.cleared(0)||race.cleared(1));}
     private boolean livePlay(){return page==Page.READY||page==Page.RUN;}
-    private Session live(int i){return race.live(i)&&!race.game(i).ended()?race.game(i):null;}
+    private Session live(int i){return race.live(i)&&!race.stopped(i)?race.game(i):null;}
     private void say(String en,String cn){notice=t(en,cn);noticeTime=3;}
     void tick(){if(sound!=null)sound.ui("ui");}
 
@@ -167,6 +174,10 @@ class TwinDesk extends ApplicationAdapter {
         race=null;
         actions[0]=actions[1]=null;
         result=null;
+        lesson=null;
+        drill=null;
+        reviewTags=null;
+        looping=false;
         page=Page.ROOM;
         panel=Panel.NONE;
         map=clean=dragging=inputs=false;
@@ -177,10 +188,17 @@ class TwinDesk extends ApplicationAdapter {
     }
 
     void start(TwinSet.Event kind){
+        start(kind,set.heat(kind));
+    }
+
+    private void start(TwinSet.Event kind,TwinSet.Pair heat){
         capture(false);
         keys=null;
         event=kind;
-        TwinSet.Pair heat=set.heat(kind);
+        lesson=null;
+        drill=null;
+        reviewTags=null;
+        looping=false;
         tags[0]=heat.a()==null?"P1":heat.a().tag();
         tags[1]=heat.b()==null?"P2":heat.b().tag();
         race=new TwinRace(set.mode(),set.course(),heat.a()==null?null:heat.a().tape(),
@@ -198,6 +216,65 @@ class TwinDesk extends ApplicationAdapter {
             keys.reset();
             countdown=3*BEAT;
         }
+    }
+
+    /** Leave the two chosen recordings in the lobby untouched. The keyboard
+     * lesson has a known pair of inputs and its own synchronized start. */
+    void teach(){
+        var roster=set.lines();
+        start(WATCH,new TwinSet.Pair(roster.get(1),roster.get(0)));
+        lesson=TwinLesson.of(set.mode(),set.course());
+        cue();
+    }
+    void cue(){
+        seek(lesson.at());
+        rate=1;
+        clean=map=false;
+        inputs=looping=true;
+    }
+
+    void takeOver(int side){
+        if(page!=Page.REVIEW||drill!=null)return;
+        drill=new TwinDrill(race,side);
+        reviewTags=tags.clone();
+        reviewSpeed=rate;
+        reviewLoop=looping;
+        reviewInputs=inputs;
+        replaySegment();
+    }
+    private void replaySegment(){
+        looping=false;
+        tags[0]="P1";
+        tags[1]="P2";
+        page=Page.READY;
+        race=new TwinRace(drill.seed);
+        resetRace();
+        keys=new TwinKeys(options,false,drill.continuedJump(race.game(0)));
+        keys.reset();
+        countdown=3*BEAT;
+    }
+    void leaveSegment(){
+        keys=null;
+        race=drill.recording;
+        drill=null;
+        tags[0]=reviewTags[0];
+        tags[1]=reviewTags[1];
+        reviewTags=null;
+        page=Page.REVIEW;
+        resetRace();
+        sound.stopEffects();
+        frozen=true;
+        inputs=reviewInputs;
+        looping=reviewLoop;
+        rate=reviewSpeed;
+    }
+    void restart(){
+        if(drill!=null)replaySegment();
+        else start(event);
+    }
+    void leaveRun(){
+        if(drill!=null)leaveSegment();
+        else room();
     }
 
     private void resetRace(){
@@ -226,6 +303,7 @@ class TwinDesk extends ApplicationAdapter {
 
     void seek(double seconds){
         if(page!=Page.REVIEW)return;
+        looping=false;
         frozen=true;
         phase=0;
         race.seek(seconds);
@@ -233,6 +311,10 @@ class TwinDesk extends ApplicationAdapter {
         view.reset(race,options);
     }
     void play(){
+        if(frozen&&looping&&abs(race.elapsed()-lesson.at())<1e-7){
+            seek(lesson.in());
+            looping=true;
+        }
         if(race.done())seek(0);
         frozen=!frozen;
         if(frozen)sound.stopEffects();
@@ -242,16 +324,8 @@ class TwinDesk extends ApplicationAdapter {
         double next=direction<0?0:race.duration();
         for(int i=0;i<2;i++){
             Tape tape=race.tape(i);
-            Tape.InputTrack track=tape.inputs();
             for(var s:tape.splits()){
-                // A split is stored as a float. Find its actual triggering tick.
-                int lo=1,hi=track.ticks();
-                while(lo<hi){
-                    int mid=(lo+hi)>>>1;
-                    if((float)track.timeAt(mid)<s.time())lo=mid+1;
-                    else hi=mid;
-                }
-                double moment=race.reaction(i)+track.timeAt(lo);
+                double moment=race.reaction(i)+TwinDrill.actual(tape,s.time());
                 if(direction<0 && moment<now-.000001)next=max(next,moment);
                 if(direction>0 && moment>now+.000001)next=min(next,moment);
             }
@@ -276,6 +350,13 @@ class TwinDesk extends ApplicationAdapter {
         keys=null;
         map=dragging=false;
         panel=Panel.NONE;
+        if(drill!=null){
+            page=Page.DRILL_END;
+            frozen=true;
+            if(!race.done())sound.stopEffects();
+            sound.ui("confirm");
+            return;
+        }
         if(result==null){
             result=new TwinResult(race,event,tags);
             if(event!=WATCH&&result.winner>=0)wins[result.winner]++;
@@ -358,6 +439,7 @@ class TwinDesk extends ApplicationAdapter {
                 case ROOM -> show(Panel.QUIT);
                 case READY, RUN -> show(Panel.HOLD);
                 case REVIEW -> leaveReview();
+                case DRILL_END -> leaveSegment();
                 case BOARD -> room();
             }
         }else if(panel==Panel.KEYS||panel==Panel.OPTIONS){
@@ -381,13 +463,13 @@ class TwinDesk extends ApplicationAdapter {
             switch(panel){
                 case HOLD -> {
                     if(ok())show(Panel.NONE);
-                    else if(tap(R))start(event);
+                    else if(tap(R))restart();
                     else if(tap(END)&&canFinish())finish();
-                    else if(tap(BACKSPACE))room();
+                    else if(tap(BACKSPACE))leaveRun();
                 }
                 case RETRY -> {
-                    if(ok()||tap(R))start(event);
-                    else if(tap(BACKSPACE))room();
+                    if(ok()||tap(R))restart();
+                    else if(tap(BACKSPACE))leaveRun();
                 }
                 case QUIT -> {if(ok())Gdx.app.exit();}
                 case KEYS -> {} // Enter is a testable P2 action on this page.
@@ -401,6 +483,7 @@ class TwinDesk extends ApplicationAdapter {
         }
         switch(page){
             case ROOM -> {
+                if(tap(F6)){teach();return true;}
                 if(tap(NUM_1)||tap(NUM_2)||tap(NUM_3))choose(tap(NUM_1)?0:tap(NUM_2)?1:2,0);
                 if(tap(LEFT)||tap(RIGHT))course(tap(LEFT)?-1:1);
                 if(tap(UP)||tap(DOWN)||tap(TAB))rotate(tap(UP)?-1:1);
@@ -427,6 +510,8 @@ class TwinDesk extends ApplicationAdapter {
                 return true;
             }
             case REVIEW -> {
+                if(tap(B)||tap(N)){takeOver(tap(B)?0:1);return true;}
+                if(lesson!=null&&tap(F6)){cue();return true;}
                 if(tap(BACKSPACE)){leaveReview();return true;}
                 if(tap(SPACE)||ok()){play();return true;}
                 if(tap(END)){seek(race.duration());return true;}
@@ -446,11 +531,17 @@ class TwinDesk extends ApplicationAdapter {
                 if(dragging){seek(menu.fraction()*race.duration());return true;}
             }
             case RUN,READY -> {
+                if(drill!=null&&tap(BACKSPACE)){leaveSegment();return true;}
                 if(tap(R)){
-                    if(event==PAIR)show(Panel.RETRY);
-                    else start(event);
+                    if(drill!=null||event==PAIR)show(Panel.RETRY);
+                    else restart();
                     return true;
                 }
+            }
+            case DRILL_END -> {
+                if(tap(BACKSPACE))leaveSegment();
+                else if(ok()||tap(R))restart();
+                return true;
             }
         }
         map=Gdx.input.isKeyPressed(TAB);
@@ -504,14 +595,18 @@ class TwinDesk extends ApplicationAdapter {
         for(int i=0;i<2;i++){
             Session s=race.game(i);
             for(Cue e:s.events){
-                if(event==CHASE && page==Page.RUN){
+                if(event==CHASE && page==Page.RUN && drill==null){
                     if(i==0)sound.emit(e,s,-1);
                 }else sound.emit(e,s,i);
                 view.event(i,e,s.mode);
             }
             s.events.clear();
         }
-        if(race.done()){
+        if(looping && lesson!=null && race.elapsed()+1e-9>=lesson.out()){
+            seek(lesson.in());
+            frozen=false;
+            looping=true;
+        }else if(race.done()){
             phase=0;
             if(page==Page.REVIEW){
                 if(result==null)finish();

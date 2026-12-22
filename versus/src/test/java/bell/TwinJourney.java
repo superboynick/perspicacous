@@ -48,7 +48,7 @@ public final class TwinJourney extends TwinDesk {
                     default->method.invoke(original,args);
                 });
     }
-    @Override protected void capture(boolean on){ownsPointer=on && event==TwinSet.Event.CHASE;}
+    @Override protected void capture(boolean on){ownsPointer=on && event==TwinSet.Event.CHASE && drill==null;}
     @Override protected void open(Path path){opened=path;}
     @Override void focus(boolean on){} // Only injected focus changes are relevant to this test.
 
@@ -178,6 +178,9 @@ public final class TwinJourney extends TwinDesk {
         expect(winner>=0&&winsBefore==1,"One win");
         key(LEFT);key(SPACE);
         expect(page==REVIEW&&rate==1,"Review segment");
+        var previous=result;
+        key(N);key(ESCAPE);key(BACKSPACE);
+        expect(page==REVIEW&&result==previous&&wins[0]+wins[1]==winsBefore,"Return to full result");
         key(I);shot("replay");
         key(HOME);key(PERIOD);
         expect(abs(race.elapsed()-1d/120)<1e-8,"Step");
@@ -235,12 +238,98 @@ public final class TwinJourney extends TwinDesk {
         shot("dnf");
     }
 
+    private void lessons(){
+        key(ESCAPE);
+        for(int m=0;m<3;m++)for(int n=0;n<6;n++){
+            choose(m,n);
+            if(n==0)push(1370,604);else key(F6);
+            expect(page==REVIEW&&lesson!=null&&looping&&frozen,"Lesson cue");
+            for(int i=0;i<2;i++){
+                Session s=race.game(i);
+                expect(!s.ended()&&(s.bell!=null?s.bell.ticks:s.other.ticks)==lesson.tick(),"Aligned views");
+            }
+            if(m==0&&n==5||m==1&&n==0||m==2&&n==2){
+                shot("lesson-"+m);
+                key(F4);shot("lesson-alt-"+m);key(F4);
+            }
+            key(SPACE);
+            expect(!frozen&&looping&&Math.abs(race.elapsed()-lesson.in())<1e-8,"Loop from lead");
+            int wraps=0;
+            for(int f=0;f<44;f++){
+                double last=race.elapsed();
+                draw(.2);
+                if(race.elapsed()<last)wraps++;
+            }
+            expect(wraps==1&&looping,"Loop boundary");
+            key(LEFT_BRACKET);
+            expect(frozen&&!looping,"Manual step");
+            key(F6);
+            expect(lesson!=null&&looping&&frozen,"Recue");
+            var before=race;
+            double head=before.elapsed();
+            for(int side=0;side<2;side++){
+                if(m==1&&n==0)push(1180+187*side,round(canvas.bottom-26));
+                else key(side==0?B:N);
+                expect(page==READY&&drill!=null&&drill.side==side&&!ownsPointer,"Two players take over");
+                var seed=drill.seed.restart();
+                for(int i=0;i<2;i++){
+                    Session run=race.game(i);
+                    expect(run.player.x==seed.player.x&&run.player.z==seed.player.z&&run.player.vy==seed.player.vy
+                            &&run.time()==seed.time()&&run.trace.splits.equals(seed.trace.splits),"Equal starts");
+                }
+                if(m==1&&n==0&&side==0){
+                    shot("drill-ready");
+                    ready();
+                    super.focus(false);draw(2);super.focus(true);draw(1);
+                    expect(panel==HOLD,"Hold practice");
+                    key(ENTER);
+                    draw(.1);shot("drill-running");
+                }
+                key(BACKSPACE);
+                expect(page==REVIEW&&race==before&&looping&&frozen&&inputs&&rate==1
+                        &&race.elapsed()==head&&drill==null,"Restore exact lesson");
+            }
+            key(ESCAPE);
+            expect(page==ROOM&&lesson==null,"Return to lobby");
+        }
+    }
+
+    private void legRace(){
+        choose(Session.PORT,0);
+        int total=wins[0]+wins[1];
+        key(V);key(HOME);key(B);
+        expect(page==READY&&drill.seed.from()==0,"First gate");
+        down(W);down(SPACE);down(I);down(COMMA);
+        ready();
+        for(int i=0;i<100&&page==RUN;i++)draw(.05);
+        held.clear();
+        expect(page==DRILL_END&&race.winner()==-1&&result==null,"Practice tie");
+        double time=race.time(0);
+        expect(time>0&&time==race.time(1),"First gate time");
+        shot("drill-tie");
+        key(R);
+        down(W);down(SPACE);
+        ready();
+        for(int i=0;i<100&&!canFinish();i++)draw(.05);
+        held.clear();
+        expect(canFinish()&&race.cleared(0)&&!race.stopped(1),"One player through");
+        draw(.5);shot("drill-ahead");
+        expect(race.time(0)==time&&race.time(1)>time,"One clock stops");
+        key(ESCAPE);key(END);
+        expect(page==DRILL_END&&result==null&&still()&&race.cleared(0),"Concede segment");
+        shot("drill-walkover");
+        key(ESCAPE);
+        expect(page==REVIEW&&race.elapsed()==0&&frozen&&total==wins[0]+wins[1],"No points for practice");
+        key(ESCAPE);
+        expect(page==ROOM,"Back to course");
+    }
+
     @Override public void render(){
         if(done)return;
         Input original=Gdx.input;
         Gdx.input=virtual(original);
         try{
-            look();raceBoth();raceGhost();
+            look();raceBoth();raceGhost();lessons();legRace();
             expect(!ownsPointer,"No capture");
             done=true;
             System.out.println("TwinJourney "+frames+" frames, two keyboard finishes, camera splits, files and review OK");

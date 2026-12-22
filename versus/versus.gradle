@@ -39,7 +39,7 @@ tasks.register('versus', JavaExec) {
     if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
 }
 
-def checks = ['TwinRaceChecks','TwinKeysChecks','TwinAudioChecks','TwinChecks']
+def checks = ['TwinRaceChecks','TwinKeysChecks','TwinAudioChecks','TwinChecks','TwinDrillChecks']
 checks.each { item ->
     tasks.register("versus" + item, JavaExec) {
         group = 'verification'

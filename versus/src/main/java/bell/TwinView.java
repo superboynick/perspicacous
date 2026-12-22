@@ -70,8 +70,12 @@ final class TwinView implements Disposable {
         // Side-by-side on standard displays. Stacked views give a wide field
         // on 4:3 screens. The player may change this during a race.
         boolean stack=desk.stack();
+        // The lesson text and segment actions live between the views. Leave
+        // both HUDs their own space even on a tall display or a wide split.
+        int gap=stack&&(desk.drill!=null||desk.lesson!=null&&!desk.clean)&&!desk.map
+                ?round(64*min(w/1600f,h/900f)):0;
         int width=max(1,stack?w:w/2);
-        int height=max(1,stack?h/2:h);
+        int height=max(1,stack?(h-gap)/2:h);
         int quality=desk.options.quality;
         float scale=min(1f,min((quality==0?1440f:2560f)/width,(quality==0?900f:1440f)/height));
         int tw=max(1,round(width*scale)),th=max(1,round(height*scale));
@@ -88,15 +92,17 @@ final class TwinView implements Disposable {
         c.resize(tw,th);
         for(int i=0;i<2;i++){
             Session s=desk.race.game(i),other=desk.race.game(1-i);
-            if(desk.still()||s.ended())offsets[i].reset();
+            if(desk.still()||desk.race.stopped(i))offsets[i].reset();
             else offsets[i].sample(s.player,desk.phase);
             eyes[i].draw(s,optical,optical.ghost?desk.race.ghost(i):null,
-                    s.ended()?0:delta,offsets[i],target);
+                    desk.race.stopped(i)?0:delta,offsets[i],target);
             target.begin();
             c.begin();
             hud.inset(desk.page==TwinDesk.Page.REVIEW && !desk.clean && !desk.map && (!stack||i==1)
-                    ?tail*(stack?2:1):0f);
-            hud.draw(c,s,other,eyes[i].camera,i,desk.options.zh,desk.race.time(i),
+                    ?tail*(stack?(float)h/height:1):0f);
+            // A practice copy contains split times from before the countdown.
+            // Only the fresh leg is comparable, with its own delta at finish.
+            hud.draw(c,s,desk.drill==null?other:null,eyes[i].camera,i,desk.options.zh,desk.race.time(i),
                     desk.race.reaction(i),desk.race.reaction(1-i),desk.tags[i]);
             if(desk.map)hud.map(c,s,other,i,desk.options.zh);
             else if(!desk.clean){
@@ -109,9 +115,9 @@ final class TwinView implements Disposable {
             Gdx.gl.glViewport(0,0,w,h);
             Gdx.gl.glActiveTexture(GL_TEXTURE0);
             int x=i==1&&!stack?width:0;
-            int y=i==0&&stack?height:0;
+            int y=i==0&&stack?height+gap:0;
             int dw=stack?w:i==0?width:w-width;
-            int dh=stack?(i==0?h-height:height):h;
+            int dh=stack?(i==0?h-height-gap:height):h;
             // The FBO already has bottom-left coordinates.
             batch.disableBlending();
             batch.begin();
@@ -142,14 +148,19 @@ final class TwinView implements Disposable {
     private void stamp(TwinDesk desk,Session s,int side){
         int team=side==0?ICE:GOLD;
         float u=min(c.span/1000,c.height/605);
-        if(s.ended()){
-            boolean won=s.state()==Run.State.CLEARED;
+        if(desk.race.stopped(side)||desk.page==TwinDesk.Page.DRILL_END){
+            boolean won=desk.race.cleared(side);
             c.fill(BLACK,.39f);
             c.slash(800-208*u,450-79*u,416*u,96*u,20*u,team,1);
-            String label=won?desk.t("FINISH","冲线"):desk.t("OUT","失手");
+            String label=!won?desk.t("OUT","失手"):desk.drill!=null?desk.t("CLEAR","完成"):desk.t("FINISH","冲线");
             c.text(TITLE,label,800,450-32*u,54*u,BLACK,MID,360*u);
             c.slash(800-172*u,450+20*u,344*u,74*u,15*u,BLACK,.95f);
             c.text(MONO,won?Catalog.time(desk.race.time(side)):"DNF",800,450+56*u,33*u,WHITE,MID,318*u);
+            if(won&&desk.drill!=null&&desk.page==TwinDesk.Page.DRILL_END){
+                long ms=round(desk.race.time(side)*1000)-round(desk.drill.goal*1000);
+                c.slash(800-134*u,450+98*u,268*u,52*u,11*u,BLACK,.93f);
+                c.text(MONO,Catalog.diff(ms*.001),800,450+124*u,25*u,ms>0?GOLD:ICE,MID,246*u);
+            }
         }else if(desk.page==TwinDesk.Page.READY){
             int n=max(1,(int)ceil(desk.countdown/TwinDesk.BEAT));
             c.fill(BLACK,.16f);

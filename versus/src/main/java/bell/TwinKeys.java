@@ -16,10 +16,15 @@ final class TwinKeys {
     private final Options options;
     private final Controls solo;
     private final Pad[] pads;
+    private final Commands resumeJump;
     private boolean waiting;
 
     TwinKeys(Options options,boolean single) {
+        this(options,single,null);
+    }
+    TwinKeys(Options options,boolean single,Commands resumeJump) {
         this.options=options;
+        this.resumeJump=resumeJump;
         solo=single?new Controls(options.keys):null;
         pads=single?null:new Pad[]{
             // Forward/back, steer, strafe, pitch, turn, special, jump, slide, dash, fire, throw.
@@ -79,8 +84,8 @@ final class TwinKeys {
                 c.transform|=solo.down(KeyLayout.Action.SPECIAL);
             }
         } else {
-            if(left!=null)pads[0].poll(left,waiting);
-            if(right!=null)pads[1].poll(right,waiting);
+            if(left!=null)pads[0].poll(left,waiting,resumeJump);
+            if(right!=null)pads[1].poll(right,waiting,resumeJump);
         }
         waiting=false;
     }
@@ -160,9 +165,16 @@ final class TwinKeys {
             aim.turn(game,axis(bits,PAN_R,PAN_L),axis(bits,RAISE,LOWER),dt,false);
         }
 
-        void poll(Session game,boolean starting) {
+        void poll(Session game,boolean starting,Commands resumeJump) {
             int edge=read();
-            if(starting)edge|=held;
+            if(starting){
+                edge|=held;
+                // A steering change during the countdown is free. New
+                // movement or a combination with an ability is a new tap.
+                if(resumeJump!=null && (held&JUMP)!=0 && (edge&(DASH|SPECIAL|TURN|WEAPONS|SLIDE))==0
+                        && axis(held,FORWARD,BACK)==resumeJump.forward
+                        && axis(held,MOVE_R,MOVE_L)==resumeJump.strafe)edge&=~JUMP;
+            }
             // A dash and a brief strafe can both end before the next tick.
             int moving=JUMP|DASH|SLIDE|(game.mode==Session.PORT?WEAPONS:0);
             if(lockedAxes==0 && (edge&moving)!=0)lockedAxes=(edge|held)&AXES;

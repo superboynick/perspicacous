@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 final class TwinRace {
     private final Lane[] lanes = new Lane[2];
     private final TwinGhost[] ghosts = {new TwinGhost(), new TwinGhost()};
+    private final Practice segment;
     private long ticks;
     private double skipped;
 
@@ -25,17 +26,30 @@ final class TwinRace {
     /** Recreate the two starts exactly when watching a local round.
      * An ordinary .ctape starts at its first action, without a reaction delay. */
     TwinRace(int mode, int index, Tape left, Tape right, double leftDelay, double rightDelay) {
+        segment = null;
         if (mode < 0 || mode >= Catalog.MODES || index < 0 || index >= Catalog.COUNTS[mode])
             throw new IllegalArgumentException("Unknown course");
         lanes[0] = new Lane(mode, index, left, leftDelay);
         lanes[1] = new Lane(mode, index, right, rightDelay);
     }
 
+    /** A segment uses two fresh copies of ONE start state, with no recorder. */
+    TwinRace(Practice from) {
+        if (from.leg() == null) throw new IllegalArgumentException("Pick a timed segment");
+        segment = from;
+        lanes[0] = new Lane(from.restart());
+        lanes[1] = new Lane(from.restart());
+    }
+
     Session game(int side) { return lanes[side].game; }
     Trace ghost(int observer) { return ghosts[observer].view(game(observer), game(1 - observer)); }
     boolean live(int side) { return lanes[side].player == null; }
     Tape tape(int side) { return lanes[side].tape; }
-    boolean done() { return game(0).ended() && game(1).ended(); }
+    boolean cleared(int side) {
+        return segment != null ? segment.reached(game(side)) : game(side).state() == Run.State.CLEARED;
+    }
+    boolean stopped(int side) { return game(side).ended() || segment != null && cleared(side); }
+    boolean done() { return stopped(0) && stopped(1); }
 
     /** End time of a screening is known even before the first frame. */
     double duration() {
@@ -54,6 +68,7 @@ final class TwinRace {
     }
 
     double time(int side) {
+        if (segment != null) return stopped(side) ? lanes[side].stoppedAt : clock();
         return game(side).ended() ? reaction(side) + game(side).time() : clock();
     }
 
@@ -61,8 +76,8 @@ final class TwinRace {
      * on the results screen even if the later input crossed in the same tick. */
     int winner() {
         if (!done()) return -2;
-        boolean left = game(0).state() == Run.State.CLEARED;
-        boolean right = game(1).state() == Run.State.CLEARED;
+        boolean left = cleared(0);
+        boolean right = cleared(1);
         if (!left) return right ? 1 : -3;
         if (!right) return 0;
         long a = Math.round(time(0) * 1000), b = Math.round(time(1) * 1000);
@@ -76,8 +91,11 @@ final class TwinRace {
         double start = clock();
         ticks++;
         double end = clock();
-        lanes[0].step(left, start, end);
-        lanes[1].step(right, start, end);
+        for (int side = 0; side < 2; side++) {
+            if (stopped(side)) continue;
+            lanes[side].step(side == 0 ? left : right, start, end);
+            if (segment != null && stopped(side)) lanes[side].stoppedAt = end;
+        }
     }
 
     /** A slow frame cannot give a live runner a free lead over a recording.
@@ -85,7 +103,7 @@ final class TwinRace {
     void skip(double seconds) {
         if (done() || !(seconds > 0) || !Double.isFinite(skipped + seconds)) return;
         skipped += seconds;
-        for (Lane lane : lanes) lane.skip(seconds, clock());
+        for (int side = 0; side < 2; side++) if (!stopped(side)) lanes[side].skip(seconds, clock());
     }
 
     /** Silently position two recordings on the common clock. After a rewind
@@ -103,14 +121,21 @@ final class TwinRace {
         private Tape tape;
         private Tape.Player player;
         private double delay;
-        private final Tape.Recorder recorder = new Tape.Recorder();
+        private final Tape.Recorder recorder;
+        private double stoppedAt;
         private final DashBuffer dash = new DashBuffer();
         private final ArrayList<Cue> cues = new ArrayList<>();
         private final Consumer<Session> collect = s -> {
             if (!s.events.isEmpty()) cues.addAll(s.events);
         };
 
+        Lane(Session restored) {
+            game = restored;
+            recorder = null;
+        }
+
         Lane(int mode, int index, Tape source, double delay) {
+            recorder = source == null ? new Tape.Recorder() : null;
             if (delay < 0 || !Double.isFinite(delay) || source == null && delay != 0)
                 throw new IllegalArgumentException("Invalid start delay");
             if (source == null) {
@@ -133,10 +158,10 @@ final class TwinRace {
             }
             if (game.state() == Run.State.READY && input.active()) delay = start;
             dash.before(game, input);
-            recorder.capture(game, input);
+            if (recorder != null) recorder.capture(game, input);
             game.step(input);
             dash.after(game);
-            if (game.state() == Run.State.CLEARED) tape = recorder.finish(game);
+            if (recorder != null && game.state() == Run.State.CLEARED) tape = recorder.finish(game);
         }
 
         void skip(double seconds, double end) {
@@ -146,7 +171,7 @@ final class TwinRace {
                 return;
             }
             dash.clear();
-            recorder.skip(game, seconds);
+            if (recorder != null) recorder.skip(game, seconds);
             game.skipTime(seconds);
         }
 
