@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>CUTLINE · 实机放映室</title>
+<style>
+@font-face{font-family:Anton;src:url(assets/Anton-Regular.ttf) format("truetype");font-display:swap}
+:root{
+  --c-50:#f7f8fa; --c-100:#eceef2; --c-200:#dcdfe6; --c-300:#c3c8d2;
+  --c-400:#9aa2b1; --c-500:#6b7383; --c-600:#4a5161; --c-700:#343a47;
+  --c-800:#21262f; --c-900:#14181e; --c-950:#0b0e12;
+  --accent:#ff6137;
+  --accent-hover:color-mix(in oklab,var(--accent) 78%,var(--c-50));
+  --accent-soft:color-mix(in oklab,var(--accent) 22%,var(--c-900));
+  --ok:#12a150; --warn:#d98900; --danger:#d92d20;
+  --bg:var(--c-950); --surface:var(--c-900); --border:var(--c-700);
+  --text:var(--c-50); --text-muted:var(--c-300);
+  --font:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  --face:Anton,"Arial Narrow",var(--font);
+  --fs-sm:13px; --fs-base:16px; --fs-h3:20px; --fs-h2:28px; --fs-h1:clamp(32px,5vw,56px);
+  --lh-tight:1.15; --lh-base:1.55;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px;
+  --s6:32px; --s7:48px; --s8:64px; --s9:96px;
+  --radius:8px; --radius-sm:var(--radius);
+  --shadow-1:0 1px 2px rgba(0,0,0,.5);
+  --shadow-2:0 12px 32px rgba(0,0,0,.55);
+  --ring:0 0 0 3px color-mix(in oklab,var(--accent) 35%,transparent);
+  --ease:cubic-bezier(.2,.8,.2,1); --dur:180ms; --maxw:1280px;
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:var(--fs-base)/var(--lh-base) var(--font);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+.page{max-width:var(--maxw);margin:auto;padding:0 20px}
+h1,h2,h3{line-height:var(--lh-tight);letter-spacing:-.02em;margin:0}
+h1{font-size:var(--fs-h1)}h2{font-size:var(--fs-h2)}h3{font-size:var(--fs-h3)}
+p{margin:0;max-width:65ch;color:var(--text-muted)}
+button,a,input{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button,a{position:relative;min-height:40px;min-width:40px;padding:0 var(--s3);display:inline-flex;justify-content:center;align-items:center;gap:var(--s2);border:none;background:none;font-size:var(--fs-sm);font-weight:700;border-radius:var(--radius);transition:color var(--dur) var(--ease),background var(--dur) var(--ease)}
+button:hover,a:hover{background-color:var(--c-800);color:var(--accent-hover)}
+button:active,a:active{transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:default;pointer-events:none}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;box-shadow:var(--ring)}
+svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;fill:none;flex-shrink:0}
+svg.defs{display:none}
+header,.tools,.track,.group,.stamp,footer,.shortcuts,.righthead{display:flex;align-items:center;gap:var(--s2)}
+header{padding:var(--s5) 0;justify-content:space-between;gap:var(--s4);flex-wrap:wrap}
+.stamp{gap:var(--s4)}
+h1{display:flex;align-items:center;line-height:1;font-family:var(--face);font-weight:400;transform:skew(-9deg);margin-left:var(--s1)}
+h1::before{content:"";width:.54em;height:.85em;margin-right:.10em;background:linear-gradient(90deg,var(--accent) 0 25%,transparent 25% 37%,var(--accent) 37% 62%,transparent 62% 74%,var(--accent) 74% 100%)}
+.stamp span{font-size:var(--fs-sm);font-weight:600;letter-spacing:.13em;color:var(--c-300);white-space:nowrap}
+.tools{flex:1;justify-content:flex-end}
+.tools button{border:1px solid var(--border);white-space:nowrap}
+.tools button[aria-pressed=true]{color:var(--bg);border-color:var(--accent);background-color:var(--accent)}
+.tools button[aria-pressed=true]:hover{background:var(--accent-hover)}
+.tools svg{width:18px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5)}
+#deck{min-width:0}
+#player{position:relative;background:var(--surface);border-radius:var(--radius);box-shadow:var(--shadow-2)}
+#streams{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);min-width:0}
+.stream{min-width:0;overflow:hidden}
+video{background:var(--bg);display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+.stream .view{padding:0;display:flex;width:100%;position:relative;justify-content:center;overflow:hidden;border-radius:var(--radius) var(--radius) 0 0}
+.stream .view:active{transform:none}
+.view:focus-visible{outline-offset:-4px}
+#player.fresh:not(.playing) .view::before,#player.fresh:not(.playing) .view::after{content:"";pointer-events:none;position:absolute;transition:background var(--dur) var(--ease)}
+.view::before{width:var(--s8);height:var(--s8);background:var(--accent);box-shadow:var(--shadow-2);transform:skewX(-10deg)}
+.view:hover::before{background:var(--accent-hover)}
+.view::after{width:21px;height:26px;clip-path:polygon(0 0,100% 50%,0 100%);background:var(--bg);margin-left:var(--s1)}
+#player.compare .view::before,#player.compare .view::after{display:none}
+.expand{width:100%;justify-content:space-between;gap:var(--s2);font-size:var(--fs-sm)}
+.expand b{color:var(--accent);font-family:var(--face);letter-spacing:.06em;font-weight:400}
+.error{padding:var(--s3) var(--s4);font-size:var(--fs-sm);color:var(--accent-hover)}
+.track{padding:var(--s1) var(--s2) var(--s2);flex-wrap:wrap;gap:0}
+.timeline{width:100%;margin:0;height:40px;appearance:none;background:transparent;order:-1;--at:0%;--fill:linear-gradient(to right,var(--accent) var(--at),var(--c-600) var(--at))}
+.timeline::-webkit-slider-runnable-track{background:var(--fill);height:4px}
+.timeline::-moz-range-track{background:var(--fill);height:4px}
+.timeline::-webkit-slider-thumb{appearance:none;background:var(--accent);width:14px;height:16px;margin-top:-6px;transform:skew(-10deg)}
+.timeline::-moz-range-thumb{background:var(--accent);width:14px;height:16px;border:0;border-radius:0}
+.timeline:hover,.timeline:active{filter:brightness(1.25)}
+.track button{padding:0}
+.track button svg{width:20px}
+.track #play{background:var(--accent);color:var(--bg)}
+.track #play:hover{background:var(--accent-hover)}
+.timer{font-size:var(--fs-sm);white-space:nowrap;margin-right:auto;letter-spacing:-.02em}
+.timer span{color:var(--c-400)}
+.track .frame,.timer #fraction{display:none}
+#rates{margin-left:auto;font-weight:800;min-width:44px}
+#player:fullscreen{width:100%;display:flex;flex-direction:column;justify-content:center;background:var(--bg);border-radius:0}
+#player:fullscreen #streams{overflow-y:auto}
+#player:fullscreen .view video{max-height:calc(100dvh - 108px)}
+#player:fullscreen .track{background:var(--surface)}
+#about{margin-top:var(--s5);display:grid;gap:var(--s3)}
+.headline{display:flex;align-items:center;gap:var(--s3);flex-wrap:wrap}
+.headline b{font:400 var(--fs-h3)/1 var(--face);color:var(--bg);background:var(--accent);padding:var(--s1) var(--s2);transform:skewX(-8deg)}
+.headline h2{font-size:var(--fs-h3);font-weight:900}
+.headline output{margin-left:auto;display:flex;align-items:center;gap:var(--s2);color:var(--text-muted);font:400 var(--fs-h3)/1 var(--face);letter-spacing:.04em}
+.headline output small{color:var(--accent);font:700 var(--fs-sm)/1 var(--font);letter-spacing:normal}
+#details{font-size:var(--fs-sm);max-width:75ch;text-wrap:pretty}
+#chapters{display:flex;gap:var(--s2);flex-wrap:wrap}
+#chapters button{background:var(--surface);padding:0 var(--s2);font-weight:600}
+#chapters button span{color:var(--accent);font-weight:700}
+#chapters button:hover{background:var(--c-800)}
+.righthead{justify-content:space-between;margin-bottom:var(--s4);color:var(--text-muted)}
+.righthead h2{font-size:var(--fs-base)}
+.righthead::after{content:"";flex:1;height:1px;background:var(--border)}
+.righthead span{font-size:var(--fs-sm);color:var(--c-400);order:1}
+.choices{display:grid;gap:var(--s3)}
+.choice{background:var(--surface);isolation:isolate;display:flex;flex-direction:column;justify-content:center;align-items:start;gap:var(--s1);text-align:left;min-height:116px;padding:var(--s4) var(--s5);overflow:hidden;color:var(--text);border:1px solid var(--c-700);border-radius:var(--radius)}
+.choice img,.choice::after{position:absolute;z-index:-1;top:0;right:0;height:100%;width:64%;object-fit:cover;object-position:72% 36%;transition:transform var(--dur) var(--ease)}
+.choice img{clip-path:polygon(25% 0,100% 0,100% 100%,0 100%)}
+.choice::after{content:"";background:linear-gradient(101deg,var(--surface) 12%,transparent 46%)}
+.choice::before{content:"";position:absolute;top:0;bottom:0;left:0;transform:skew(-12deg) translate(-12px);width:var(--s4);background-color:var(--accent);opacity:0}
+.choice strong{display:flex;align-items:center;gap:var(--s2);font-size:var(--fs-h3);font-weight:900}
+.choice strong i{font:400 var(--fs-h3)/1 var(--face);color:var(--c-400)}
+.choice em{color:var(--text-muted);font-style:normal;font-size:var(--fs-sm);font-weight:500}
+.choice:hover{background:var(--surface);border-color:var(--c-300);color:var(--text)}
+.choice:hover img{transform:scale(1.06)}
+.choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.choice[aria-pressed=true]::before{opacity:1}
+.choice[aria-pressed=true] i{color:var(--accent)}
+#app.multi .layout{grid-template-columns:minmax(0,1fr)}
+#app.multi .expand{display:flex}
+#app.multi aside,.expand{display:none}
+#app.multi #about{margin-top:var(--s3)}
+footer{flex-wrap:wrap;margin-top:var(--s6);padding:var(--s5) 0 var(--s7);border-top:1px solid var(--border);justify-content:space-between;color:var(--c-400);font-size:var(--fs-sm);gap:var(--s3)}
+.shortcuts{gap:var(--s4);flex-wrap:wrap}
+kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-200)}
+@media(max-width:639px){
+  header{gap:var(--s3)}
+  .tools{justify-content:stretch}
+  .tools button{flex:1}
+  #player.compare .stream{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:center}
+  #player.compare video{max-height:clamp(104px,calc((100dvh - 248px)/3),50vw)}
+  #player.compare:fullscreen video{max-height:clamp(76px,calc((100dvh - 124px)/3),50vw)}
+  .compare .expand{min-height:76px;height:100%;flex-direction:column;justify-content:center;padding:var(--s1);gap:var(--s1)}
+  .compare .expand .sub{display:none}
+  .compare .expand svg{width:16px;height:16px}
+  .compare .track{background:var(--surface);border-radius:var(--radius)}
+}
+@media(min-width:640px){
+  .page{padding:0 var(--s6)}
+  #player.compare #streams{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .track{padding:var(--s3);gap:var(--s2);flex-wrap:nowrap}
+  .track .frame{display:inline-flex;color:var(--c-300)}
+  .track .frame:hover{color:var(--accent-hover)}
+  .timer #fraction{display:inline;color:var(--c-200)}
+  .timeline{width:auto;min-width:0;flex:1;order:0;margin:0 var(--s2)}
+  #player:fullscreen .view video{max-height:calc(100dvh - 64px)}
+  #player.compare:fullscreen .view video{max-height:calc(100dvh - 116px)}
+  .compare .expand{flex-wrap:wrap}
+  .choices{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .choice{padding:var(--s3);min-height:104px}
+  .choice img,.choice::after{width:54%}
+  .choice em{font-size:var(--fs-sm)}
+  .choice strong i{display:none}
+  .headline h2{font-size:var(--fs-h2)}
+  .headline output{font-size:var(--fs-h2)}
+  #details{font-size:var(--fs-base)}
+}
+@media(min-width:1024px){
+  .page{padding:0 40px}
+  header{padding:var(--s6) 0}
+  .tools{gap:var(--s3)}
+  .tools button{padding:0 var(--s4)}
+  .layout{grid-template-columns:minmax(0,2.5fr) minmax(260px,1fr);gap:var(--s6)}
+  .choices{grid-template-columns:minmax(0,1fr);gap:var(--s4)}
+  .choice{padding:var(--s4);min-height:clamp(120px,10.5vw,144px)}
+  .choice strong i{display:inline}
+  .choice strong{font-size:var(--fs-h2)}
+  .choice img,.choice::after{width:63%}
+  #chapters{gap:var(--s3)}
+  #chapters button{padding:0 var(--s3)}
+  footer{margin-top:var(--s7)}
+}
+@media(min-width:1160px){.choice{padding-left:var(--s5)}}
+@media(prefers-reduced-motion:reduce){*,*::after,*::before{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-reel" viewBox="0 0 24 24"><path d="M2 9h20v12H2zM2 9l-1-4 19-4 1 4zM6 4l3 3m3-4 3 3"/><path fill="currentColor" d="M10 13v4l4-2z"/></symbol>
+  <symbol id="i-many" viewBox="0 0 24 24"><path d="M2 4h20v16H2z M8.5 4v16M15.5 4v16"/></symbol>
+  <symbol id="i-one" viewBox="0 0 24 24"><path d="M3 20l17-17m-10 0h10v10M3 7v14h14"/></symbol>
+  <symbol id="i-go" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4h3v16H6zM15 4h3v16h-3z"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/></symbol>
+  <symbol id="i-silent" viewBox="0 0 24 24"><path d="M2 9v6h4l6 5V4L6 9H2M16 9l6 6m0-6-6 6"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M2 9v6h4l6 5V4L6 9H2M16 8q4 4 0 8M19 4q7 8 0 16"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M5 5v14M18 6l-9 6 9 6z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M19 5v14M6 6l9 6-9 6z"/></symbol>
+</svg>
+<main class="page" id="app">
+  <header>
+    <div class="stamp"><h1>CUTLINE</h1><span>实机放映室</span></div>
+    <nav class="tools" aria-label="播放模式">
+      <button id="reel" aria-pressed="false"><svg aria-hidden="true"><use href="#i-reel"/></svg>68 秒剪辑</button>
+      <button id="compare" aria-pressed="false"><svg aria-hidden="true"><use href="#i-many"/></svg><span>三路同看</span></button>
+    </nav>
+  </header>
+  <div class="layout">
+    <section id="deck" aria-label="比赛录像">
+      <div id="player">
+        <div id="streams"></div>
+        <div class="track">
+          <button id="play" aria-label="播放"><svg aria-hidden="true"><use href="#i-go"/></svg></button>
+          <button id="restart" aria-label="从头播放" title="从头播放"><svg aria-hidden="true"><use href="#i-home"/></svg></button>
+          <button id="back" class="frame" aria-label="前一帧" title="前一帧 ( , )"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+          <button id="next" class="frame" aria-label="后一帧" title="后一帧 ( . )"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+          <div class="timer"><time id="now">0:00</time><span id="fraction">.000</span><span> / <time id="end">0:23</time></span></div>
+          <input id="line" class="timeline" type="range" min="0" max="24" step="0.01" value="0" aria-label="播放进度">
+          <button id="mute" aria-label="打开声音"><svg aria-hidden="true"><use href="#i-silent"/></svg></button>
+          <button id="rates" aria-label="切换播放速度">1×</button>
+          <button id="full" aria-label="全屏"><svg aria-hidden="true"><use href="#i-max"/></svg></button>
+        </div>
+        <p id="msg" class="error" role="status" hidden></p>
+      </div>
+      <div id="about">
+        <div class="headline"><b id="idx" aria-hidden="true"></b><h2 id="name"></h2><output id="rank"></output></div>
+        <p id="details"></p>
+        <nav id="chapters" aria-label="从关键动作开始播放"></nav>
+      </div>
+    </section>
+    <aside aria-labelledby="pick">
+      <div class="righthead"><h2 id="pick">选择世界</h2><span>第六关 · 完整挑战</span></div>
+      <div class="choices">
+        <button data-id="0" class="choice" aria-pressed="false"><img src="assets/runner.jpg" alt=""><strong><i>01</i> 终钟</strong><em>迷宫追猎</em></button>
+        <button data-id="1" class="choice" aria-pressed="true"><img src="assets/snow.jpg" alt=""><strong><i>02</i> 雪盲</strong><em>雪林夺械</em></button>
+        <button data-id="2" class="choice" aria-pressed="false"><img src="assets/port.jpg" alt=""><strong><i>03</i> 断层</strong><em>高架跑酷</em></button>
+      </div>
+    </aside>
+  </div>
+  <footer>
+    <p>游戏实机录制 · 自动示范输入 · 720p / 60 fps</p>
+    <div class="shortcuts"><span><kbd>空格</kbd>播放 / 暂停</span><span><kbd>← →</kbd>前后 2 秒</span><span><kbd>, .</kbd>逐帧</span><span><kbd>1 2 3</kbd>切换世界</span></div>
+  </footer>
+  <noscript>请直接打开文件夹中的 Whiteout.mp4、Last-Bell.mp4、Breakline.mp4 或 CUTLINE.mp4 播放。</noscript>
+</main>
+<script>
+'use strict';
+const tracks = [
+  {file:'Last-Bell', title:'终钟', route:'日蚀钟楼', frames:1991, time:'29.175',
+   note:'先借封印牵引上屋檐，在日蚀下化魔反追。破掉八枚封印后，冲回中庭的金钟。',
+   jumps:[[1,'钩索起步'],[6.6,'化魔反击'],[27.4,'冲向钟门']]},
+  {file:'Whiteout', title:'雪盲', route:'极点失联', frames:1402, time:'19.367',
+   note:'冲过横木，投出武器，接住无人机掉落的装备。留一发电弧，同时击落两架。',
+   jumps:[[1,'喷射起步'],[3.1,'空中夺械'],[16.7,'电弧双击']]},
+  {file:'Breakline', title:'断层', route:'风眼尽头', frames:2164, time:'32.058',
+   note:'绕港连穿十五道计时门，贴上黄墙，在蓝轨末端跳离。借两道风口冲上环形高架。',
+   jumps:[[7.9,'贴墙转弯'],[20.8,'高速上轨'],[22.7,'风口连跳']]},
+  {file:'CUTLINE', title:'实机剪辑', route:'三座世界', frames:4080,
+   note:'68 秒看完三种玩法。三处慢镜头标有 0.5×，完整挑战均按原速录制。',
+   jumps:[[0,'雪林夺械'],[19,'山城追逐'],[35,'高架跑酷'],[52,'雪地撤离']]}
+];
+const $ = s => document.getElementById(s);
+const app=$('app'), player=$('player'), line=$('line');
+const videos=[], choices=[...document.querySelectorAll('.choice')];
+let selected=1, lastWorld=1, group=false, running=false, muted=true, rate=1, change=0;
+let animation=0, lastSync=0, dragging=false, wasPlaying=false;
+let lengths=tracks.map(t=>t.frames/60);
+function clock(s){return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')}
+function main(){return group ? 2 : selected}
+function active(){return group?[0,1,2]:[selected]}
+function title(el,value){el.setAttribute('aria-label',value);el.title=value}
+function icon(key,name,value){
+  const el=$(key);
+  el.querySelector('use').setAttribute('href','#i-'+name);
+  title(el,value);
+}
+function message(value=''){
+  $('msg').hidden=!value;
+  $('msg').textContent=value;
+}
+function failed(i){
+  if(active().includes(i)){
+    pause();
+    message('无法载入 '+tracks[i].file+'.mp4。请完整解压文件夹，或直接用播放器打开影片。');
+  }
+}
+tracks.forEach((t,i)=>{
+  const wrap=document.createElement('div');
+  wrap.className='stream';
+  const focus=document.createElement('button');
+  focus.className='expand';
+  focus.innerHTML='<span>'+t.title+'<span class="sub"> · '+t.route+'</span></span><b>'+(t.time||'')+'</b><svg aria-hidden="true"><use href="#i-one"/></svg>';
+  title(focus,'单独观看'+t.title);
+  focus.addEventListener('click',()=>show(i,false,true));
+  const view=document.createElement('button');
+  view.className='view';
+  const video=document.createElement('video');
+  video.preload='auto';
+  video.defaultMuted=video.muted=true;
+  video.playsInline=true;
+  video.poster='assets/'+(i===3?'Reel':t.file)+'.jpg';
+  video.setAttribute('aria-hidden','true');
+  video.addEventListener('loadedmetadata',()=>{
+    if(Number.isFinite(video.duration)){
+      lengths[i]=video.duration;
+      if(main()===i) updateLine();
+    }
+  });
+  video.addEventListener('error',()=>failed(i));
+  video.addEventListener('ended',()=>{
+    if(!running)return;
+    if(i===main()){pause();updateLine()}
+    else refreshAudio();
+  });
+  video.src=t.file+'.mp4';
+  videos.push(video);
+  view.append(video);
+  view.addEventListener('click',toggle);
+  wrap.append(view,focus);
+  $('streams').append(wrap);
+});
+function refreshAudio(){
+  const possible=active().filter(i=>!videos[i].ended&&videos[i].currentTime<lengths[i]-.002);
+  const audio=possible.includes(selected)?selected:possible[0];
+  videos.forEach((v,i)=>{v.muted=muted||i!==audio});
+  const on=group&&audio!==undefined?' · '+tracks[audio].title:'';
+  icon('mute',muted?'silent':'volume',(muted?'打开声音':'静音')+on);
+}
+function updateLine(){
+  const i=main(),t=Math.min(lengths[i],videos[i].currentTime||0);
+  line.max=lengths[i];
+  if(!dragging)line.value=t;
+  line.style.setProperty('--at',(100*t/lengths[i])+'%');
+  $('now').textContent=clock(t);
+  $('fraction').textContent='.'+String(Math.floor(t*1000)%1000).padStart(3,'0');
+  player.classList.toggle('fresh',!t||t>=lengths[i]-.002);
+  $('end').textContent=clock(lengths[i]);
+  line.setAttribute('aria-valuetext',clock(t)+' / '+clock(lengths[i]));
+}
+function repaint(){
+  player.classList.toggle('playing',running);
+  const text=running?'暂停':'播放';
+  icon('play',running?'stop':'go',text);
+  document.querySelectorAll('.view').forEach((b,i)=>title(b,text+(group?'三路录像':tracks[i].title)));
+  refreshAudio();
+  updateLine();
+}
+function jump(seconds){
+  const t=Math.max(0,Math.min(lengths[main()],seconds));
+  for(const i of active()){
+    const v=videos[i], target=Math.min(t,lengths[i]);
+    if(Math.abs(v.currentTime-target)>.001 || v.ended&&target<lengths[i])v.currentTime=target;
+  }
+  updateLine();
+  refreshAudio();
+}
+function pause(){
+  const align=running&&group;
+  change++;
+  running=false;
+  cancelAnimationFrame(animation);
+  videos.forEach(v=>{v.pause();if(v.playbackRate!==rate)v.playbackRate=rate});
+  if(align)jump(videos[main()].currentTime);
+  if($('msg').textContent==='正在同步画面…')message();
+  repaint();
+}
+function tick(stamp){
+  if(!running)return;
+  updateLine();
+  if(group&&stamp-lastSync>90){
+    lastSync=stamp;
+    const leader=videos.find(v=>!v.muted&&!v.ended)||videos[main()];
+    if(leader.playbackRate!==rate)leader.playbackRate=rate;
+    for(const i of [0,1,2]){
+      const v=videos[i];
+      if(v===leader||v.ended||v.seeking||leader.seeking)continue;
+      const t=Math.min(leader.currentTime,lengths[i]), delta=t-v.currentTime;
+      // Ease small decoder differences out without repeated seeks or pitching the audible track.
+      if(Math.abs(delta)>.19){v.currentTime=t;continue}
+      const limit=rate*.08;
+      const targetRate=rate+(Math.abs(delta)<.008?0:Math.max(-limit,Math.min(limit,2.5*delta)));
+      if(Math.abs(v.playbackRate-targetRate)>.004)v.playbackRate=targetRate;
+    }
+  }
+  animation=requestAnimationFrame(tick);
+}
+function play(){
+  if(running)return;
+  message();
+  const issue=active().find(i=>videos[i].error);
+  if(issue!==undefined){failed(issue);return}
+  const v=videos[main()];
+  if(v.ended||v.currentTime>=lengths[main()]-.004)jump(0);
+  else if(group)jump(v.currentTime);
+  const token=++change;
+  running=true;
+  repaint();
+  if(group){
+    const start=performance.now();
+    function ready(){
+      if(token!==change)return;
+      const busy=active().some(i=>videos[i].seeking||videos[i].readyState<3&&!videos[i].ended);
+      const wait=performance.now()-start;
+      if(!busy||wait>=4000){message();begin(token);return}
+      if(wait>720&&$('msg').hidden)message('正在同步画面…');
+      animation=requestAnimationFrame(ready);
+    }
+    ready();
+  }else begin(token);
+}
+function begin(token){
+  const v=videos[main()];
+  for(const i of active()){
+    const movie=videos[i];
+    movie.playbackRate=rate;
+    if(v.currentTime>=lengths[i]-.002)continue;
+    movie.play().catch(()=>{
+      if(token!==change)return;
+      if(movie.error){failed(i);return}
+      pause();
+      message('播放已中断，请再试一次。也可在文件夹里直接打开 '+tracks[i].file+'.mp4。');
+    });
+  }
+  animation=requestAnimationFrame(tick);
+}
+function toggle(){running?pause():play()}
+function seek(t,start=running){
+  pause();
+  jump(t);
+  if(start&&t<lengths[main()])play();
+}
+function sceneName(i){
+  const t=tracks[i];
+  return t.title+' · '+t.route;
+}
+function describe(){
+  const data=tracks[selected];
+  $('idx').textContent=group?'1–3':selected===3?'68s':'0'+(1+selected);
+  $('name').textContent=group?'三路同步':sceneName(selected);
+  $('rank').innerHTML=group||!data.time?'':'<small>S 级</small>00:'+data.time;
+  $('details').textContent=group?'三条录像同时起跑，先完成的画面停在结算页。点击片名放大，继续看同一刻。':data.note;
+  const nav=$('chapters');
+  nav.replaceChildren();
+  const jumps=group?[[1.5,'同步起跑'],[7,'第一次化魔'],[16.7,'雪地双击'],[22.7,'港口风跳']]:data.jumps;
+  for(const [seconds,label] of jumps){
+    const link=document.createElement('button');
+    link.innerHTML='<span>'+clock(seconds)+'</span>'+label;
+    link.addEventListener('click',()=>seek(seconds,true));
+    nav.append(link);
+  }
+}
+function show(i,multi=false,keep=false){
+  const before=videos[main()].currentTime;
+  const resume=running;
+  const oldReel=selected===3;
+  pause();
+  message();
+  selected=i;
+  group=multi;
+  if(i<3)lastWorld=i;
+  const at=keep&&!oldReel&&i!==3&&before<lengths[main()]-.005?before:0;
+  player.classList.toggle('compare',multi);
+  app.classList.toggle('multi',multi);
+  document.querySelectorAll('.stream').forEach((block,k)=>{
+    block.hidden=!active().includes(k);
+  });
+  choices.forEach((el,k)=>el.setAttribute('aria-pressed',String(!multi&&k===i)));
+  $('compare').setAttribute('aria-pressed',String(multi));
+  $('compare').querySelector('span').textContent=multi?'返回单路':'三路同看';
+  $('reel').setAttribute('aria-pressed',String(i===3));
+  describe();
+  if(multi&&at===0)for(const n of active())videos[n].currentTime=0;
+  jump(at);
+  repaint();
+  const missing=active().find(k=>videos[k].error);
+  if(missing!==undefined){failed(missing);return}
+  if(resume)play();
+}
+choices.forEach((b,i)=>b.addEventListener('click',()=>show(i)));
+$('compare').addEventListener('click',()=>show(lastWorld,!group,true));
+$('reel').addEventListener('click',()=>show(selected===3?lastWorld:3));
+$('play').addEventListener('click',toggle);
+$('mute').addEventListener('click',()=>{muted=!muted;refreshAudio()});
+$('restart').addEventListener('click',()=>seek(0,true));
+function step(direction){
+  const idx=main();
+  const n=Math.floor(videos[idx].currentTime*60+.0001);
+  const next=Math.min(tracks[idx].frames-1,Math.max(0,n+direction));
+  // Sample inside the frame to avoid timebase rounding onto the previous frame.
+  seek((next+.05)/60,false);
+}
+$('back').addEventListener('click',()=>step(-1));
+$('next').addEventListener('click',()=>step(1));
+const speeds=[1,0.5,2];
+function rateLabel(){
+  $('rates').textContent=rate+'×';
+  title($('rates'),'当前 '+rate+' 倍速，点击切换至 '+speeds[(speeds.indexOf(rate)+1)%3]+' 倍速');
+}
+$('rates').addEventListener('click',()=>{
+  rate=speeds[(speeds.indexOf(rate)+1)%3];
+  videos.forEach(v=>v.playbackRate=rate);
+  rateLabel();
+});
+line.addEventListener('pointerdown',()=>{
+  wasPlaying=running;
+  pause();
+  dragging=true;
+});
+line.addEventListener('input',()=>{
+  const target=Number(line.value);
+  if(dragging)jump(target);
+  else seek(target);
+});
+function finishDrag(){
+  if(!dragging)return;
+  dragging=false;
+  if(wasPlaying&&Number(line.value)<lengths[main()])play();
+  else updateLine();
+}
+window.addEventListener('pointerup',finishDrag);
+window.addEventListener('pointercancel',finishDrag);
+window.addEventListener('blur',finishDrag);
+function screen(){
+  if(!document.fullscreenEnabled)return;
+  const action=document.fullscreenElement?document.exitFullscreen():player.requestFullscreen();
+  action.catch(()=>message('此浏览器无法全屏，请使用浏览器的全屏命令。'));
+}
+$('full').hidden=!document.fullscreenEnabled;
+$('full').addEventListener('click',screen);
+document.addEventListener('fullscreenchange',()=>{
+  icon('full',document.fullscreenElement?'min':'max',document.fullscreenElement?'退出全屏':'全屏');
+});
+let tabbing=false;
+window.addEventListener('pointerdown',()=>{tabbing=false});
+window.addEventListener('keydown',e=>{
+  if(e.key==='Tab')tabbing=true;
+  if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return;
+  if(e.code==='Space'){
+    if(tabbing&&e.target.closest('button')&&e.target.id!=='play')return;
+    e.preventDefault();
+    if(!e.repeat)toggle();
+  }else if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();
+    seek(videos[main()].currentTime+(e.key==='ArrowRight'?2:-2));
+  }else if(e.code==='Comma'||e.code==='Period'){
+    e.preventDefault();
+    step(e.code==='Comma'?-1:1);
+  }else if(['1','2','3'].includes(e.key)&&!e.repeat){
+    show(Number(e.key)-1,false,group);
+  }else if(e.key.toLowerCase()==='f'&&!e.repeat)screen();
+  else if(e.key.toLowerCase()==='m'&&!e.repeat)$('mute').click();
+  else if(e.key==='Escape'&&group&&!document.fullscreenElement)show(lastWorld,false,true);
+});
+rateLabel();
+show(1);
+</script>
+</body>
+</html>

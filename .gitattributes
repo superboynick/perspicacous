@@ -1,2 +1,6 @@
 *.mp4 -text
+*.ttf -text
+*.jpg -text
+*.html text eol=lf
 *.md text eol=lf
+*.txt -text
