@@ -231,6 +231,17 @@ public final class Endurance extends Cutline {
         key(Input.Keys.END,Page.REPLAY);
         key(Input.Keys.TAB,Page.REPLAY);
         if(!viewer.valid() || !viewer.session().ended())throw new AssertionError("Broken guide");
+        int size=viewer.recording().ticks();
+        key(Input.Keys.I,Page.REPLAY);
+        key(Input.Keys.COMMA,Page.REPLAY);
+        if(!viewer.inputsVisible() || viewer.tickNumber()!=size-1 || viewer.session().ended())
+            throw new AssertionError("Bad input rewind");
+        key(Input.Keys.PERIOD,Page.REPLAY);
+        key(Input.Keys.LEFT_BRACKET,Page.REPLAY);
+        if(viewer.tickNumber()>=size)throw new AssertionError("Could not find preceding action");
+        key(Input.Keys.RIGHT_BRACKET,Page.REPLAY);
+        if(!viewer.valid() || viewer.tickNumber()!=size || !viewer.session().ended())
+            throw new AssertionError("Input timeline lost the finish");
         key(Input.Keys.A,Page.REPLAY);
         double start=viewer.time();
         key(Input.Keys.B,Page.PRACTICE);

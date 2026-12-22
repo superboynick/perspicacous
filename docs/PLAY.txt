@@ -2,8 +2,9 @@ CUTLINE     /     WINDOWS x64
 
 简体中文
 
-请先解压整个文件夹，再双击 CUTLINE.exe。保留旁边的 app 和 runtime 文件夹。
-程序已附带 Java。游戏离线运行，个人纪录和设置保存在用户目录下的 .cutline 文件夹。
+免安装版请解压整个文件夹，再双击 CUTLINE.exe。保留旁边的 app 和 runtime 文件夹。
+免安装版附带 Java。课堂包在安装了 JDK 17 或 21 的电脑上用 Lab.cmd 启动。
+游戏离线运行，个人纪录和设置保存在用户目录下的 .cutline 文件夹。
 
 主菜单按 1、2 或 3 选世界，再按 1 到 6 选关。也可以用鼠标或方向键和回车。
 第一次推荐按 2 再按 1，从雪盲的缆车口出发。先观察地形，行动才开始计时。
@@ -32,7 +33,10 @@ P2 可追逐 P1 的幽灵。每人首次过关就锁定用时，失手时按 R �
 选关时按 V 看 S 级示范，再按 V 可从起点和示范幽灵竞速。示范不会替你写入个人纪录。
 按 T 回看刚结束的一局，也可以在选关时回放个人最佳。录像上限为每局 15 分钟。
 回放中用空格暂停，左右键快退快进一秒，A 和 D 跳分段，上下键变速，H 隐藏界面。
+按 I 查看操作轨迹。圆盘指向移动方向，菱形是动作开始的位置，点击可定位。
+用 [ 和 ] 跳到上一次或下一次动作。按逗号后退一步，按句号前进一步，每秒 120 步。
 按住 Tab 看线路与分段表。把鼠标移到某一行可查看这段路线，点击会暂停在该段起点。
+按住 Tab 时也能用上下键选段，按回车定位。松开 Tab 后按 B 接手。
 本段差表示这一段损失或节省的秒数，累计差从起跑算起。负数表示比对照路线更快。
 点选一行后按 B，达到该段目标时停表，显示相对原录像的用时差。按 R 重练这一段。
 也可以在时间轴上选好位置按 B，一路练到终点。移动或使用能力才继续。Esc 返回录像。
@@ -41,7 +45,8 @@ P2 可追逐 P1 的幽灵。每人首次过关就锁定用时，失手时按 R �
 离线挑战同学时，打开自己通关的一局回放，按 X 导出，按 O 打开文件夹。
 把生成的 .ctape 文件交给同学，拖到对方的游戏主界面或选关页。全屏时可先按 F11。
 按 V 开始竞速，R 重试。导入和观看录像都不会改写个人纪录。
-录像保存在用户目录下的 .cutline\races，里面是游戏输入和计时数据。游戏不会自动上传。
+导出文件保存在用户目录下的 .cutline\races，个人最佳录像放在 .cutline\replays。
+里面是游戏输入和计时数据。游戏不会自动上传。
 
 画面有卡顿时可先把渲染精度调低。可以在设置里关闭镜头动感、路线引导和最佳幽灵。
 游戏内可以随时按 Esc 暂停。移动画面让你不舒服时，请停下来休息。
@@ -49,8 +54,9 @@ P2 可追逐 P1 的幽灵。每人首次过关就锁定用时，失手时按 R �
 
 ENGLISH
 
-Extract the whole folder and launch CUTLINE.exe. Keep app and runtime beside the
-executable. Java is included. Your settings and records stay in %USERPROFILE%\.cutline.
+For the portable build, extract everything and launch CUTLINE.exe. Keep app and
+runtime beside the executable. Java is included. For the source lab, start Lab.cmd
+with JDK 17 or 21 installed. Your settings and records stay in %USERPROFILE%\.cutline.
 
 Choose a world with 1, 2 or 3. Then press 1 through 6 to launch a course.
 Try 2 then 1 for Lift Pass. Look around before moving. Your first action starts the clock.
@@ -87,9 +93,13 @@ Demonstrations never set your personal records.
 Press T to review an attempt or watch your personal best from course select.
 Recordings last up to 15 minutes. Space pauses playback. Left and right seek by
 one second. A and D jump between splits. Up and down change speed. H hides the UI.
+Press I to see the recorded controls. Click a diamond or use [ and ] to move
+between actions. Comma steps back one tick, period steps forward. There are
+120 ticks per second. The circle shows movement relative to the camera.
 Hold Tab for the map and split table. Hover over a row to trace that leg.
 Click to pause at its start. Negative times mean you gained time on the reference.
-After clicking a split, press B to time that leg. The timer stops at the selected
+With Tab held, Up and Down select a row. Press Enter to go to its start.
+Release Tab and press B to time that leg. The timer stops at the selected
 goal and shows your difference from the recording. For free practice, choose a
 point on the timeline and press B. Move or act to resume. R retries the section.
 Esc returns to the paused recording. At the end, B starts three seconds earlier.

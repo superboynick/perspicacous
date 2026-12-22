@@ -32,9 +32,15 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 按住 **Tab** 查看地图。选关时按 **V** 看本关的 S 级示范，再按 **V** 从起点和示范幽灵竞速。按 **M** 再按回车，连续挑战同一世界的六关。重跑会计入全程时间，暂停和看菜单时停表。全程纪录和单关纪录分别保存。结算时按 **T** 回看本次尝试，选关时按 **T** 回看个人最佳。
 
-**想练一个难点，可以从录像接手。** 播放任意示范、对手或个人录像，用 **A / D** 跳到分段，再用方向键微调。按 **B** 保留原来的速度、朝向、装备和敌人位置，移动或使用能力才继续。按 **R** 回到同一个练习点，按 **Esc** 回到暂停的录像。录像已经结束时，按 **B** 可以重练最后 3 秒。练习不会写入单关或连跑纪录。
+## 跟着示范练一次
 
-**在哪一段丢了时间？** 回放时按住 **Tab**，把鼠标停在某一行，地图会亮起这段路线。点击该行，再按 **B** 单独练习。达到这段的目标就会停表，显示你比原录像快慢多少。按 **R** 重试。想一路练到终点，可以直接在时间轴定位再按 **B**。下图中，第 2 门比示范多花了 1.642 秒，到这里累计落后 2.100 秒。
+**先看雪盲第一关的三次动作。** 回放时按 **I** 查看操作轨迹。按 **End** 暂停在终点，再按 **R** 回到开局。连按三次 `]` 就能看到第 1 步开火加冲刺、第 25 步投枪、第 46 步磁吸。按 `[` 回到上一个动作，逗号、句号逐步后退和前进。试试[六个可以跑赢示范的小练习](docs/DRILLS.md)。
+
+[![第 25 步投出武器，左上显示连续输入](docs/images/inputs.jpg)](docs/DRILLS.md)
+
+**想练一个难点，可以从录像接手。** 播放任意示范、对手或个人录像，用 **A / D** 跳到分段，再用左右键微调。按 **B** 保留原来的速度、朝向、装备和敌人位置，移动或使用能力才继续。按 **R** 回到同一个练习点，按 **Esc** 回到暂停的录像。录像已经结束时，按 **B** 可以重练最后 3 秒。练习不会写入单关或连跑纪录。
+
+**在哪一段丢了时间？** 回放时按住 **Tab**，移动鼠标或用上下键选一段，地图会亮起对应路线。点击或按回车定位，松开 **Tab** 后按 **B** 单独练习。达到这段的目标就会停表，显示你比原录像快慢多少。按 **R** 重试。想一路练到终点，可以直接在时间轴定位再按 **B**。下图中，第 2 门比示范多花了 1.642 秒，到这里累计落后 2.100 秒。
 
 ![断层第一关分段表高亮第 2 门，左侧地图同步显示相应路段](docs/images/splits.jpg)
 
@@ -96,6 +102,7 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | V | Watch an S-rank route from course select. Press V again to race its ghost. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
+| I | Show the input timeline during a replay. Press `[` and `]` to move between actions. |
 | B | Take over from a replay. Retry the same moment with R. Escape returns to the paused recording. |
 | X · O | When reviewing your own clear, press X to export, then O to open the folder. |
 
@@ -112,13 +119,13 @@ Circuit times include the time spent on retries and failed attempts. Pauses and 
 Each course comes with a demonstration recorded from a test pilot using normal game inputs. Review it at quarter speed, hold Tab to see the map or race it with **V**. Guide times and personal records are separate. In the two combat worlds, a split compares the number of objectives completed so you can try different routes.
 
 Press **Space** to pause a recording. Use **A / D** to visit the previous or next split,
-**left / right** to move one second, **up / down** to change speed and **.** to advance a single simulation tick.
+**left / right** to move one second, **up / down** to change speed and **comma / period** to step backward or forward one simulation tick.
 Drag the timeline to review a turn. **H** hides the controls. **Esc** returns to the same menu.
 The game records up to 15 minutes per attempt. Longer runs keep their times and route ghosts.
 
 Hold **Tab** in a replay to compare your route with the opponent you raced. The leg column measures time gained or lost since the last split. The total column compares elapsed times from the start. Negative means faster. Simultaneous hits share one row. Hover to see the path, then click to pause at the start of that leg. Your saved best is compared with the S route. If you watch a guide without having a personal best, the table shows the guide's times alone.
 
-After clicking a split, press **B** for a timed attempt. The clock stops at the selected target count or exit and shows your difference from the recording. Hit **R** to run it again. A failed final leg lets you play through the loss.
+With **Tab** held, **up / down** also selects a split. Click or press **Enter** to go to its start. Release **Tab** and press **B** for a timed attempt. The clock stops at the selected target count or exit and shows your difference from the recording. Hit **R** to run it again. A failed final leg lets you play through the loss.
 
 For free practice, pick a point on the timeline and press **B**. Look around before acting. The simulation resumes with the recorded velocity, equipment, cooldowns and opponent positions. In the last quarter second, **B** starts three seconds before the end, or at the beginning of a shorter tape. Practice never changes records or circuit time.
 

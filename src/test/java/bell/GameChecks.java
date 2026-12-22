@@ -288,6 +288,7 @@ public final class GameChecks {
         RaceExchangeChecks.run();
         PracticeChecks.run();
         SplitChecks.run();
+        CoachChecks.run(false);
         System.out.printf("Verified %d courses in %.2fs%n",Catalog.TOTAL,(System.nanoTime()-begin)/1e9);
     }
 }

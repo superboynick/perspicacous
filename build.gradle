@@ -124,7 +124,7 @@ tasks.register('classroomZip', Zip) {
         from('notices') { into 'notices' }
         from('docs') {
             into 'docs'
-            include 'CLASSROOM.md', 'PLAY.txt'
+            include 'CLASSROOM.md', 'PLAY.txt', 'DRILLS.md', 'images/inputs.jpg'
         }
         from(configurations.runtimeClasspath) { into 'lib' }
     }

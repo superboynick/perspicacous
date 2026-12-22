@@ -43,6 +43,7 @@ public final class Tape {
     private final Run.State state;
     private final List<Trace.Split> splits;
     private final ByteBuffer input;
+    private InputTrack track;
 
     private Tape(int version, int key, int ticks, double duration, Run.State state, List<Trace.Split> splits,
                  int routeStamp, ByteBuffer input) {
@@ -64,6 +65,57 @@ public final class Tape {
     public Run.State state() { return state; }
     public List<Trace.Split> splits() { return splits; }
     public Player player() { return new Player(this); }
+
+    /** Build a shared index only when someone inspects the recorded inputs. */
+    public synchronized InputTrack inputs() {
+        if (track == null) track = new InputTrack(this);
+        return track;
+    }
+
+    /** Read any recorded tick without moving a player or consuming its input. */
+    public static final class InputTrack {
+        private final ByteBuffer data;
+        private final int[] offsets;
+        private final double[] times;
+
+        private InputTrack(Tape tape) {
+            data = tape.input;
+            offsets = new int[tape.ticks + 1];
+            times = new double[offsets.length];
+            int offset = 0;
+            double skipped = 0;
+            for (int i = 1; i <= tape.ticks; i++) {
+                // A stall belongs to the next executed tick. Sum consecutive
+                // gaps in playback order to preserve the exact seek position.
+                while (data.getShort(offset) == SKIP) {
+                    skipped += data.getDouble(offset + 2);
+                    offset += SKIP_BYTES;
+                }
+                offsets[i] = offset;
+                times[i] = i / (double)Run.HZ + skipped;
+                offset += FRAME_BYTES;
+            }
+        }
+
+        public int ticks() { return offsets.length - 1; }
+
+        /** Race time after the given tick, clamped to the start and finish. */
+        public double timeAt(int tick) { return times[max(0, min(tick, ticks()))]; }
+
+        /** Copy the axes and buttons for ticks 1 through ticks(). The starting
+         * position (tick 0) and out-of-range requests return neutral controls. */
+        public void read(int tick, Commands dest) {
+            if (tick < 1 || tick > ticks()) {
+                dest.clear();
+                return;
+            }
+            int offset = offsets[tick];
+            decode(dest, data.getShort(offset));
+            // The two movement axes follow a two-byte mask and two look angles.
+            dest.forward = data.getFloat(offset + 10);
+            dest.strafe = data.getFloat(offset + 14);
+        }
+    }
 
     /** A stale tape left by a failed write cannot become the new best's replay. */
     public boolean matches(RecordBook.Best best) {
@@ -188,6 +240,8 @@ public final class Tape {
         }
 
         public Session session() { return session; }
+        /** Number of executed ticks. Zero until the first input takes effect. */
+        public int tickNumber() { return frame; }
         /** Race seconds at the playhead, including partial ticks and any recorded stall. */
         public double time() { return head; }
         public boolean finished() { return !valid || frame == tape.ticks; }
