@@ -12,4 +12,4 @@ In a replay, hold **Tab** and click a row to visit a split. Use **B** to time th
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/51e7a782b32cfcafd805535413bc5e2058bcef90) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/eabca8fb3668d19294e79f789cf10df686681000) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
