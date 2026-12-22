@@ -83,6 +83,15 @@ try {
     & $jdk @parameters
     if ($LASTEXITCODE -ne 0) { throw "jpackage failed." }
     Copy-Item -LiteralPath "notices" -Destination (Join-Path $app "notices") -Recurse
+    # Preserve the original Windows text files when packaging either a
+    # GitHub source ZIP or a checkout with a different core.autocrlf.
+    $utf8 = [Text.UTF8Encoding]::new($false, $true)
+    foreach ($notice in Get-ChildItem -LiteralPath (Join-Path $app "notices") -File -Recurse) {
+        if ($notice.Extension -in '.txt', '.md', '.sha256') {
+            $content = [IO.File]::ReadAllText($notice.FullName, $utf8)
+            [IO.File]::WriteAllText($notice.FullName, ($content -replace '\r?\n', "`r`n"), $utf8)
+        }
+    }
     Copy-Item -LiteralPath "docs\PLAY.txt" -Destination $app
     Test-CutlineApplication -Path $app
     if (!$CampaignOnly) {

@@ -72,6 +72,7 @@ $jdk = (Get-Command jpackage.exe -CommandType Application).Source
 $version = & $jdk -J-XX:-UsePerfData --version
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^21\.') { throw 'Use jpackage from a Windows x64 JDK 21.' }
 $title = if ($Mode -eq 'Versus') { 'Versus' } else { 'Workshop' }
+$caption = if ($Mode -eq 'Versus') { 'Versus' } else { 'Maze Workshop' }
 $slug = $title.ToLowerInvariant()
 $jarName = "$slug-1.0.0.jar"
 $iconFile = if ($title -eq 'Workshop') { 'CUTLINE.ico' } else { '..\versus\Versus.ico' }
@@ -128,7 +129,7 @@ try {
         '--type', 'app-image', '--name', $title, '--app-version', '1.0.0',
         '--input', $app, '--dest', $scratch, '--runtime-image', (Join-Path $source 'runtime'),
         '--main-jar', $jarName, '--main-class', "bell.$title",
-        '--icon', $icon, '--description', "CUTLINE - $title",
+        '--icon', $icon, '--description', "CUTLINE - $caption",
         '--java-options', '-Dfile.encoding=UTF-8'
     )
     & $jdk @parameters
