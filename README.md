@@ -14,11 +14,17 @@ For a second catch, release on the log, aim left and tap G on the gold arrows. T
 
 ## 迷宫工坊 / Maze Workshop
 
+[看 40 秒工坊教学 / Watch a 40-second tour](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4)　·　[改图与按键解说 / Timeline](https://github.com/superboynick/perspicacous/blob/main/tools/demos/WorkshopTour.md)
+
 双击 **Workshop.exe**，按 **J → 1 → 回车** 把钥匙孔载入当前槽位。再按回车试跑。看到计时器后，保持开局朝向，按住 **Shift 和 F**。第一枪打碎木障，第二枪穿过钟门打碎封印。成功后按 **X** 导出地图和整条录像，按 **O** 打开文件夹。
 
 把 `Challenges` 中的任意 `.mazerun` 拖到编辑器。确认槽位后按 **I** 复盘，按 **B** 接手练习，或按 **G** 从起点追逐对手。退格键回编辑器，**Z** 撤销修改。
 
+手绘地图被换掉后，按 **O** 找本槽位以 `Backup-slot-` 或 `CUTLINE-slot-` 开头的文本，拖回编辑器再确认。想随时另存一份地图，按 **X**。
+
 Launch **Workshop.exe** to edit a maze. Use **J** to open the three challenges. Try **1 → Enter → Enter** and hold **Shift + F** after the timer appears. Drop any included `.mazerun` into the editor, confirm, and press **I** to inspect the route. **B** lets you take over and **G** races the ghost. At the finish, **X** saves your challenge and **O** opens its folder.
+
+When replacing a handmade layout, the editor keeps a copy. Press **O** and drag the `Backup-slot-` or `CUTLINE-slot-` text file back onto the original slot. Press **Enter** to restore it.
 
 [三封挑战书 / Three challenges](Challenges/README.md) · [八条键盘路线 / Eight runs](Challenges/Routes.md) · [工坊指南 / Workshop](https://github.com/superboynick/perspicacous/blob/main/docs/WORKSHOP.md)
 
@@ -32,10 +38,10 @@ The S column shows the time to beat for a grade. The **V** button shows the actu
 
 For a local duel, highlight a course and press **J**, then Enter. Pass the keyboard to P2 after P1 finishes. Enter starts the chase. A rematch swaps the order.
 
-回放时按 **I** 看操作，按 `[` 和 `]` 跳到前后一次动作，逗号和句号可前后单步。按住 **Tab** 查看路线和分段差。点击一段或用上下键和回车定位到起点，松开 **Tab** 后按 **B** 单独计时练习。按 **R** 回到练习点，**Esc** 返回录像。试试[六个竞速小练习](https://github.com/superboynick/perspicacous/blob/0fea740da34857cdfb12179a634fb40201d2b227/docs/DRILLS.md)。
+回放时按 **I** 看操作，按 `[` 和 `]` 跳到前后一次动作，逗号和句号可前后单步。按住 **Tab** 查看路线和分段差。点击一段或用上下键和回车定位到起点，松开 **Tab** 后按 **B** 单独计时练习。按 **R** 回到练习点，**Esc** 返回录像。试试[六个竞速小练习](https://github.com/superboynick/perspicacous/blob/7a015cf00dc42859bac48a9425f5a22238c7875d/docs/DRILLS.md)。
 
 In a replay, press **I** to see inputs, then use `[` and `]` to move between actions. Hold **Tab** and click a row to visit a split. Use **B** to time that leg, **R** to try again, and **Esc** to return to the replay.
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/0fea740da34857cdfb12179a634fb40201d2b227) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/7a015cf00dc42859bac48a9425f5a22238c7875d) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)

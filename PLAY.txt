@@ -63,6 +63,9 @@ P2 可追逐 P1 的幽灵。每人首次过关就锁定用时，失手时按 R �
 再按回车试跑，看到计时器后同时按住 Shift 和 F 即可完成钥匙孔。按 X 导出这一局。
 把同学的 .mazerun 拖到编辑器，确认槽位后按 I 复盘，按 B 接手，或按 G 从起点挑战。
 按退格键回到编辑器。Windows 包的 Challenges 目录有八条路线和按键说明。
+拖动起点或钟门时，途中经过的格子会保留。松开时放到新位置。Z 撤销，Y 重做。
+更换整张手绘图时，工坊会先确认旧稿有副本。按 O 打开导出目录，找到对应槽位的
+Backup-slot- 或 CUTLINE-slot- 文本，拖回原槽位，按回车恢复。X 可以随时另存地图。
 
 
 ENGLISH
@@ -138,6 +141,11 @@ Choose 1 and press Enter twice. Keep the original view and hold Shift + F to
 clear Keyhole. X exports a complete run. Drop a .mazerun into the editor and
 confirm. Press I to review, B to practice, or G to race. Backspace returns
 to the editor. The Windows Challenges folder contains eight sample runs.
+Drag the start or bell to its new position. Tiles you pass over stay intact.
+Press Z to undo a stroke and Y to redo it.
+Before replacing a handmade layout, the editor keeps a copy. Press O and drag
+the Backup-slot- or CUTLINE-slot- text file to its original slot. Press Enter
+to restore it. Press X in the editor to export a new copy at any time.
 
 Turn down render scale if the game stutters. Camera motion, navigation hints and
 personal-best ghosts can all be turned off. Pause and take a break if you feel unwell.
