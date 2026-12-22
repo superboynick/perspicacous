@@ -3,4 +3,5 @@
 *.jpg -text
 *.html text eol=lf
 *.md text eol=lf
-*.txt -text
+*.txt text eol=lf
+.gitattributes text eol=lf
