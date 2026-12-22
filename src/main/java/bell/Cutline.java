@@ -196,7 +196,7 @@ public class Cutline extends ApplicationAdapter {
                     if(page==Page.PRACTICE)restartPractice();
                     else retry();
                 } else if(!activeRun().ended() || page==Page.PLAY) {
-                    controls.read(activeRun().player,options,dt);
+                    controls.read(activeRun(),options,dt);
                     tab=controls.down(KeyLayout.Action.MAP);
                     advance(seconds,controls.input);
                 }

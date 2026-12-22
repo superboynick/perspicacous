@@ -279,6 +279,7 @@ public final class GameChecks {
         TapeChecks.verify();
         CircuitChecks.run();
         ResponseChecks.run();
+        InputEdgeChecks.run();
         KeyLayoutChecks.run();
         GuideChecks.run();
         RecordRecoveryChecks.run();

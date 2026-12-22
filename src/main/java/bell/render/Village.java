@@ -355,7 +355,7 @@ public final class Village {
             m.rod(0,4.5f-lift,d,0,11.2f,d,.18f,.125f,8,p.beam());
             m.rod(0,10.72f,d,0,11.02f,d,.185f,.16f,8,GOLD);
             if(lift>0) {
-                m.push(); m.translate(.91f,9.33f,d); m.scale(1.61f,1.83f,1);
+                m.push(); m.translate(.91f,9.33f,d); m.rotateY(180); m.scale(1.61f,1.83f,1);
                 banner(0,0,0,true);
                 m.pop();
             }
@@ -363,7 +363,9 @@ public final class Village {
                 m.rod(side*1.62f,8.55f,1.62f,0,10.84f,d,.044f,.044f,5,INK);
             m.pop();
         }
-        roof(0,8.45f,0,2.35f,1.08f);
+        roof(0,8.45f,0,2.73f,1.46f);
+        m.rod(0,9.94f,0,0,11.94f,0,.18f,.036f,6,INK);
+        m.rod(0,10.12f,0,0,10.39f,0,.5f,.34f,8,GOLD);
         m.box(0,8.27f,0,3.68f,.45f,3.68f,p.beam());
         m.box(0,8.01f,0,3.76f,.12f,3.76f,GOLD);
         m.box(0,7.89f,0,3.53f,.13f,3.53f,p.timber());
