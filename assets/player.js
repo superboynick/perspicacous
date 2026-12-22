@@ -568,10 +568,15 @@ function setup() {
    sync();
  });
  clip.addEventListener('error',()=>{if(clip.error) noFilm();});
- // Some browsers stop scheduling video callbacks if the film has scrolled
- // off-screen. Keep the other controls usable and finish even on a dropped frame.
+ // When the player is visible, currentTime can lead the frame actually being
+ // presented by hundreds of ms during a decode stall. Keep the map and keys
+ // with the visible frame. Only fall back to the clock offscreen, where some
+ // browsers stop scheduling video callbacks entirely.
  clip.addEventListener('timeupdate',()=>{
    if (playing && !failed && frameRequest!==null && !clip.seeking && performance.now()-lastPicture>350) {
+     const rect=clip.getBoundingClientRect();
+     if (rect.width>0 && rect.height>0 && rect.bottom>0 && rect.right>0 &&
+         rect.top<innerHeight && rect.left<innerWidth) return;
      cancelPicture();
      track(performance.now());
    }
