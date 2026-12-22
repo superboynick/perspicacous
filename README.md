@@ -1,0 +1,11 @@
+# CUTLINE · Windows x64
+
+**[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)
+
+解压整个文件夹，双击 **CUTLINE.exe**。已附带 Java。首次推荐按 **2 → 1** 进入雪盲，左键瞄准第一架无人机开火。按 **F1** 看操作，**R** 重试，**L** 切换语言。在选关页按 **V** 观看 S 级示范，再按 **V** 和示范幽灵竞速。
+
+Extract the whole folder and double-click **CUTLINE.exe**. Java is included. Keep the app and runtime folders beside the game. Start with **2 → 1** for Whiteout. Press **F1** for help, **R** to retry and **L** for English or Chinese. Press **V** in course select to watch an S-rank demonstration, then **V** again to race it.
+
+Windows x64 · OpenGL · Offline · Unsigned build
+
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/1aba3bc410db4b060f6b21c0b4a17dc951897ce3) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)

@@ -1,0 +1,72 @@
+CUTLINE     /     WINDOWS x64
+
+简体中文
+
+请先解压整个文件夹，再双击 CUTLINE.exe。保留旁边的 app 和 runtime 文件夹。
+程序已附带 Java。游戏离线运行，个人纪录和设置保存在用户目录下的 .cutline 文件夹。
+
+主菜单按 1、2 或 3 选世界，再按 1 到 6 选关。也可以用鼠标或方向键和回车。
+第一次推荐按 2 再按 1，从雪盲的缆车口出发。先观察地形，行动才开始计时。
+
+    1  终钟        击破所有青色封印，冲过金色钟门。近处可开火，远处可用钩索。
+                  右键钩向封印或金环，蓄满后按 E 化魔。按住 Tab 展开地图。
+    2  雪盲        击落所有红色无人机，从亮绿灯的救援门撤离。
+                  左键开火，右键掷出武器夺械，E 磁吸掉落的装备。空手可近距离释放磁力。
+    3  断层        依次穿过计时门。按住空格可在黄边自动跳跃，E 回到上一道门。
+                  滑轨或跑墙时可按空格跳出。红色领航机标志着 S 级的速度。
+
+    WASD 移动    鼠标或方向键转向    Shift 冲刺    空格跳跃    按住 C 或 Ctrl 滑铲
+    Q 掉头      R 立即重跑          Esc 暂停       F1 操作说明    F11 全屏
+    L 切换语言   O 主菜单设置         F3 帧率        F 和 G 也能代替鼠标左右键
+
+在设置页按 K 或点击键盘布局，选中动作后按新键。已占用的键位会自动交换。按 Esc 取消。
+左右 Shift 和 Ctrl 通用。鼠标按钮、菜单和回放的快捷键保持原样。
+
+三个世界都能按住 Tab 查看地图，查看时计时继续。选关时按 M 进入六关联跑，再按回车开始。
+连跑中重试，之前的用时会累计。暂停和菜单不计时。中途退出保留单关纪录。
+选关时按 V 看 S 级示范，再按 V 可从起点和示范幽灵竞速。示范不会替你写入个人纪录。
+按 T 回看刚结束的一局，也可以在选关时回放个人最佳。录像上限为每局 15 分钟。
+回放中用空格暂停，左右键快退快进一秒，A 和 D 跳分段，上下键变速，H 隐藏界面。
+
+画面有卡顿时可先把渲染精度调低。可以在设置里关闭镜头动感、路线引导和最佳幽灵。
+游戏内可以随时按 Esc 暂停。移动画面让你不舒服时，请停下来休息。
+
+
+ENGLISH
+
+Extract the whole folder and launch CUTLINE.exe. Keep app and runtime beside the
+executable. Java is included. Your settings and records stay in %USERPROFILE%\.cutline.
+
+Choose a world with 1, 2 or 3. Then press 1 through 6 to launch a course.
+Try 2 then 1 for Lift Pass. Look around before moving. Your first action starts the clock.
+
+    1  LAST BELL    Break the cyan seals, then reach the gold bell. Fire up close or
+                    grapple with RMB. E transforms you at full charge. Hold Tab for a map.
+    2  WHITEOUT     Down every drone and cross the green rescue gate. Fire with LMB,
+                    throw a tool with RMB and retrieve a drop with E. The empty glove
+                    can pulse at close range. Jump beside striped pines to kick off.
+    3  BREAKLINE    Cross the numbered gates in order. Hold Space to jump at yellow
+                    edges. E sends you to the previous gate. Race the red drone for S.
+
+    WASD run         Mouse or arrows look       Space jump          Shift dash
+    C or Ctrl slide  Q turn around              R retry             Esc pause
+    F1 controls      L language                 O home settings     F11 fullscreen
+    F3 frame rate    F / G can replace the left and right mouse buttons.
+
+Press K in Settings, select an action and press a new key. Existing assignments
+swap. Esc cancels. Both sides of Shift and Ctrl work. Mouse buttons remain
+active. Menu and replay shortcuts are separate.
+
+Hold Tab for a map in any world. The clock keeps running. At course select press
+M then Enter to race all six courses. Retries add time. Pauses and menus are free.
+Leaving a circuit early keeps your individual course records.
+Press V in course select to watch an S-rank route, then V to race its ghost.
+Demonstrations never set your personal records.
+Press T to review an attempt or watch your personal best from course select.
+Recordings last up to 15 minutes. Space pauses playback. Left and right seek by
+one second. A and D jump between splits. Up and down change speed. H hides the UI.
+
+Turn down render scale if the game stutters. Camera motion, navigation hints and
+personal-best ghosts can all be turned off. Pause and take a break if you feel unwell.
+
+Third-party notices are included in notices and runtime/legal.
