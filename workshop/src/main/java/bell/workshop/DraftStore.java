@@ -7,6 +7,7 @@ import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
 import java.nio.channels.OverlappingFileLockException;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -140,6 +141,23 @@ public final class DraftStore {
         return copy(slot,source,"Backup-");
     }
 
+    // A student may have exported this exact map in a previous session or
+    // moved an earlier backup elsewhere. Trust only the contents still on disk.
+    private static Path matchingCopy(Path exports, String base, String text) {
+        try (var files = Files.newDirectoryStream(exports, "*-" + base + "-*.txt")) {
+            for (Path path : files) {
+                String name = path.getFileName().toString();
+                if (!name.startsWith("Backup-" + base + "-") && !name.startsWith("CUTLINE-" + base + "-")) continue;
+                try {
+                    if (text.equals(read(path))) return path;
+                } catch (IOException | SecurityException ignored) { /* Try the next copy. */ }
+            }
+        } catch (IOException | DirectoryIteratorException | SecurityException unavailable) {
+            // The folder may still permit a new backup.
+        }
+        return null;
+    }
+
     private Path copy(int slot, String source, String prefix) throws IOException {
         String base = name(slot);
         String text = validate(source);
@@ -147,6 +165,10 @@ public final class DraftStore {
         directory(root);
         Path exports = Files.createDirectories(root.resolve("exports"));
         directory(exports);
+        if (prefix.equals("Backup-")) {
+            Path previous = matchingCopy(exports, base, text);
+            if (previous != null) return previous;
+        }
         Path file = Files.createTempFile(exports, prefix + base + "-", ".txt");
         try {
             write(file, text);

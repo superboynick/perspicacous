@@ -22,20 +22,23 @@ public final class Draft {
 
     private static final class Grid {
         final String text;
-        final int width, height;
+        final int width, height, layout;
+        final boolean generated;
         final int[] counts = new int[128];
 
-        Grid(String text, int width, int height) {
+        Grid(String text, int width, int height, int layout, boolean generated) {
             this.text = text;
             this.width = width;
             this.height = height;
+            this.layout = layout;
+            this.generated = generated;
             for (int i = 0; i < text.length(); i++) {
                 char tile = text.charAt(i);
                 if (tile != '\n') counts[tile]++;
             }
         }
 
-        static Grid parse(String input) {
+        static Grid parse(String input, int layout, boolean generated) {
             if (input == null || input.length() > MAX_BYTES)
                 throw new IllegalArgumentException("Expected a small text map");
             if (input.startsWith("\ufeff")) input = input.substring(1);
@@ -47,7 +50,7 @@ public final class Draft {
             // Share tile spelling, boundary, rectangularity and objective rules
             // with the actual race, including the exact placement of @ and E.
             Maze map = new Maze(text);
-            Grid grid = new Grid(text, map.width, map.depth);
+            Grid grid = new Grid(text, map.width, map.depth, layout, generated);
             for (int i = 0; i < TILES.length(); i++) {
                 char tile = TILES.charAt(i);
                 if (grid.counts[tile] > limit(tile))
@@ -64,8 +67,9 @@ public final class Draft {
     private int revision;
     private Issue issue = Issue.NONE;
 
-    public Draft(String source) { grid = Grid.parse(source); }
+    public Draft(String source) { grid = Grid.parse(source, 0, false); }
     public String source() { return grid.text; }
+    public boolean generated() { return grid.generated; }
     public int width() { return grid.width; }
     public int height() { return grid.height; }
     public int revision() { return revision; }
@@ -98,6 +102,12 @@ public final class Draft {
     private boolean changed() { return stroke != null && !stroke.text.equals(grid.text); }
     public boolean canUndo() { return changed() || !undo.isEmpty(); }
     public boolean canRedo() { return !changed() && !redo.isEmpty(); }
+
+    /** Only a whole-map replacement starts a new layout. A brush stroke keeps its layout. */
+    public boolean switchesLayout(boolean forward) {
+        Grid target = (forward ? redo : undo).peek();
+        return !changed() && target != null && target.layout != grid.layout;
+    }
 
     public void finish() {
         if (changed()) {
@@ -133,15 +143,26 @@ public final class Draft {
         cells[z * (width() + 1) + x] = tile;
         boolean single = stroke == null;
         if (single) begin();
-        grid = new Grid(new String(cells), width(), height());
+        grid = new Grid(new String(cells), width(), height(), grid.layout, false);
         revision++;
         if (single) finish();
         return true;
     }
 
+    /** A moving marker previews one destination. Never erase cells along the drag. */
+    public void dragMarker(int x, int z, char tile) {
+        if (stroke == null || (tile != '@' && tile != 'E')) throw new IllegalStateException("Marker drag");
+        Grid previous = grid;
+        grid = stroke;
+        // Returning to the origin or hovering over an invalid target cancels the preview.
+        if (!paint(x, z, tile) && previous != grid) revision++;
+    }
+
+    public boolean replace(String source) { return replace(source, false); }
+
     /** Parsing happens before any change to the current map or its history. */
-    public boolean replace(String source) {
-        Grid next = Grid.parse(source);
+    public boolean replace(String source, boolean generated) {
+        Grid next = Grid.parse(source, revision + 1, generated);
         finish();
         issue = Issue.NONE;
         if (grid.text.equals(next.text)) return false;

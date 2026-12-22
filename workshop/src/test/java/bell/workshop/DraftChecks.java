@@ -101,6 +101,27 @@ public final class DraftChecks {
         return border + "#@SE" + ".".repeat(36) + "#\n" + ("#" + ".".repeat(39) + "#\n").repeat(38) + border;
     }
 
+    private static void replacements() {
+        Draft d = new Draft(SAMPLE);
+        check(d.replace(OTHER, true) && d.generated() && d.switchesLayout(false));
+        check(d.paint(2, 1, '^') && !d.generated() && !d.switchesLayout(false));
+        check(d.undo() && d.generated() && d.switchesLayout(false) && !d.switchesLayout(true));
+        check(d.undo() && !d.generated() && d.switchesLayout(true));
+        check(d.redo() && d.generated() && d.redo() && !d.generated());
+        check(d.undo() && d.replace(SAMPLE) && d.switchesLayout(false) && !d.canRedo());
+        d.begin();
+        d.dragMarker(3, 3, '@');
+        check(d.at(3, 3) == '@' && !d.switchesLayout(false));
+        d.dragMarker(5, 5, '@');
+        check(d.issue() == MARKER && d.source().equals(SAMPLE));
+        d.dragMarker(3, 2, '@');
+        check(d.issue() == LAST_SEAL && d.source().equals(SAMPLE));
+        d.dragMarker(0, 2, '@');
+        check(d.issue() == BOUNDARY && d.source().equals(SAMPLE));
+        d.finish();
+        check(d.switchesLayout(false) && d.undo() && d.generated());
+    }
+
     private static void limits() {
         for (char tile : "SHWg^%+cv=".toCharArray()) {
             Draft d = new Draft(largeMap());
@@ -184,6 +205,12 @@ public final class DraftChecks {
         Path second = store.export(0, SAMPLE);
         check(!exported.equals(second) && exported.getParent().equals(root.resolve("exports")));
         check(DraftStore.read(exported).equals(OTHER) && DraftStore.read(second).equals(SAMPLE));
+        check(store.backup(0, OTHER).equals(exported));
+        Path own = store.backup(1, OTHER);
+        check(!own.equals(exported) && new DraftStore(root).backup(1, OTHER).equals(own));
+        Files.writeString(own, SAMPLE);
+        Path fresh = store.backup(1, OTHER);
+        check(!fresh.equals(own) && DraftStore.read(own).equals(SAMPLE) && DraftStore.read(fresh).equals(OTHER));
         check(DraftStore.read(Files.writeString(root.resolve("input.MaZe"), "\ufeff" + OTHER)).equals(OTHER));
         fails(IOException.class, () -> DraftStore.read(Files.writeString(root.resolve("bad.png"), SAMPLE)));
         fails(IOException.class, () -> DraftStore.read(Files.createDirectory(root.resolve("folder.txt"))));
@@ -217,6 +244,7 @@ public final class DraftChecks {
 
     public static void main(String[] args) throws Exception {
         editing();
+        replacements();
         limits();
         originalMaps();
         Path dir = Files.createTempDirectory("cutline-drafts-").toAbsolutePath().normalize();

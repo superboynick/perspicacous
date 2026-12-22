@@ -240,11 +240,10 @@ public class Workshop extends Cutline {
         cancelImport();
     }
 
-    // Replacing an entire layout also replaces what X will export. If the
-    // previous draft only exists in this window, preserve it before editing.
+    // Autosave will replace the slot file too. Preserve handmade layouts before
+    // that happens, including when a whole-map replacement is undone or redone.
     private boolean replaceLayout(BooleanSupplier action){
-        slot.verifyCopy();
-        boolean backup=slot.atRisk();
+        boolean backup=slot.needsBackup();
         if(backup){
             try{slot.copy(true);}
             catch(IOException | SecurityException failed){
@@ -318,11 +317,13 @@ public class Workshop extends Cutline {
             dragging=true;
             line=false;
         }
-        if(!board.inside){line=false;return;}
+        boolean marker=dragTile=='@'||dragTile=='E';
+        if(!board.inside&&!marker){line=false;return;}
         int x=board.col,z=board.row;
         if(line && x==sx && z==sz)return;
         int prior=d.revision();
-        if(line)MapBoard.stroke(d,sx,sz,x,z,dragTile);
+        if(marker)d.dragMarker(x,z,dragTile);
+        else if(line)MapBoard.stroke(d,sx,sz,x,z,dragTile);
         else d.paint(x,z,dragTile);
         sx=x;sz=z;
         line=true;
@@ -333,8 +334,9 @@ public class Workshop extends Cutline {
     private void brushKeys(){
         Input in=Gdx.input;
         if(dragging){
-            if(!in.isButtonPressed(dragButton))releaseBrush();
-            else paint(false,dragButton);
+            boolean held=in.isButtonPressed(dragButton);
+            if(held || dragTile=='@' || dragTile=='E')paint(false,dragButton);
+            if(!held)releaseBrush();
             return;
         }
         int left=Input.Buttons.LEFT;
@@ -412,8 +414,11 @@ public class Workshop extends Cutline {
         }
         Draft d=slot.draft;
         switch(id){
-            case UNDO -> {if(d.undo())commit();}
-            case REDO -> {if(d.redo())commit();}
+            case UNDO, REDO -> {
+                BooleanSupplier change=id==UNDO?d::undo:d::redo;
+                if(d.switchesLayout(id==REDO))replaceLayout(change);
+                else if(change.getAsBoolean())commit();
+            }
             case RANDOM -> replaceLayout(slot::generate);
             case ORIGINAL -> replaceLayout(slot::useCampaign);
             case RESTORE -> {if(!slot.starter())replaceLayout(()->d.replace(slot.starter));}

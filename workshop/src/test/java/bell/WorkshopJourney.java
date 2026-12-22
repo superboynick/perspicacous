@@ -162,6 +162,21 @@ public final class WorkshopJourney extends Workshop {
         cell(10,8);press(Input.Buttons.LEFT);release();
         verify(slot.draft.at(6,12)=='.' && slot.draft.at(10,8)=='@' && slot.open.steps()==16,"Move start");
         key(Z);
+        for(int i=0;i<2;i++){
+            char marker=i==0?'@':'E';
+            if(i==1)button(188,315,TILE+5);
+            cell(1,8);press(Input.Buttons.LEFT);
+            for(int x=2;x<=10;x++){cell(x,8);step();}
+            cell(11,8);release();
+            var expected=new bell.workshop.Draft(starter);
+            expected.paint(11,8,marker);
+            verify(expected.source().equals(slot.source()) && slot.source().equals(maps.store.load(0)),
+                    "Only the marker destination changed");
+            key(Z);verify(slot.starter(),"One undo restores a dragged marker");
+            int x=i==0?6:12, z=i==0?12:2;
+            cell(x,z);press(Input.Buttons.LEFT);cell(x,8);step();cell(x,z);release();
+            verify(slot.starter() && slot.draft.canRedo(),"Return the marker without erasing a seal");
+        }
         cell(12,2);press(Input.Buttons.RIGHT);release();
         cell(0,2);press(Input.Buttons.RIGHT);release();
         verify(slot.source().equals(starter),"Protected objective and border");
@@ -676,6 +691,38 @@ public final class WorkshopJourney extends Workshop {
         key(NUM_1);ready();
     }
 
+    private Path handDrawnCopy(String expected) throws IOException {
+        try(var stream=Files.list(home.resolve("exports"))){
+            var files=stream.filter(p->p.getFileName().toString().startsWith("Backup-slot-5-")).toList();
+            verify(files.size()==1 && DraftStore.read(files.get(0)).equals(expected),"One backup per custom layout");
+            return files.get(0);
+        }
+    }
+
+    private void protectSavedDraft() throws IOException {
+        key(NUM_5);button(55,480,TILE+10);
+        cell(2,2);press(Input.Buttons.LEFT);cell(5,2);step();release();
+        String old=slot.source();
+        var reopened=new WorkshopMaps(home).select(4);
+        verify(old.equals(reopened.source()) && reopened.needsBackup() && !reopened.atRisk(),
+                "A saved drawing is still at risk when the whole map is replaced");
+        key(Z);verify(slot.starter(),"Undo one stroke");
+        key(Y);verify(slot.source().equals(old),"Redo one stroke");
+        key(N);
+        Path backup=handDrawnCopy(old);
+        key(Z);key(Y);key(Z);
+        verify(slot.source().equals(old) && handDrawnCopy(old).equals(backup),"Undo and redo share the same backup");
+        Files.move(backup,report.resolve("moved-backup.txt"));
+        key(Y);
+        verify(!slot.source().equals(old) && !handDrawnCopy(old).equals(backup),"Redo replaces a moved copy");
+        key(N);key(N);key(B);key(HOME);
+        verify(slot.starter() && closeWindow(),"Close after template changes");
+        drop(handDrawnCopy(old));key(ENTER);
+        verify(old.equals(slot.source()) && old.equals(new WorkshopMaps(home).select(4).source()),
+                "Restore the saved drawing after switching templates");
+        key(J);key(NUM_2);key(ENTER);handDrawnCopy(old);
+    }
+
     private void retryScore() throws IOException {
         Path profile=Files.createDirectory(report.resolve("score-test"));
         var storage=new WorkshopMaps(profile);
@@ -720,6 +767,7 @@ public final class WorkshopJourney extends Workshop {
             retryScore();
             importsAndRecords();
             conflicts();
+            protectSavedDraft();
             finished=true;
             System.out.printf("Workshop journey passed at %dx%d in %d frames. Results in %s%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames,report);
