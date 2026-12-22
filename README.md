@@ -46,6 +46,14 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 ## 挑战同学的路线
 
+**想先挑个对手？** [下载 24 个 S 级幽灵，约 103 KB](https://github.com/superboynick/perspicacous/raw/refs/heads/rivals/CUTLINE-Ghosts.zip)。解压后将 `2-3.ctape` 拖进主菜单，按 **V** 跟跑。文件名末尾有 `-keys` 的六条断层路线全程只用 W、空格、Shift 和左右方向键。这组自动输入与游戏内置示范各自独立。
+
+**想练一枪击落两架无人机？** 解压[离线练习包](https://github.com/superboynick/perspicacous/archive/refs/heads/rivals.zip)，用 Chrome 或 Edge 打开 `index.html`。选「雪盲 → 03 → 慢看动作」，再点「4–5」和「循环本段」。电弧命中时，地图上会同时亮起两条线。按 `[` 和 `]` 找前后两次按下，按逗号或句号逐步看。点「保存幽灵」即可拿到同一条路线的游戏录像。
+
+[![雪盲第三关同步显示第一人称画面、俯视图、键盘和速度，一发电弧击落两架无人机](docs/images/rivals.jpg)](https://github.com/superboynick/perspicacous/tree/rivals)
+
+Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/refs/heads/rivals.zip) and press **L** for English. Each of the 24 simulated runs pairs real gameplay with a map, key presses, speed and a drill. [Rebuild the ghosts from the input tables in Java](https://github.com/superboynick/perspicacous/blob/rivals/REPRODUCE.md) or just [download the small pack](https://github.com/superboynick/perspicacous/raw/refs/heads/rivals/CUTLINE-Ghosts.zip) to race them.
+
 **同一台电脑**　选中一关，按 **J → 回车**，P1 先跑。过关后交给 P2 按回车，追逐 P1 刚留下的幽灵。每人第一次过关就锁定成绩，失手可以按 R 重来。两人成绩显示到毫秒，相同即平局。回车再来一轮，双方交换先后。退出对决会清除本场胜场和路线，保留原来的个人纪录。
 
 ![雪盲第四关双人对决，P2 快 3.683 秒，右侧比较两条路线](docs/images/duel.jpg)
