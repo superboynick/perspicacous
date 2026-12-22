@@ -4,9 +4,11 @@
 
 **[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[离线实机对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[操作说明 / Controls](docs/PLAY.txt)
 
-先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，开局保持朝向，左键打下第一架无人机，按 **Shift** 冲进雪林。按 **L** 切换中英文。
+先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，等左上角出现零计时，保持开局朝向，按住 **W + G** 投枪、接枪、翻过横木。按 **L** 切换中英文。
 
-Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** to play Whiteout. Start with a shot straight ahead. **F1** shows the controls.
+Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** to play Whiteout. Wait for the clock, leave the mouse still and hold **W + G** to throw, catch and vault. **F1** shows the controls.
+
+[看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
 
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
 
@@ -24,9 +26,9 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 | 世界 | 你要做什么 | 第一关试一试 |
 | --- | --- | --- |
-| **1 · 终钟 / Last Bell** | 在山城里找齐青色封印，躲过追猎，冲进金色钟门。 | 抬头钩向封印。保留另一枚作为回程捷径。 |
-| **2 · 雪盲 / Whiteout** | 穿过雪林击落无人机，边跑边夺械，从绿色救援门撤离。 | 只剩最后一发时，把整把武器掷向下一架无人机。 |
-| **3 · 断层 / Breakline** | 在港口高架上连续过门，靠滑轨、跑墙和风口超过红色领航机。 | 跑上蓝轨，快到转弯时按空格跳离。 |
+| **1 · 终钟 / Last Bell** | 在山城里找齐青色封印，躲过追猎，冲进金色钟门。 | 按住 `F + G`，沿钩索飞向正前方的青色封印，打碎再松手。 |
+| **2 · 雪盲 / Whiteout** | 穿过雪林击落无人机，边跑边夺械，从绿色救援门撤离。 | 按住 `W + G`，看枪沿金线飞出去，跟着青线收回新武器。 |
+| **3 · 断层 / Breakline** | 在港口高架上连续过门，靠滑轨、跑墙和风口超过红色领航机。 | 按住 `W + 空格`，看到 2/6 把空格换成 `D`，3/6 先松 D 再松 W。 |
 
 在主界面按数字选世界，再按 `1` 到 `6` 直接选关。起跑前可以转动镜头观察，做出第一个动作才开始计时。按 **R** 原地重开一局，按 **Esc** 暂停。每关的最快路线会成为下次挑战时的幽灵。
 

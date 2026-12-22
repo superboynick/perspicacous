@@ -1,0 +1,19 @@
+;FFMETADATA1
+title=CUTLINE • First Moves
+artist=CUTLINE
+comment=In-engine keyboard demonstrations at 120 Hz with slow motion and pauses
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+END=8000
+title=1-1  终钟  Last Bell
+[CHAPTER]
+TIMEBASE=1/1000
+START=8000
+END=18000
+title=2-1  雪盲  Whiteout
+[CHAPTER]
+TIMEBASE=1/1000
+START=18000
+END=35000
+title=3-1  断层  Breakline

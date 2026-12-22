@@ -15,6 +15,8 @@
 
 ## 比较三条原速路线
 
+新手先点「双键开局」。[35 秒短片](START.md)展示三关的起手、换键和松手时机。下方键帽随输入亮起，右下角标出慢放倍数和定格。成片为 1600 × 900，使用新版本的发行包[单独录制](../tools/demos/README.md)。
+
 把[离线放映室](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)完整解压，用 Chrome 或 Edge 打开 `index.html`。播放器和影片都在本地。三条完整示范均取自每个世界的第六关，下面的分秒数是游戏里的计时。每条录像的片头和结算加起来另有约 4 秒。
 
 | 影片 | 关内成绩 | 值得慢看的动作 |
