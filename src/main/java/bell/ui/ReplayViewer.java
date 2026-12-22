@@ -4,8 +4,10 @@ import bell.Catalog;
 import bell.Cutline;
 import bell.Session;
 import bell.Tape;
+import bell.game.Run;
 import bell.game.Runner;
 import bell.game.Trace;
+import bell.render.CameraOffset;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 
@@ -27,6 +29,7 @@ public final class ReplayViewer {
             SCRUB=7, CLEAN=8, REWIND=9;
     private final Tape tape;
     private final Tape.Player player;
+    private final CameraOffset offset=new CameraOffset();
     private final Canvas c;
     private final RouteMap map;
     private int rate=2, hover;
@@ -48,6 +51,7 @@ public final class ReplayViewer {
     public double time(){return player.time();}
     public float rate(){return RATES[rate];}
     public float visualSeconds(){return visualSeconds;}
+    public CameraOffset eyeOffset(){return offset;}
     public boolean valid(){return player.valid();}
     public void suspend(){paused=true;scrubbing=false;visualSeconds=0;}
     public boolean clearEffects(){boolean reset=seeked; seeked=false; return reset;}
@@ -74,6 +78,7 @@ public final class ReplayViewer {
 
     private void seek(double seconds) {
         player.seek(max(0,min(tape.duration(),seconds)));
+        offset.reset();
         seeked=true;visualSeconds=0;
         if(player.finished())paused=true;
     }
@@ -123,14 +128,16 @@ public final class ReplayViewer {
         if(pressed(UP)||button==FAST)rate=min(RATES.length-1,rate+1);
         if(pressed(PERIOD)){
             paused=true;
+            offset.reset();
             if(player.step()){events.accept(session());visualSeconds=1/120f;}
         }
         if(!seeked && !paused && seconds>0) {
             double before=time();
-            player.advance(min(.20,seconds)*rate(),events);
+            player.advance(min(.20,seconds)*rate(),s->offset.beforeTick(s.player),events);
+            offset.sample(session().player,(time()-session().time())*Run.HZ);
             visualSeconds=(float)max(0,time()-before);
         }
-        if(player.finished())paused=true;
+        if(player.finished()){paused=true;offset.reset();}
         return true;
     }
 

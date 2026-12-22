@@ -1,6 +1,7 @@
 package bell;
 
 import bell.game.*;
+import bell.render.CameraOffset;
 import bell.render.SceneRenderer;
 import bell.ui.Canvas;
 import bell.ui.Hud;
@@ -43,6 +44,8 @@ public class Cutline extends ApplicationAdapter {
     protected final boolean silent;
     private final int[] last=new int[Catalog.MODES];
     private final Controls controls=new Controls();
+    private final DashBuffer dashBuffer=new DashBuffer();
+    private final CameraOffset eyeOffset=new CameraOffset();
     private Page parent=Page.HOME;
     private int helpOrigin, parentChoice;
     private int draggedSlider=-1;
@@ -101,6 +104,8 @@ public class Cutline extends ApplicationAdapter {
             draggedSlider=-1;
             scroll=0;
             controls.lostFocus();
+            dashBuffer.clear();
+            eyeOffset.reset();
         }
         newFrame=true;
     }
@@ -155,14 +160,19 @@ public class Cutline extends ApplicationAdapter {
         if (seconds>used) {
             if(recorder!=null) recorder.skip(game,seconds-used);
             game.skipTime(seconds-used);
+            dashBuffer.clear();
         }
         accumulator+=used*Run.HZ;
         while (accumulator>=1 && !game.ended()) {
+            dashBuffer.before(game,commands);
             if(recorder!=null)recorder.capture(game,commands);
+            eyeOffset.beforeTick(game.player);
             game.step(commands);
+            dashBuffer.after(game);
             controls.consumed();
             accumulator-=1;
         }
+        eyeOffset.sample(game.player,accumulator);
         drainEvents();
         if(game.ended()) finish();
     }
@@ -183,9 +193,10 @@ public class Cutline extends ApplicationAdapter {
         boolean world=page==Page.PLAY||page==Page.RESULTS||page==Page.PAUSE||
                 ((page==Page.SETTINGS||page==Page.HELP)&&parent==Page.PAUSE);
         if(page==Page.REPLAY) {
-            renderer.draw(viewer.session(),options,null,viewer.visualSeconds());
+            renderer.draw(viewer.session(),options,null,viewer.visualSeconds(),viewer.eyeOffset());
         } else if(world && game!=null) {
-            renderer.draw(game,options,previous==null?null:previous.trace(),page==Page.PLAY?dt:0);
+            renderer.draw(game,options,previous==null?null:previous.trace(),page==Page.PLAY?dt:0,
+                    page==Page.PLAY?eyeOffset:null);
         } else {
             Gdx.gl.glClearColor(.04f,.04f,.08f,1);
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
@@ -317,6 +328,8 @@ public class Cutline extends ApplicationAdapter {
     protected void screen(Page next,int selected){
         if(page==Page.PLAY || next==Page.PLAY) {
             controls.resetActions();
+            dashBuffer.clear();
+            eyeOffset.reset();
             captureMouse(next==Page.PLAY);
         }
         page=next;choice=selected;hover=-1;age=0;

@@ -166,7 +166,7 @@ public final class SceneRenderer implements Disposable {
         sunmap.end();
     }
 
-    private void cameras(Session session,Options options,float dt,int w,int h) {
+    private void cameras(Session session,Options options,float dt,int w,int h,CameraOffset offset) {
         Runner p=session.player;
         float motion=options.cameraMotion();
         time+=dt;
@@ -193,6 +193,7 @@ public final class SceneRenderer implements Disposable {
         camera.viewportHeight=h;
         camera.fieldOfView=options.fov+motion*(min(4,smoothedSpeed*.36f)+rush*6.6f+demon*1.9f);
         camera.position.set(p.x,p.eyeY()+bounce,p.z);
+        if(offset!=null)camera.position.add(offset.x,offset.y,offset.z);
         camera.direction.set(p.fx(),p.fy(),p.fz()).nor();
         camera.up.set(0,1,0);
         camera.normalizeUp();
@@ -204,6 +205,10 @@ public final class SceneRenderer implements Disposable {
     }
 
     public void draw(Session s,Options options,Trace ghost,float dt) {
+        draw(s,options,ghost,dt,null);
+    }
+
+    public void draw(Session s,Options options,Trace ghost,float dt,CameraOffset offset) {
         prepare(s,options);
         int bw=Gdx.graphics.getBackBufferWidth(),bh=Gdx.graphics.getBackBufferHeight();
         if(bw<1||bh<1) return;
@@ -215,7 +220,7 @@ public final class SceneRenderer implements Disposable {
             canvas=target(w,h);
             canvas.getColorBufferTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
         }
-        cameras(s,options,dt,w,h);
+        cameras(s,options,dt,w,h,offset);
         Runner p=s.player;
         pen.clear();
         if(s.bell!=null) spirits.build(pen,s.bell,time);

@@ -239,8 +239,13 @@ public final class Tape {
 
         /** Play all due ticks, forwarding each tick's events exactly once. */
         public void advance(double deltaSeconds, Consumer<Session> afterTick) {
+            advance(deltaSeconds,null,afterTick);
+        }
+
+        /** A viewer may sample the previous eye position just before each step. */
+        public void advance(double deltaSeconds, Consumer<Session> beforeTick, Consumer<Session> afterTick) {
             if (!(deltaSeconds > 0) || finished()) return;
-            playTo(min(head + deltaSeconds, tape.duration), false, afterTick);
+            playTo(min(head + deltaSeconds, tape.duration), false, beforeTick,afterTick);
         }
 
         /** Seek silently. Backward seeks can replace the session, so read session() again. */
@@ -252,12 +257,13 @@ public final class Tape {
             boolean checkpoint = false;
             for (Trace.Split split : tape.splits) if (target == split.time()) checkpoint = true;
             if (target < session.time() && !(checkpoint && target == (float)session.time())) rewind();
-            playTo(target, checkpoint, null);
+            playTo(target, checkpoint, null,null);
         }
 
-        private void playTo(double target, boolean checkpoint, Consumer<Session> afterTick) {
+        private void playTo(double target, boolean checkpoint, Consumer<Session> beforeTick, Consumer<Session> afterTick) {
             session.events.clear();
             while (!finished() && (nextTime <= target + 1e-9 || checkpoint && (float)nextTime == target)) {
+                if(beforeTick!=null) beforeTick.accept(session);
                 if (step() && afterTick != null) afterTick.accept(session);
                 session.events.clear();
             }

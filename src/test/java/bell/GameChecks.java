@@ -276,6 +276,7 @@ public final class GameChecks {
         BreaklineChecks.run();
         TapeChecks.verify();
         CircuitChecks.run();
+        ResponseChecks.run();
         System.out.printf("Verified %d courses in %.2fs%n",Catalog.TOTAL,(System.nanoTime()-begin)/1e9);
     }
 }
