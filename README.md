@@ -8,4 +8,4 @@ Extract the whole folder and double-click **CUTLINE.exe**. Java is included. Kee
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/1aba3bc410db4b060f6b21c0b4a17dc951897ce3) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/24c7a7c2405dd6b128c52043899df2b81667872c) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
