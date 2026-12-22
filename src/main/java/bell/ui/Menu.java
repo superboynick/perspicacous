@@ -1,0 +1,329 @@
+package bell.ui;
+
+import bell.*;
+import bell.breakline.Breakline;
+import bell.game.Run;
+import bell.whiteout.Whiteout;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import static bell.Catalog.*;
+import static bell.Cutline.*;
+import static bell.ui.Canvas.*;
+import static bell.ui.Canvas.Face.*;
+import static java.lang.Math.*;
+
+/** Immediate-mode navigation. The visible controls publish their own hit areas. */
+public final class Menu {
+    private final Canvas c;
+    private final RouteMap maps;
+    private Cutline a;
+    private boolean zh;
+    private int accent;
+    private record Hit(int id,float x,float y,float w,float h,float skew) {}
+    private final List<Hit> targets=new ArrayList<>();
+
+    public Menu(Canvas canvas){c=canvas;maps=new RouteMap(canvas);}
+    public void clear(){targets.clear();}
+    private void target(int id,float x,float y,float w,float h){
+        targets.add(new Hit(id,x,y,w,h,0));
+    }
+
+    public int hit(float x,float y) {
+        for(int i=targets.size()-1;i>=0;i--) {
+            Hit b=targets.get(i);
+            float l=b.x+b.skew*(1-(y-b.y)/b.h);
+            if(x>=l && x<=l+b.w && y>=b.y && y<=b.y+b.h)return b.id;
+        }
+        return -1;
+    }
+
+    public void draw(Cutline app) {
+        clear();
+        a=app;zh=a.options.zh;accent=ACCENTS[a.mode];
+        switch(a.page){
+            case HOME -> home();
+            case COURSES -> courses();
+            case PAUSE -> pause();
+            case HELP -> help();
+            case SETTINGS -> settings();
+            case RESULTS -> results();
+            case QUIT -> quit();
+            default -> { }
+        }
+    }
+
+    private String t(String en,String cn){return zh?cn:en;}
+    private static String caps(String s){return s.toUpperCase(Locale.ROOT);}
+
+    private void logo(float x,float y,float size){
+        float u=size/45;
+        for(int i=0;i<3;i++)
+            c.slash(x+i*13*u,y-size*.45f,8*u,size*.9f,14*u,i==2?WHITE:RED,1);
+        c.title("CUTLINE",x+58*u,y,size,WHITE);
+    }
+
+    private void nav(int id,String text,float x,float y,float w,boolean onDark){
+        boolean hot=a.hover==id;
+        int col=onDark?WHITE:BLACK;
+        if(hot)c.slash(x,y,w,44,8,onDark?WHITE:BLACK,1);
+        c.text(LABEL,text,x+w*.5f+4,y+22,19,hot?(onDark?BLACK:WHITE):col,MID,w-14);
+        target(id,x,y,w+8,44);
+    }
+
+    private void home(){
+        c.fill(BLACK,1);
+        c.grain(0x7784a8,.067f);
+        logo(52,58,47);
+        c.text(MONO,number(a.scores.finished())+" / "+TOTAL,338,49,14,WHITE,LEFT,0);
+        c.text(LABEL,t("COURSES CLEARED","已通关"),338,75,13,MUTED,LEFT,143);
+        nav(MANUAL,t("[F1]  CONTROLS","[F1]  操作"),966,35,160,true);
+        nav(OPTIONS,t("[O]  SETTINGS","[O]  设置"),1147,35,155,true);
+        nav(LANGUAGE,t("中文","ENGLISH"),1321,35,95,true);
+        nav(LEAVE,t("QUIT","退出"),1449,35,91,true);
+        float top=116,h=656,slant=86,w=462,gap=15;
+        for(int mode=0;mode<3;mode++) {
+            int theme=ACCENTS[mode];
+            boolean selected=a.choice==mode;
+            float x=49+mode*(w+gap);
+            float sy=top+(selected?-11:9);
+            float sh=h+(selected?21:-15);
+            float focus=mode==0?.66f:mode==1?.678f:.72f;
+            if(selected)c.slash(x-6,sy-6,w+12,sh+12,slant,theme,1);
+            c.poster(mode,x,sy,w,sh,slant,focus,selected?1:.79f);
+            float b=sy+sh;
+            // A diagonal title strip keeps the faces and both lower controls clear.
+            c.quad(x+22,b-162,x+w+27,b-207,x+w,b,x,b,BLACK,selected?.91f:.94f);
+            c.line(x+22,b-162,x+w+27,b-207,selected?6:3,theme,1);
+            c.slash(x+slant+9,sy+12,62,43,7,BLACK,.98f);
+            c.text(MONO,number(mode+1),x+slant+43,sy+33,19,theme,MID,47);
+            c.text(TITLE,NAMES[mode],x+32,b-105,mode==2?57:61,selected?theme:WHITE,LEFT,w-52);
+            String line=zh?CHINESE[mode]+"  /  "+tagline(mode,true):tagline(mode,false);
+            c.text(LABEL,line,x+34,b-48,zh?19:22,WHITE,LEFT,w-89);
+            if(selected) c.arrow(x+w-35,b-49,12,true,theme);
+            int done=a.scores.completed(mode);
+            for(int j=0;j<6;j++) c.slash(x+28+j*28,b-19,22,5,2,j<done?theme:0x4d505f,1);
+            targets.add(new Hit(mode,x,sy,w,sh,slant));
+        }
+        c.text(MONO,"1   2   3",54,837,15,0xe8edf2,LEFT,0);
+        for(int i=0;i<3;i++)target(i,35+52*i,812,49,48);
+        c.label(t("PICK A WORLD","选择世界"),196,836,19,MUTED);
+        c.text(LABEL,t("ENTER  /  SELECT","回车  /  进入"),1532,837,23,accent,RIGHT,320);
+        c.arrow(1552,837,10,true,accent);
+        target(a.choice,1320,809,260,53);
+    }
+
+    private void courses() {
+        c.background(a.mode);
+        c.gradient(c.left,c.top,c.span*.55f,c.height,0xfff7dc,a.mode==0?.18f:.07f,0,false);
+        c.rect(c.left,c.top,c.span,82-c.top,BLACK,.97f);
+        nav(BACK,t("<   WORLDS","<  返回"),55,20,113,true);
+        nav(PREVIOUS,"<",218,20,48,true);
+        c.text(MONO,"0"+(a.mode+1)+"  /  03",351,42,15,WHITE,MID,152);
+        nav(NEXT,">",437,20,48,true);
+        nav(MANUAL,t("[F1]  CONTROLS","[F1]  操作"),1122,20,154,true);
+        nav(OPTIONS,t("SETTINGS","设置"),1292,20,123,true);
+        nav(LANGUAGE,t("中文","ENGLISH"),1433,20,104,true);
+        c.text(TITLE,NAMES[a.mode],74,179,104,BLACK,LEFT,613);
+        if (zh) {
+            c.slash(80,253,96,41,7,BLACK,1);
+            c.centre(CHINESE[a.mode],131,274,23,accent);
+        }
+        c.text(LABEL,objective(a.mode,zh),zh?200:80,274,zh?19:23,BLACK,LEFT,zh?472:601);
+        c.slash(67,322,636,441,42,BLACK,.94f);
+        c.text(MONO,t("STAGE","赛道"),138,350,14,MUTED,LEFT,0);
+        c.text(MONO,t("S TIME","目标 S"),495,350,14,GOLD,MID,88);
+        c.text(MONO,t("BEST","纪录"),635,350,14,MUTED,MID,0);
+        for(int i=0;i<COUNTS[a.mode];i++) {
+            Session s=a.catalog.preview(a.mode,i);
+            float y=374+i*62,x=102-i*5.9f;
+            boolean hot=i==a.choice;
+            if(hot) c.slash(x-14,y,637,56,8,accent,1);
+            else c.rect(x+7,y+55,571,1,0xbcc0dd,.24f);
+            int col=hot?BLACK:WHITE;
+            c.text(MONO,number(i+1),x+13,y+28,15,hot?BLACK:accent,LEFT,0);
+            c.text(LABEL,caps(s.title(zh)),x+61,y+28,zh?22:25,col,LEFT,246);
+            c.text(MONO,s.target()+"s",x+391,y+28,17,hot?BLACK:GOLD,MID,93);
+            double best=a.scores.time(s.key());
+            c.text(MONO,best>0?time(best):"--:--.---",x+562,y+28,15,hot?BLACK:best>0?WHITE:MUTED,RIGHT,146);
+            if(hot)c.arrow(x+596,y+28,10,true,BLACK);
+            else if(best>0)c.text(TITLE,s.grade(best),x+589,y+28,22,best<=s.target()?GOLD:WHITE,MID,0);
+            target(i,x-11,y,632,59);
+        }
+        c.slash(55,789,535,60,10,BLACK,.98f);
+        c.text(LABEL,t("ENTER   RUN","回车   开跑"),80,819,23,accent,LEFT,181);
+        c.text(LABEL,t("1-6  /  QUICK START","数字键 1-6   直接开始"),551,819,18,WHITE,RIGHT,285);
+        target(a.choice,55,789,544,60);
+    }
+
+    private void option(int id,String name,float x,float y,float w,boolean selected) {
+        int bg=selected?accent:0x252635;
+        c.slash(x,y,w,59,10,bg,selected?1:.96f);
+        c.text(LABEL,name,x+30,y+29,zh?22:25,selected?BLACK:WHITE,LEFT,w-70);
+        if(selected)c.arrow(x+w-26,y+29,9,true,BLACK);
+        target(id,x,y,w+10,59);
+    }
+
+    private void pause(){
+        c.fill(BLACK,.53f);
+        c.quad(c.left,c.top,708,c.top,553,c.bottom,c.left,c.bottom,BLACK,.96f);
+        c.text(TITLE,t("PAUSE","暂停"),96,174,zh?83:106,WHITE,LEFT,0);
+        c.text(LABEL,number(a.level+1)+"  /  "+caps(a.game.title(zh)),101,276,25,accent,LEFT,443);
+        String[] labels=zh?new String[]{"继续","重新开始  [R]","操作说明","设置","选关"}
+                :new String[]{"RESUME","RESTART     [R]","CONTROLS","SETTINGS","COURSE SELECT"};
+        for(int i=0;i<labels.length;i++)option(i,labels[i],106-i*10,333+i*75,425,a.choice==i);
+        c.mono(time(a.game.time()),84,771,26,WHITE);
+        c.label(t("CLOCK STOPPED","计时暂停"),87,817,17,MUTED);
+    }
+
+    private void help() {
+        c.fill(BLACK,1);
+        c.poster(a.mode,851,c.top,c.right-846,c.height,0,a.mode==0?.671f:a.mode==1?.69f:.729f,1);
+        c.quad(c.left,c.top,1007,c.top,853,c.bottom,c.left,c.bottom,BLACK,.966f);
+        nav(BACK,t("<   BACK","<  返回"),46,34,120,true);
+        nav(PREVIOUS,"<",493,34,55,true);
+        c.text(LABEL,NAMES[a.mode],677,56,25,accent,MID,225);
+        nav(NEXT,">",804,34,55,true);
+        c.text(TITLE,t("CONTROLS","操作指南"),78,152,zh?66:83,WHITE,LEFT,801);
+        c.text(LABEL,objective(a.mode,zh),84,245,zh?23:28,accent,LEFT,770);
+        String[][] rows=controls(a.mode,zh);
+        for(int i=0;i<rows.length;i++) {
+            float y=314+54*i;
+            c.slash(83,y-19,190,38,6,0x343443,1);
+            c.text(MONO,rows[i][0],181,y,16,accent,MID,170);
+            c.text(LABEL,rows[i][1],308,y,zh?19:23,WHITE,LEFT,523);
+        }
+        c.text(LABEL,t("Move or act to start the clock. Looking around is free.",
+                "移动或使用技能才会起表，可以先观察路线。"),78,835,zh?18:21,MUTED,LEFT,744);
+        target(0,46,34,120,44);
+    }
+
+    private static String[][] controls(int mode, boolean zh) {
+        String move=zh?"跑动，自带加速":"Run at full speed";
+        String look=zh?"转向与瞄准，方向键也可使用":"Look and aim. Arrow keys also work";
+        String jump=zh?"跳跃，按住 C 或 Ctrl 滑铲":"Jump. Hold C or CTRL to slide";
+        String turn=zh?"快速转身 180 度":"Turn around instantly";
+        String end=zh?"立即重开，暂停时计时停止":"Restart instantly / Pause the clock";
+        if (mode==0) return new String[][]{
+            {"WASD",move},{"MOUSE",look},{"SPACE",jump},{"SHIFT",zh?"冲刺，穿过敌人或撞破木障":"Dash through spirits and timber gates"},
+            {"LMB  /  F",zh?"射击，11 米内可击破封印":"Fire. Break seals within 11 m"},
+            {"RMB  /  G",zh?"牵引至 22 米内的封印或金环":"Zip to seals or gold rings within 22 m"},
+            {"E",zh?"蓄满后化魔，撞碎敌人并加速":"Transform at full charge. Rush through foes"},
+            {"Q  /  TAB",zh?"掉头，按住 Tab 查看地图":"Turn around / Hold TAB for the map"},
+            {"R  /  ESC",end}};
+        if (mode==1)return new String[][]{
+            {"WASD",move},{"MOUSE",look},{"SPACE",jump},{"SHIFT",zh?"喷射冲刺，靠近条纹松树时借力弹跃":"Jet forward or kick off a striped pine"},
+            {"LMB  /  F",zh?"开火，空手可近距离释放磁力":"Fire or pulse with the empty glove"},
+            {"RMB  /  G",zh?"投掷整把武器，命中后夺取下一把":"Throw a weapon to steal another"},
+            {"E",zh?"吸取掉落的装备":"Pull a dropped tool into your hand"},
+            {"Q",turn},{"R  /  ESC",end}};
+        return new String[][]{
+            {"WASD",move},{"MOUSE",look},{"SPACE",zh?"跳跃，长按可在黄边自动起跳":"Jump. Hold to leap at yellow edges"},
+            {"SHIFT",zh?"消耗半格能量突进":"Burst using half a charge"},
+            {"C  /  CTRL",zh?"滑过低矮的扫描门":"Slide beneath low scanners"},
+            {"W",zh?"正对磁轨或跑墙加速，空格跳出":"Ride a rail or wall. SPACE to detach"},
+            {"E",zh?"返回上一个计时门，时间继续":"Recover at the last gate. Clock keeps running"},
+            {"Q",turn},{"R  /  ESC",end}};
+    }
+
+    private void settings() {
+        c.fill(BLACK,.975f);
+        c.grain(0x696582,.078f);
+        nav(BACK,t("<   BACK","<  返回"),42,30,120,true);
+        c.text(TITLE,t("SETTINGS","设置"),253,76,zh?56:64,WHITE,LEFT,612);
+        c.text(LABEL,t("ARROWS  /  CLICK TO CHANGE","方向键或鼠标调整"),1359,81,19,MUTED,RIGHT,491);
+        Options o=a.options;
+        String[] names=zh?new String[]{"鼠标灵敏度","垂直视野","镜头动感","音乐","音效","渲染精度","全屏","垂直同步","路线引导","最佳幽灵","反转鼠标纵轴","帧率显示","语言"}
+                :new String[]{"MOUSE SENSITIVITY","VERTICAL FOV","CAMERA MOTION","MUSIC","EFFECTS","RENDER SCALE","FULLSCREEN","V-SYNC","ROUTE GUIDE","BEST GHOST","INVERT MOUSE Y","FPS COUNTER","LANGUAGE"};
+        String quality=switch(o.quality){case 0->"720p";case 1->"1080p";default->t("HIGH","高");};
+        String[] values={o.sensitivity+"%",o.fov+"°",o.motion+"%",o.music+"%",o.effects+"%",quality,
+                toggle(o.fullscreen),toggle(o.vsync),toggle(o.guide),toggle(o.ghost),toggle(o.invert),toggle(o.showFps),zh?"简体中文":"ENGLISH"};
+        float[] amounts={(o.sensitivity-15)/285f,(o.fov-55)/40f,o.motion*.01f,o.music*.01f,o.effects*.01f};
+        for(int i=0;i<SETTINGS_COUNT;i++){
+            boolean hot=a.choice==i;
+            float y=154+i*53;
+            if(hot)c.slash(227,y-23,1156,47,8,accent,1);
+            else c.rect(243,y+26,1112,1,WHITE,.16f);
+            int ink=hot?BLACK:WHITE;
+            c.text(LABEL,names[i],260,y,zh?20:23,ink,LEFT,435);
+            if(i<5) {
+                c.rect(795,y-3,520,6,hot?WHITE:0x383a4f);
+                c.rect(795,y-3,520*amounts[i],6,hot?BLACK:accent);
+                c.slash(787+520*amounts[i],y-11,12,22,5,hot?BLACK:accent,1);
+                c.text(MONO,values[i],765,y,17,ink,RIGHT,116);
+            } else {
+                c.text(LABEL,values[i],1050,y,zh?19:22,hot?BLACK:accent,MID,431);
+                c.arrow(802,y,8,false,ink); c.arrow(1300,y,8,true,ink);
+            }
+            target(i,236,y-25,1149,52);
+        }
+        c.text(MONO,t("ESC   BACK     F11   FULLSCREEN     L   LANGUAGE","Esc 返回    F11 全屏    L 切换语言"),252,861,15,MUTED,LEFT,1050);
+    }
+
+    private String toggle(boolean b){return b?t("ON","开"):t("OFF","关");}
+
+    private void results() {
+        Session s=a.game;
+        boolean won=s.state()==Run.State.CLEARED;
+        boolean last=a.level+1==COUNTS[a.mode];
+        int theme=won?accent:RED;
+        c.fill(BLACK,.83f);
+        c.quad(c.left,c.top,883,c.top,696,c.bottom,c.left,c.bottom,BLACK,.87f);
+        c.slash(78,56,459,45,9,theme,1);
+        c.text(LABEL,NAMES[a.mode]+"   /   "+number(a.level+1)+"    "+caps(s.title(zh)),105,79,21,BLACK,LEFT,404);
+        c.text(TITLE,won?t("CLEAR","过关"):t("CAUGHT","失手"),84,208,zh?98:140,WHITE,LEFT,496);
+        if(won) {
+            c.slash(577,127,152,164,25,theme,1);
+            c.text(TITLE,s.grade(s.time()),666,210,116,BLACK,MID,125);
+        }
+        c.text(MONO,time(s.time()),89,374,65,theme,LEFT,650);
+        double old=a.previous==null?0:a.previous.time();
+        if(a.record) c.text(LABEL,t("NEW PERSONAL BEST","刷新个人纪录"),96,452,26,MINT,LEFT,369);
+        else c.text(LABEL,t("BEST","个人纪录")+"   "+(old>0?time(old):"--:--.---"),96,452,23,WHITE,LEFT,390);
+        if(won&&old>0)c.text(MONO,diff(s.time()-old)+"s",708,452,22,s.time()<old?MINT:RED,RIGHT,224);
+        c.text(LABEL,t("S TARGET","S 目标")+"   "+time(s.target()),96,513,22,MUTED,LEFT,475);
+        c.text(LABEL,t("ROUTE","路线复盘"),889,84,31,WHITE,LEFT,411);
+        c.text(MONO,Math.round(s.player.travel)+" M",1495,87,20,theme,RIGHT,282);
+        maps.draw(s,a.previous==null?null:a.previous.trace(),892,144,593,386,false,true);
+        c.text(LABEL,stats(s),889,582,21,WHITE,LEFT,615);
+        if (old>0)c.text(LABEL,t("WHITE   THIS RUN      GREY   BEST GHOST","白线  本次路线     灰线  之前的最佳路线"),890,627,17,MUTED,LEFT,606);
+        if(won) {
+            option(0,last?t("WORLDS","返回世界"):t("NEXT COURSE","下一关"),91,620,490,a.choice==0);
+            option(1,t("RETRY   [R]","重跑   [R]"),80,696,490,a.choice==1);
+            option(2,t("COURSE SELECT","选择关卡"),69,772,490,a.choice==2);
+        } else {
+            option(0,t("RETRY   [R]","重跑   [R]"),91,620,490,a.choice==0);
+            option(1,t("COURSE SELECT","选择关卡"),80,696,490,a.choice==1);
+        }
+        if(won&&last) {
+            c.text(TITLE,NAMES[a.mode],888,735,56,theme,LEFT,604);
+            c.text(LABEL,t("COURSES CLEARED","已通关")+"    "+a.scores.completed(a.mode)+" / "+COUNTS[a.mode],
+                    891,799,23,WHITE,LEFT,574);
+        } else if(won) {
+            c.text(LABEL,t("UP NEXT","下一关"),891,731,18,MUTED,LEFT,0);
+            c.text(TITLE,caps(a.catalog.preview(a.mode,a.level+1).title(zh)),889,793,zh?37:54,WHITE,LEFT,611);
+        } else {
+            c.text(LABEL,a.mode==0?t("Dash through a hunter to break its mask.","冲刺撞碎追猎者的面具。"):
+                    t("Throw an empty tool at a drone to take its weapon.","把空枪掷向敌机，就能夺取下一把武器。"),
+                    890,739,22,theme,LEFT,606);
+        }
+    }
+
+    private String stats(Session s){
+        if(s.bell!=null)return t("SEALS ","封印 ")+s.bell.count+" / "+s.bell.taken.length+
+                t("     DASHES ","     冲刺 ")+s.bell.dashes+t("     GRAPPLES ","     牵引 ")+s.bell.grapples;
+        if(s.other instanceof Breakline b)return t("GATES ","计时门 ")+b.gates+"/"+b.gateCount()+
+                t("     FALLS ","     掉落 ")+b.falls+t("     WALL RUNS ","     跑墙 ")+b.walls;
+        Whiteout w=(Whiteout)s.other;
+        return t("DRONES ","击落 ")+w.count()+" / "+w.total()+t("     SHIELDS LEFT ","     剩余护盾 ")+w.player.hearts;
+    }
+
+    private void quit(){
+        c.fill(BLACK,1);
+        c.grain(0x8895c1,.063f);
+        logo(667,247,56);
+        c.text(TITLE,t("LEAVE THE GAME?","退出游戏？"),800,422,80,WHITE,MID,1234);
+        option(0,t("STAY","返回"),433,585,334,a.choice==0);
+        option(1,t("QUIT","退出游戏"),815,585,334,a.choice==1);
+    }
+}

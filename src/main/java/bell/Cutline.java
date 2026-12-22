@@ -1,0 +1,420 @@
+package bell;
+
+import bell.game.*;
+import bell.render.SceneRenderer;
+import bell.ui.Canvas;
+import bell.ui.Hud;
+import bell.ui.Menu;
+import com.badlogic.gdx.*;
+import com.badlogic.gdx.graphics.GL20;
+import java.nio.file.Path;
+import java.util.Arrays;
+import static com.badlogic.gdx.Input.Keys.*;
+import static bell.Controls.*;
+import static java.lang.Math.*;
+
+/** Desktop screens, clock and input. Course logic never reads wall time. */
+public class Cutline extends ApplicationAdapter {
+    public enum Page { HOME, COURSES, PLAY, PAUSE, SETTINGS, HELP, RESULTS, QUIT }
+    public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
+    public static final int SETTINGS_COUNT=13;
+    public final Options options;
+    public final Catalog catalog=new Catalog();
+    public final RecordBook scores;
+    public Session game;
+    public Page page=Page.HOME;
+    public RecordBook.Best previous;
+    public boolean record, focused=true, settingsSaved=true;
+    public int mode, level, choice, hover=-1;
+    public float age, clock, resultAge;
+    public String notice="";
+    public float noticeTime;
+    public boolean tab;
+    protected Canvas canvas;
+    protected Soundtrack sound;
+    protected SceneRenderer renderer;
+    protected Hud hud;
+    protected Menu menu;
+    protected final Path home;
+    protected final boolean silent;
+    private final int[] last=new int[Catalog.MODES];
+    private final Controls controls=new Controls();
+    private Page parent=Page.HOME;
+    private int helpOrigin;
+    private long lastTime;
+    private int lastX=-1, lastY=-1;
+    private double accumulator;
+    private boolean pausedByFocus, newFrame=true, dirty;
+    private float saveAfter;
+    private int scroll;
+    private long settingsRepeat;
+
+    public Cutline(Path home,Options options,boolean silent) {
+        this.home=home;
+        this.options=options;
+        this.silent=silent;
+        scores=new RecordBook(home);
+        Arrays.fill(last,0);
+        choice=mode=options.newProfile?Session.SNOW:options.lastMode;
+        if(!options.newProfile) last[mode]=options.lastCourse;
+        for (int m=0;m<Catalog.MODES;m++){
+            if(!options.newProfile && options.lastMode==m) continue;
+            while (last[m]+1<Catalog.COUNTS[m] && scores.time(m*100+last[m])>0) last[m]++;
+        }
+    }
+
+    @Override public void create() {
+        canvas=new Canvas();
+        hud=new Hud(canvas);
+        menu=new Menu(canvas);
+        renderer=new SceneRenderer();
+        sound=new Soundtrack(options,!silent);
+        sound.menu();
+        Gdx.input.setInputProcessor(new InputAdapter() {
+            @Override public boolean scrolled(float amountX,float amountY) {
+                if (page!=Page.PLAY) scroll+=(int)signum(amountY);
+                return true;
+            }
+        });
+        lastTime=System.nanoTime();
+    }
+
+    public String t(String en,String zh){return options.zh?zh:en;}
+
+    public void focus(boolean on) {
+        focused=on;
+        if(!on && page==Page.PLAY) pausedByFocus=true;
+        newFrame=true;
+    }
+
+    @Override public void pause(){focus(false);}
+    @Override public void resume(){focus(true);}
+    @Override public void resize(int width,int height) {
+        if (canvas==null || width<=0 || height<=0) return;
+        canvas.resize();
+        if(page==Page.PLAY) controls.resetPointer();
+        newFrame=true;
+    }
+
+    @Override public void render(){
+        long now=System.nanoTime();
+        double seconds=newFrame ? 0 : max(0,(now-lastTime)*1e-9);
+        newFrame=false;
+        lastTime=now;
+        float dt=(float)min(.060,seconds);
+        if (pausedByFocus){
+            pausedByFocus=false;
+            if(page==Page.PLAY) pauseGame();
+        }
+        if (focused) {
+            if(pressed(F11)) fullscreen();
+            if(pressed(F3)) { options.showFps=!options.showFps; changed(); }
+            if(pressed(L)) language();
+            if(pressed(F1) && page!=Page.QUIT && page!=Page.SETTINGS) {
+                if(page==Page.HELP) back();
+                else showChild(Page.HELP);
+            } else if(page==Page.PLAY) {
+                if(pressed(ESCAPE)||pressed(P)) pauseGame();
+                else if(pressed(R)) start(mode,level,true);
+                else {
+                    controls.read(game.player,options,dt);
+                    tab=down(TAB);
+                    advance(seconds,controls.input);
+                }
+            } else menuInput();
+        }
+        if(dirty && (saveAfter-=dt)<=0) save();
+        display(dt);
+    }
+
+    /** Reconcile real time with constant physics steps. Stalls charge the timer,
+     * but never turn into a giant displacement or unbounded catch-up work. */
+    public void advance(double seconds,Commands commands) {
+        if(page!=Page.PLAY) return;
+        double used=min(.25,max(0,seconds));
+        if (seconds>used) game.skipTime(seconds-used);
+        accumulator+=used*Run.HZ;
+        while (accumulator>=1 && !game.ended()) {
+            game.step(commands);
+            controls.consumed();
+            accumulator-=1;
+        }
+        drainEvents();
+        if(game.ended()) finish();
+    }
+
+    protected void drainEvents(){
+        for(Cue event:game.events) {
+            sound.emit(event,game);
+            renderer.emit(event,mode);
+            hud.event(game,event);
+        }
+        game.events.clear();
+    }
+
+    protected void display(float dt){
+        age+=dt;
+        clock+=dt;
+        noticeTime=max(0,noticeTime-dt);
+        boolean world=page==Page.PLAY||page==Page.RESULTS||page==Page.PAUSE||
+                ((page==Page.SETTINGS||page==Page.HELP)&&parent==Page.PAUSE);
+        if(world && game!=null) {
+            renderer.draw(game,options,previous==null?null:previous.trace(),page==Page.PLAY?dt:0);
+        } else {
+            Gdx.gl.glClearColor(.04f,.04f,.08f,1);
+            Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+        }
+        canvas.begin();
+        if(page==Page.PLAY) hud.draw(this,renderer.camera,dt);
+        else menu.draw(this);
+        if(options.showFps) {
+            canvas.rect(731,3,138,23,Canvas.BLACK,.84f);
+            canvas.centre(Gdx.graphics.getFramesPerSecond()+" FPS",800,15,14,Canvas.WHITE);
+        }
+        if(noticeTime>0) {
+            canvas.slash(465,88,663,42,9,Canvas.BLACK,.96f);
+            canvas.centre(notice,800,109,20,Canvas.GOLD);
+        }
+        canvas.end();
+        sound.volume(dt,page==Page.PAUSE||page==Page.SETTINGS||page==Page.HELP||page==Page.RESULTS,focused);
+    }
+
+    public void start(int newMode,int course,boolean retry){
+        mode=newMode;
+        level=course;
+        options.lastMode=mode;options.lastCourse=course;
+        last[mode]=course;
+        changed();
+        game=Catalog.start(mode,course);
+        previous=scores.best(game.key());
+        record=false;
+        noticeTime=0;
+        accumulator=0;
+        hud.reset();
+        renderer.prepare(game,options);
+        sound.stage(mode,course);
+        sound.ui(retry?"restart":"ready");
+        screen(Page.PLAY,0);
+        newFrame=true;
+    }
+
+    public void finish() {
+        record=scores.record(game);
+        resultAge=0;
+        if (!scores.writable) notify(t("Record held in memory only","成绩仅保存在本次运行中"));
+        screen(Page.RESULTS,0);
+    }
+
+    public void pauseGame(){screen(Page.PAUSE,0);}
+    public void resumeGame(){screen(Page.PLAY,0);newFrame=true;}
+
+    protected void screen(Page next,int selected){
+        if(page==Page.PLAY || next==Page.PLAY) captureMouse(next==Page.PLAY);
+        page=next;choice=selected;hover=-1;age=0;
+        tab=false;scroll=0;
+        lastX=Gdx.input.getX();lastY=Gdx.input.getY();
+        if(menu!=null) menu.clear();
+        if(page==Page.HOME) sound.menu();
+        if(page==Page.COURSES) sound.browse(mode);
+    }
+
+    protected void captureMouse(boolean capture) { controls.capture(capture); }
+
+    private void showChild(Page child){
+        if(page==Page.PLAY) pauseGame();
+        parent=page;
+        helpOrigin=mode;
+        screen(child,0);
+    }
+
+    private void courses(int selected){
+        level=max(0,min(Catalog.COUNTS[mode]-1,selected));
+        screen(Page.COURSES,level);
+    }
+
+    public void selectCampaign(int id) {
+        mode=id;
+        courses(last[mode]);
+    }
+
+    private void back(){
+        switch(page) {
+            case COURSES -> screen(Page.HOME,mode);
+            case PAUSE -> resumeGame();
+            case HELP, SETTINGS -> {
+                mode=helpOrigin;
+                if(dirty)save();
+                screen(parent,parent==Page.COURSES?level:parent==Page.HOME?mode:0);
+            }
+            case RESULTS -> courses(level);
+            case QUIT -> screen(Page.HOME,mode);
+            case HOME -> screen(Page.QUIT,0);
+            default -> { }
+        }
+    }
+
+    private int count() {
+        return switch (page) {
+            case HOME -> 3;
+            case COURSES -> Catalog.COUNTS[mode];
+            case PAUSE -> 5;
+            case SETTINGS -> SETTINGS_COUNT;
+            case RESULTS -> game.state()==Run.State.CLEARED ? 3:2;
+            case QUIT -> 2;
+            default -> 1;
+        };
+    }
+
+    private void focusChoice(int to) {
+        if(choice==to) return;
+        choice=to;
+        if(page==Page.HOME)mode=choice;
+        if(page==Page.COURSES)level=choice;
+        sound.ui("ui");
+    }
+
+    private void menuInput() {
+        int x=Gdx.input.getX(),y=Gdx.input.getY();
+        float mx=canvas.mouseX(x),my=canvas.mouseY(y);
+        boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        if(x!=lastX||y!=lastY||click) {
+            hover=menu.hit(mx,my);
+            if (hover>=0&&hover<count()) focusChoice(hover);
+            lastX=x;lastY=y;
+        }
+        if(pressed(ESCAPE)||pressed(BACKSPACE)||Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)){
+            sound.ui("ui");back();return;
+        }
+        if(pressed(R)&&(page==Page.RESULTS||page==Page.PAUSE)) {start(mode,level,true);return;}
+        if(page==Page.PAUSE&&pressed(P)){resumeGame();return;}
+        if(page==Page.COURSES||page==Page.HOME) {
+            if(pressed(O)){showChild(Page.SETTINGS);return;}
+            for(int i=0;i<count();i++) if(pressed(NUM_1+i)){
+                if(page==Page.HOME)selectCampaign(i);
+                else start(mode,i,false);
+                return;
+            }
+        }
+        int vertical=(pressed(DOWN)||pressed(S)?1:0)-(pressed(UP)||pressed(W)?1:0);
+        int horizontal=(pressed(RIGHT)||pressed(D)?1:0)-(pressed(LEFT)||pressed(A)?1:0);
+        if(page==Page.SETTINGS&&choice<5) {
+            if(horizontal!=0) settingsRepeat=System.nanoTime()+325_000_000L;
+            else if((down(LEFT)||down(RIGHT))&&System.nanoTime()>settingsRepeat){
+                horizontal=down(LEFT)?-1:1; settingsRepeat=System.nanoTime()+56_000_000L;
+            }
+        }
+        int move=vertical+scroll;
+        scroll=0;
+        if(horizontal!=0) {
+            if(page==Page.SETTINGS) { adjust(choice,horizontal); return; }
+            if(page==Page.COURSES) {selectCampaign(floorMod(mode+horizontal,3));return;}
+            if(page==Page.HELP) {mode=floorMod(mode+horizontal,3);return;}
+            move+=horizontal;
+        }
+        if(move!=0){ hover=-1;focusChoice(floorMod(choice+move,count())); }
+        if(click && hover>=0) {
+            if(page==Page.SETTINGS&&hover<SETTINGS_COUNT) {
+                if(hover<5&&mx>=795&&mx<=1315) setSlider(hover,(mx-795)/520f);
+                else adjust(hover,mx<815?-1:1);
+            } else activate(hover);
+        } else if(pressed(ENTER)||pressed(SPACE)||pressed(NUMPAD_ENTER))activate(choice);
+        else if(page==Page.SETTINGS&&downMouse()&&choice<5&&hover==choice&&mx>=795&&mx<=1315)
+            setSlider(choice,(mx-795)/520f);
+    }
+
+    private static boolean downMouse(){return Gdx.input.isButtonPressed(Input.Buttons.LEFT);}
+
+    private void activate(int id){
+        sound.ui("confirm");
+        if(id==BACK) {back();return;}
+        if(id==LANGUAGE) {language();return;}
+        if(id==LEAVE) {screen(Page.QUIT,0);return;}
+        if(id==OPTIONS) {showChild(Page.SETTINGS);return;}
+        if(id==MANUAL) {showChild(Page.HELP);return;}
+        if(id==PREVIOUS||id==NEXT) {
+            int m=floorMod(mode+(id==PREVIOUS?-1:1),3);
+            if(page==Page.HELP)mode=m; else selectCampaign(m);
+            return;
+        }
+        switch(page) {
+            case HOME -> selectCampaign(id);
+            case COURSES -> start(mode,id,false);
+            case HELP -> back();
+            case PAUSE -> {
+                if(id==0) resumeGame();
+                else if(id==1) start(mode,level,true);
+                else if(id==2) showChild(Page.HELP);
+                else if(id==3) showChild(Page.SETTINGS);
+                else courses(level);
+            }
+            case RESULTS -> {
+                if(game.state()==Run.State.LOST) { if(id==0)start(mode,level,true);else courses(level); }
+                else if(id==0) {
+                    if(level+1<Catalog.COUNTS[mode]) start(mode,level+1,false);
+                    else screen(Page.HOME,mode);
+                } else if(id==1) start(mode,level,true);
+                else courses(level);
+            }
+            case SETTINGS -> adjust(id,1);
+            case QUIT -> { if(id==1) Gdx.app.exit(); else back(); }
+            default -> { }
+        }
+    }
+
+    private void setSlider(int index,float ratio) {
+        float f=min(1,max(0,ratio));
+        switch(index){
+            case 0 -> options.sensitivity=15+round(285*f);
+            case 1 -> options.fov=55+round(40*f);
+            case 2 -> options.motion=round(100*f);
+            case 3 -> options.music=round(100*f);
+            case 4 -> options.effects=round(100*f);
+        }
+        changed();
+    }
+
+    private void adjust(int id,int d) {
+        sound.ui("ui");
+        if(id>=5 && id<=11) {
+            switch(id) {
+                case 5 -> options.quality=floorMod(options.quality+d,3);
+                case 6 -> fullscreen();
+                case 7 -> {options.vsync=!options.vsync;Gdx.graphics.setVSync(options.vsync);}
+                case 8 -> options.guide=!options.guide;
+                case 9 -> options.ghost=!options.ghost;
+                case 10 -> options.invert=!options.invert;
+                case 11 -> options.showFps=!options.showFps;
+            }
+        } else {
+            switch(id) {
+                case 0 -> options.sensitivity=max(15,min(300,options.sensitivity+5*d));
+                case 1 -> options.fov=max(55,min(95,options.fov+d));
+                case 2 -> options.motion=max(0,min(100,options.motion+5*d));
+                case 3 -> options.music=max(0,min(100,options.music+5*d));
+                case 4 -> options.effects=max(0,min(100,options.effects+5*d));
+                case 12 -> language();
+            }
+        }
+        changed();
+    }
+
+    private void language(){options.zh=!options.zh;changed();}
+    private void fullscreen(){
+        Graphics.DisplayMode display=Gdx.graphics.getDisplayMode();
+        int w=Launcher.windowWidth(display);
+        if(Gdx.graphics.isFullscreen())Gdx.graphics.setWindowedMode(w,w*9/16);
+        else Gdx.graphics.setFullscreenMode(display);
+        options.fullscreen=Gdx.graphics.isFullscreen();
+        changed();
+    }
+    private void changed(){dirty=true;saveAfter=.44f;}
+    private void save(){dirty=false;settingsSaved=options.save(home); if(!settingsSaved)notify(t("Settings could not be saved","设置未能写入磁盘"));}
+    public void notify(String message){notice=message;noticeTime=2.3f;}
+
+    @Override public void dispose(){
+        if(dirty)save();
+        if(sound!=null)sound.dispose();
+        if(renderer!=null)renderer.dispose();
+        if(canvas!=null)canvas.dispose();
+    }
+}

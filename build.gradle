@@ -1,0 +1,59 @@
+plugins {
+    id 'application'
+}
+
+group = 'bell'
+version = '1.0.0'
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+def gdx = '1.14.2'
+dependencies {
+    implementation "com.badlogicgames.gdx:gdx:$gdx"
+    implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdx"
+    implementation "com.badlogicgames.gdx:gdx-freetype:$gdx"
+    runtimeOnly "com.badlogicgames.gdx:gdx-platform:$gdx:natives-desktop"
+    runtimeOnly "com.badlogicgames.gdx:gdx-freetype-platform:$gdx:natives-desktop"
+}
+
+application {
+    mainClass = 'bell.Launcher'
+    applicationName = 'cutline'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+tasks.named('run') {
+    if (System.getProperty('os.name').startsWith('Mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+}
+
+tasks.register('verifyGame', JavaExec) {
+    group = 'verification'
+    description = 'Validate maps, movement, combat, timing, records and full playable routes without a window.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'bell.GameChecks'
+}
+
+check.dependsOn verifyGame
+
+tasks.register('verifyGraphics', JavaExec) {
+    group = 'verification'
+    description = 'Render all 18 courses and review screens using an invisible OpenGL context.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'bell.VisualChecks'
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+}

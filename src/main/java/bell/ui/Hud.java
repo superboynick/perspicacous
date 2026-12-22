@@ -1,0 +1,323 @@
+package bell.ui;
+
+import bell.*;
+import bell.game.*;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.math.Vector3;
+
+import static bell.Session.*;
+import static bell.ui.Canvas.*;
+import static bell.ui.Canvas.Face.*;
+import static java.lang.Math.*;
+
+/** Race instrumentation in design pixels. All timers here are cosmetic. */
+public final class Hud {
+    private final Canvas c;
+    private final RouteMap map;
+    private final Vector3 projection=new Vector3();
+    private PerspectiveCamera camera;
+    private Cutline a;
+    private Session game;
+    private Runner p;
+    private Alternative.Panel panel;
+    private boolean zh, ready;
+    private int accent;
+    private float hit, impact, damage, surge, locked;
+    private Cue.Kind last;
+    private float toast;
+    private float hitX,hitZ;
+
+    public Hud(Canvas c) { this.c=c; map=new RouteMap(c); }
+
+    public void reset() {hit=impact=damage=surge=locked=toast=0; last=null;}
+
+    public void event(Session game, Cue e) {
+        switch(e.kind()) {
+            case HIT -> hit=.12f;
+            case STRIKE, PARRY, BREAK -> {hit=.18f; impact=.16f;}
+            case SEAL -> {if(game.mode==BELL)hit=.17f; surge=.3f;}
+            case BOOST, DEMON -> surge=.4f;
+            case HURT -> {damage=.43f;hitX=e.x();hitZ=e.z();}
+            case LOCKED -> locked=.95f;
+            default -> {}
+        }
+        if(game.mode==BELL) {
+            switch(e.kind()){
+                case EXIT, DEMON, CHARGED -> {toast=1.65f; last=e.kind();}
+                case HUNT -> {if(toast==0) {toast=1.15f;last=e.kind();}}
+                default -> {}
+            }
+        }
+    }
+
+    public void draw(Cutline app, PerspectiveCamera camera, float dt) {
+        a=app;game=a.game;p=game.player;
+        this.camera=camera;
+        zh=a.options.zh; ready=game.state()==Run.State.READY;
+        panel=game.other==null ? null:game.other.panel(zh);
+        accent=game.bell==null ? panel.accent() : p.powered()?RED:game.bell.open()?GOLD:ICE;
+        if(game.bell!=null && p.pull>0) rope();
+        if (a.options.guide) targets();
+        crosshair();
+        timing();
+        objective();
+        course();
+        meters();
+        if(ready) launch();
+        else prompts();
+        if(a.tab && game.bell!=null) fullMap();
+        hit=max(0,hit-dt);impact=max(0,impact-dt);damage=max(0,damage-dt);
+        surge=max(0,surge-dt);locked=max(0,locked-dt);toast=max(0,toast-dt);
+    }
+
+    private String t(String en,String cn){return zh?cn:en;}
+
+    private void timing(){
+        float x=c.left+32,y=c.top+27;
+        c.slash(x-52,y,291,59,13,BLACK,.93f);
+        c.slash(x-3,y+11,6,37,8,accent,1);
+        c.text(MONO,Catalog.time(game.time()),x+23,y+28,27,WHITE,LEFT,208);
+        c.slash(x-48,y+59,229,31,7,BLACK,.78f);
+        if(a.previous==null){
+            c.label(t("S RANK","S 目标"),x+2,y+74,14,GOLD);
+            c.mono(Catalog.time(game.target()),x+62,y+74,13,WHITE);
+        } else {
+            c.label(t("BEST","最佳"),x+3,y+74,14,accent);
+            c.mono(Catalog.time(a.previous.time()),x+62,y+74,13,WHITE);
+        }
+        int n=game.trace.splits.size();
+        if(n==0) return;
+        Trace.Split split=game.trace.splits.get(n-1);
+        if(game.time()-split.time()>2.65) return;
+        boolean compare=a.previous!=null && a.previous.trace().splits.size()>=n;
+        double delta=compare?split.time()-a.previous.trace().splits.get(n-1).time():0;
+        String text=compare ? Catalog.diff(delta):Catalog.time(split.time());
+        int color=compare?(delta<=0?MINT:0xff7855):accent;
+        c.slash(x-50,y+96,219,32,6,BLACK,.86f);
+        c.label("#"+Catalog.number(n),x+1,y+112,15,color);
+        c.text(MONO,text,x+50,y+112,14,WHITE,LEFT,113);
+    }
+
+    private void objective(){
+        float y=c.top+32;
+        String what=panel!=null?panel.objective():game.bell.open()?t("RING THE BELL","冲进钟门"):t("SEALS","击破封印");
+        String score=panel!=null?panel.progress():game.bell.count+" / "+game.bell.taken.length;
+        float w=max(90,c.measure(LABEL,what,18)+47);
+        float x=800-(w+108)*.5f;
+        c.slash(x,y,w+108,39,8,BLACK,.9f);
+        c.slash(x+w,y,108,39,8,surge>.18f?WHITE:accent,1);
+        c.centre(what,x+5+w*.5f,y+19,18,WHITE);
+        c.text(MONO,score,x+w+57,y+18,18,BLACK,MID,88);
+    }
+
+    private void course(){
+        float x=c.right-31,y=c.top+29;
+        c.gradient(x-392,y-29,423,109,BLACK,0,.48f,false);
+        c.slash(x-63,y,57,34,8,Catalog.ACCENTS[game.mode],1);
+        c.text(MONO,Catalog.number(game.index+1),x-31,y+16,18,BLACK,MID,45);
+        String name=game.title(zh);
+        c.text(LABEL,name,x-77,y+18,21,0x161424,RIGHT,292);
+        c.text(LABEL,name,x-79,y+16,21,WHITE,RIGHT,292);
+        c.text(LABEL,t("R   RETRY     ESC   PAUSE","R  重试    ESC  暂停"),x,y+56,14,BLACK,RIGHT,245);
+        c.text(LABEL,t("R   RETRY     ESC   PAUSE","R  重试    ESC  暂停"),x-1,y+55,14,WHITE,RIGHT,245);
+    }
+
+    private void launch(){
+        float y=c.bottom-175;
+        c.slash(473,y,637,48,10,BLACK,.94f);
+        c.slash(485,y+7,67,34,7,accent,1);
+        c.text(LABEL,t("GOAL","目标"),522,y+24,17,BLACK,MID,53);
+        c.text(LABEL,Catalog.objective(game.mode,zh),831,y+23,20,WHITE,MID,515);
+        String keys=switch(game.mode){
+            case BELL -> t("WASD  Run    LMB  Strike    RMB  Hook    SHIFT  Dash","WASD  跑动    左键  击破    右键  钩索    Shift  冲刺");
+            case SNOW -> t("WASD  Run    LMB  Fire    RMB  Throw    E  Catch","WASD  跑动    左键  开火    右键  投掷    E  磁吸");
+            default -> panel.hint();
+        };
+        c.slash(493,y+48,584,39,8,accent,1);
+        c.text(LABEL,keys,790,y+67,17,BLACK,MID,555);
+        c.slash(624,y+91,326,27,6,BLACK,.81f);
+        c.centre(t("Move to start    /    F1  Controls","行动后开始计时    /    F1  操作说明"),790,y+104,14,WHITE);
+    }
+
+    private void prompts() {
+        if(game.bell==null) {
+            String text=panel.hint();
+            if (a.options.guide && !text.isBlank()) hint(text,accent,c.bottom-66);
+            return;
+        }
+        Run g=game.bell;
+        if(toast>0) {
+            String text=switch(last){
+                case EXIT -> t("SEALS DOWN   /   FIND THE GOLD BELL","封印已破   /   奔向金色钟门");
+                case CHARGED -> t("E    /    BECOME THE DEMON","按 E   /   化魔");
+                case DEMON -> t("DEMON    /    DASH THROUGH SPIRITS","化魔   /   冲穿幽灵");
+                default -> t("YOU ARE BEING HUNTED","追猎者正在逼近");
+            };
+            hint(text,last==Cue.Kind.EXIT?GOLD:0xff6640,151);
+        }
+        if(g.chain>=2 && g.chainTimer>0) {
+            c.slash(c.left+32,c.top+167,118,31,7,BLACK,.87f);
+            c.centre(g.chain+t("x   CHAIN"," 连击"),c.left+93,c.top+182,16,GOLD);
+        }
+        if(!a.options.guide) return;
+        if(g.lockedTimer>0 || locked>0) hint(t("Break every seal before entering","先击破全部青色封印"),GOLD,c.bottom-65);
+        else if(g.aim(true)!=null && p.pullCooldown<=0 && p.pull<=0) {
+            Aim.Target aim=g.aim(false);
+            String s=(aim!=null && aim.type()==Aim.Type.SEAL)?
+                    t("LMB   Break     RMB   Hook","左键  击破     右键  钩索"):t("RMB   Hook","右键  钩索");
+            hint(s,accent,523);
+        }
+    }
+
+    private void hint(String text,int color,float y){
+        float width=min(555,max(104,c.measure(LABEL,text,17)+45));
+        c.slash(796-width*.5f,y,width,33,8,BLACK,.86f);
+        c.text(LABEL,text,800,y+16,17,color,MID,width-27);
+    }
+
+    private void meters(){
+        float x=c.left+38,y=c.bottom-39;
+        if(game.bell!=null) {
+            float size=173;
+            c.rect(x-8,y-270,size+8,size+8,BLACK,.74f);
+            map.draw(game,null,x-4,y-266,size,size,true,false);
+            c.rect(x-8,y-270,32,20,BLACK,.9f);
+            c.text(LABEL,"TAB",x+8,y-260,12,WHITE,MID,26);
+        }
+        if(game.mode!=PORT) {
+            for(int i=0;i<3;i++){
+                c.slash(x+i*57,y-73,58,25,6,BLACK,.88f);
+                c.slash(x+4+i*57,y-69,50,17,4,i<p.hearts?(damage>.26f?WHITE:RED):0x504655,1);
+            }
+        } else {
+            c.slash(x-6,y-85,221,40,9,BLACK,.88f);
+            c.text(LABEL,panel.weapon(),x+9,y-66,22,WHITE,LEFT,191);
+        }
+        String ability=panel==null?t("DEMON","化魔"):panel.ability();
+        String key=panel==null?"E":"SHIFT";
+        float charge=panel==null?p.powered()?p.demon/Run.DEMON_TIME:p.charge:panel.charge();
+        int color=panel==null?0xff7540:accent;
+        int keyWidth=panel==null?39:64;
+        boolean primed=charge>=(game.mode==PORT?.5f:1f) && p.dashCooldown<=0;
+        if(game.mode==BELL)primed=p.powered()||p.charge>=1;
+        c.slash(x-8,y-40,253,43,10,BLACK,.91f);
+        c.slash(x-1,y-35,keyWidth,32,7,primed?color:NAVY,1);
+        c.text(LABEL,key,x+keyWidth*.5f+3,y-19,16,primed?BLACK:MUTED,MID,keyWidth-8);
+        c.text(LABEL,ability,x+keyWidth+14,y-21,16,WHITE,LEFT,89);
+        if(p.powered())c.text(MONO,((int)ceil(p.demon))+"s",x+224,y-22,14,GOLD,RIGHT,72);
+        else if(game.mode==BELL) {
+            c.text(LABEL,"SHIFT",x+171,y-24,12,p.dashCooldown<=0?WHITE:MUTED,LEFT,56);
+            c.slash(x+170,y-13,55,4,1,NAVY,1);
+            c.slash(x+170,y-13,55*max(0,1-p.dashCooldown/1.03f),4,1,ICE,1);
+        }
+        c.slash(x-9,y+4,251,9,2,BLACK,.9f);
+        c.slash(x-7,y+5,245*max(0,min(1,charge)),6,1,color,1);
+        if(game.mode==PORT)c.slash(x+113,y+3,4,10,2,BLACK,1);
+        if(game.mode==SNOW){
+            c.slash(c.right-256,y-43,219,50,9,BLACK,.93f);
+            c.text(LABEL,panel.weapon(),c.right-53,y-20,24,WHITE,RIGHT,181);
+            c.slash(c.right-263,y-43,7,50,9,accent,1);
+        }
+        float right=c.right-38,base=y-(game.mode==SNOW?56:0);
+        c.slash(right-138,base-33,134,34,7,BLACK,.82f);
+        c.text(MONO,String.valueOf(round(p.speed)),right-59,base-18,21,accent,RIGHT,64);
+        c.text(LABEL,"M/S",right-12,base-15,14,WHITE,RIGHT,37);
+    }
+
+    private void fullMap() {
+        c.fill(BLACK,.61f);
+        c.rect(460,102,680,700,BLACK,.96f);
+        map.draw(game,a.previous==null?null:a.previous.trace(),493,132,614,589,true,true);
+        c.text(LABEL,t("YOU    /    SEALS    /    BELL    /    HUNTERS","位置    /    封印    /    钟门    /    追猎者"),800,746,20,WHITE,MID,620);
+        c.centre(t("TAB   Release to close    ·    Clock is live","松开 Tab 关闭    ·    计时继续"),800,778,16,GOLD);
+    }
+
+    private void crosshair(){
+        boolean aim=game.bell!=null && game.bell.aim(false)!=null;
+        int rgb=aim?accent:WHITE;
+        float gap=game.mode==PORT?5:7;
+        for(int i=0;i<4;i++) {
+            float x=(i==0?1:i==1?-1:0),y=(i==2?1:i==3?-1:0);
+            float len=(game.mode==PORT?4:7);
+            c.line(800+x*gap,450+y*gap,800+x*(gap+len),450+y*(gap+len),5,BLACK,.92f);
+            c.line(800+x*gap,450+y*gap,800+x*(gap+len),450+y*(gap+len),2.2f,rgb,1);
+            if(hit>0 && game.mode!=PORT){
+                float tx=i<2?-1:1,ty=(i&1)==0?1:-1;
+                float r=9+hit*25;
+                c.line(800+tx*r,450+ty*r,800+tx*(r+10),450+ty*(r+10),6,BLACK,1);
+                c.line(800+tx*r,450+ty*r,800+tx*(r+10),450+ty*(r+10),3,impact>0?GOLD:WHITE,1);
+            }
+        }
+        c.diamond(800,450,4,BLACK,1);
+        c.diamond(800,450,2.1f,rgb,1);
+        if(damage>0 && p.dist(hitX,hitZ)>.3f) {
+            double angle=atan2(hitX-p.x,p.z-hitZ)-p.yaw;
+            float dx=(float)sin(angle),dy=(float)-cos(angle);
+            c.tri(800+dx*112,450+dy*112,800+dx*97+dy*12,450+dy*97-dx*12,
+                    800+dx*97-dy*12,450+dy*97+dx*12,RED,min(1,damage*6));
+        }
+    }
+
+    private boolean project(float x,float y,float z){
+        if((x-camera.position.x)*camera.direction.x+(y-camera.position.y)*camera.direction.y+
+                (z-camera.position.z)*camera.direction.z<.08f)return false;
+        projection.set(x,y,z).prj(camera.combined);
+        projection.x=800+projection.x*c.span*.5f;
+        projection.y=450-projection.y*c.height*.5f;
+        return true;
+    }
+
+    private void rope(){
+        if(project(p.pullX,p.pullY,p.pullZ)){
+            float x=800-c.span*.18f,y=450+c.height*.22f;
+            c.line(x,y,projection.x,projection.y,6,BLACK,.94f);
+            c.line(x,y,projection.x,projection.y,2,GOLD,.98f);
+        }
+    }
+
+    private void targets(){
+        if(game.bell!=null){
+            Run run=game.bell;
+            Maze.Point point=run.nav.nearest(run);
+            if(point==null)return;
+            int next=run.nav.hint(point,p);
+            float x=point.x(),z=point.z();
+            boolean turn=next>=0 && next!=run.nav.index(x,z) && next!=run.nav.index(p.x,p.z);
+            if(turn) {x=Maze.center(next%run.maze.width);z=Maze.center(next/run.maze.width);}
+            marker(x,turn?.58f:3.15f,z,run.open()?GOLD:ICE,true,turn);
+        } else {
+            boolean first=true;
+            for(Alternative.Marker m:game.other.markers) {
+                marker(m.x(),m.y(),m.z(),m.rgb(),first,false);first=false;
+            }
+        }
+    }
+
+    private void marker(float x,float y,float z,int color,boolean first,boolean turn) {
+        boolean front=project(x,y,z);
+        float px=projection.x,py=projection.y;
+        if(!front || px<c.left+53||px>c.right-53||py<c.top+98||py>c.bottom-140) {
+            if(!first) return;
+            double angle=IEEEremainder(atan2(x-p.x,p.z-z)-p.yaw,2*PI);
+            boolean right=angle>=0;
+            if(front && abs(angle)<.36 && p.dist(x,z)<10) return;
+            float line=right?c.right-55:c.left+55;
+            c.arrow(line,450,17,right,BLACK);
+            c.arrow(line,450,11,right,color);
+            return;
+        }
+        if(hypot(px-800,py-450)<44)py=391;
+        if(turn){
+            c.diamond(px,py,12,BLACK,.76f);
+            c.diamond(px,py,8,color,.95f);
+            c.diamond(px,py,4,BLACK,.92f);
+        } else {
+            c.tri(px-10,py-11,px+10,py-11,px,py+2,BLACK,.92f);
+            c.tri(px-6,py-9,px+6,py-9,px,py-1,color,1);
+        }
+        if(first && !turn && p.dist(x,z)>4) {
+            c.slash(px-26,py-34,48,20,4,BLACK,.8f);
+            c.text(LABEL,round(p.dist(x,z))+" M",px,py-24,12,color,MID,43);
+        }
+    }
+}
