@@ -297,22 +297,16 @@ final class Raceworks {
                 for(int i=-3;i<=3;i++) m.box(i*1.14f,.012f,mid,.16f,.025f,3.52f,WHITE);
             }
             case RAIL -> {
-                m.rotateX((float)toDegrees(atan(leg.slope)));
-                float span = (float)hypot(leg.length,leg.b.y()-leg.a.y())-7.4f;
-                float z = -(span+7.4f)/2;
-                m.box(0,-.05f,z,1.01f,.83f,span,INK);
-                m.box(0,.32f,z,1.14f,.23f,span,BLUE);
-                m.box(0,.46f,z,.87f,.09f,span,CYAN);
-                m.box(0,.52f,z,.16f,.04f,span,WHITE);
-                for (float k=4;k<span+3.2f;k+=3.3f) {
-                    m.box(0,-.52f,-k,2.4f,.34f,.53f,NAVY);
+                railSection(m,leg,RAIL_TIP,HUB);
+                railSection(m,leg,HUB,leg.length-HUB);
+                railSection(m,leg,leg.length-HUB,leg.length-RAIL_TIP);
+                for (float k=4;k<leg.length-4;k+=3.3f) {
+                    float h=leg.railHeight(k)-leg.a.y()-.54f;
+                    m.box(0,h-.52f,-k,2.4f,.34f,.53f,NAVY);
                     for (int s=-1;s<=1;s+=2) {
-                        m.box(s*1.14f,-.08f,-k,.36f,.82f,.61f, BLUE);
-                        m.box(s*1.14f,.25f,-k,.45f,.15f,.68f, CYAN);
+                        m.box(s*1.14f,h-.08f,-k,.36f,.82f,.61f, BLUE);
+                        m.box(s*1.14f,h+.25f,-k,.45f,.15f,.68f, CYAN);
                     }
-                }
-                for (int s=-1;s<=1;s+=2) {
-                    m.rod(s*1.09f,-.51f,-3.75f,s*1.09f,-.51f,-span-3.62f,.14f,.14f,6,STEEL);
                 }
             }
             case WALL -> {
@@ -332,6 +326,21 @@ final class Raceworks {
             }
             case ROAD -> { }
         }
+        m.pop();
+    }
+
+    private static void railSection(InkMesh m,Leg leg,float from,float to) {
+        float y=leg.railHeight(from), rise=leg.railHeight(to)-y;
+        float span=(float)hypot(to-from,rise), z=-.5f*span;
+        m.push();
+        m.translate(0,y-leg.a.y()-.54f,-from);
+        m.rotateX((float)toDegrees(atan2(rise,to-from)));
+        m.box(0,-.05f,z,1.01f,.83f,span,INK);
+        m.box(0,.32f,z,1.14f,.23f,span,BLUE);
+        m.box(0,.46f,z,.87f,.09f,span,CYAN);
+        m.box(0,.52f,z,.16f,.04f,span,WHITE);
+        for (int s=-1;s<=1;s+=2)
+            m.rod(s*1.09f,-.51f,0,s*1.09f,-.51f,-span,.14f,.14f,6,STEEL);
         m.pop();
     }
 
@@ -368,7 +377,7 @@ final class Raceworks {
             m.glow(.85f);
             for (int i=0;i<4;i++) {
                 float u = leg.entry + (i*.25f + time*.48f)%1*(leg.exit-leg.entry);
-                m.box(0,leg.slope*u+.55f,-u,.63f,.04f,.56f,WHITE);
+                m.box(0,leg.railHeight(u)-leg.a.y()+.04f,-u,.63f,.04f,.56f,WHITE);
             }
         }
         m.glow(0);

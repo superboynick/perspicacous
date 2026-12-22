@@ -24,7 +24,7 @@ final class Downhill {
 
     boolean nearBeam(float reach) {
         for (Valley.Solid s : v.solids)
-            if (s.kind==Valley.Kind.SLIT && p.y<s.floor+1.36f && s.gap(p.x,p.z)<reach) return true;
+            if (s.kind==Valley.Kind.SLIT && p.y<s.bottom && s.gap(p.x,p.z)<reach) return true;
         return false;
     }
 
@@ -151,6 +151,11 @@ final class Downhill {
         if (underBeam) p.vy=min(p.vy,0);
         if (p.dash<=0 || p.vy>0) p.vy-=GRAVITY*dt;
         p.y+=p.vy*dt;
+        if (p.vy>0 && p.y+p.height()>=v.arch.bottom && p.y<v.arch.top
+                && v.arch.gap(p.x,p.z)<R) {
+            p.y=v.arch.bottom-p.height()-.001f;
+            p.vy=0;
+        }
         if (p.y<=floor+(p.grounded ? .1f : .001f) && p.vy<=0) {
             if (!p.grounded && p.vy<-5) {
                 game.soundAtPlayer(Kind.LAND);
@@ -174,7 +179,7 @@ final class Downhill {
 
     private boolean blocks(Valley.Solid s) {
         if (p.y>=s.top-.05f) return false;
-        return s.kind!=Valley.Kind.SLIT || !p.low || p.y+1.04f>=s.floor+1.36f;
+        return p.y+p.height()>=s.bottom;
     }
 
     private boolean clear(float x,float z) {

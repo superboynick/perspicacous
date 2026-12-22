@@ -289,14 +289,14 @@ final class SnowLandscape {
                     m.box(0,h,-1.52f,4.2f,.42f,4.52f,colors.paving());
                     for (int j=0;j<3;j++) {
                         float a=r(-1.8f,1.8f);
-                        m.rod(a,-.75f,0,a+r(-.5f,.5f),h*r(.45f,1.25f),-.6f,
+                        m.rod(a,-.75f,-.53f,a+r(-.5f,.5f),h*r(.45f,1.25f),-.6f,
                                 r(.8f,1.22f),r(.51f,1.25f),5,tint(colors.stone(),r(.74f,1.13f)));
                     }
                     m.box(0,.64f,.71f,4.1f,.135f,.034f,HOT);
                     m.box(-1.94f,.38f,.72f,.17f,1.62f,.16f,INK);
                     for (int j=0;j<3;j++) {
                         m.push();
-                        m.translate(r(-2,2),0,r(-10,-1.9f));
+                        m.translate(r(-2,2),0,r(-10,-4.2f));
                         tinyPine(r(8,20));
                         m.pop();
                     }
@@ -308,10 +308,15 @@ final class SnowLandscape {
         for (int i=0;i<32;i++) {
             float theta=i*TAU/32;
             float distance=max(v.width,v.depth)*.68f+r(18,38);
+            float angle=-theta*57.2958f+r(-8,8), h=r(23,55), w=r(19,46);
+            // Project the basin corners onto the viewing direction. The
+            // mountain's entire base must lie beyond that supporting line.
+            float bound=(v.width*abs(cs(theta))+v.depth*abs(sn(theta)))*.5f;
+            float radius=max(distance,bound+w+2);
             m.push();
-            m.translate(v.width*.5f+distance*cs(theta),-3,v.depth*.5f+distance*sn(theta));
-            m.rotateY(-theta*57.2958f+r(-8,8));
-            peak(r(23,55),r(19,46));
+            m.translate(v.width*.5f+radius*cs(theta),-3,v.depth*.5f+radius*sn(theta));
+            m.rotateY(angle);
+            peak(h*radius/distance,w);
             m.pop();
             if (i%4==3) flush.accept(m);
         }

@@ -39,6 +39,7 @@ final class AlpineArt {
             snow.powder(x,z,x1,z1);
             for (Solid s : v.solids) {
                 if (s.x<x || s.x>=x1 || s.z<z || s.z>=z1) continue;
+                if (s.kind==Valley.Kind.POST || s.kind==Valley.Kind.ARCH) continue;
                 m.push();
                 m.translate(s.x,s.floor,s.z);
                 m.rotateY(s.yaw);

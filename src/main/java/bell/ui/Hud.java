@@ -282,9 +282,9 @@ public final class Hud {
             if(point==null)return;
             int next=run.nav.hint(point,p);
             float x=point.x(),z=point.z();
-            boolean turn=next>=0 && next!=run.nav.index(x,z) && next!=run.nav.index(p.x,p.z);
+            boolean turn=next>=0 && next!=run.nav.index(x,z);
             if(turn) {x=Maze.center(next%run.maze.width);z=Maze.center(next/run.maze.width);}
-            marker(x,turn?.58f:3.15f,z,run.open()?GOLD:ICE,true,turn);
+            marker(x,turn?run.nav.hintY(next):3.15f,z,run.open()?GOLD:ICE,true,turn);
         } else {
             boolean first=true;
             for(Alternative.Marker m:game.other.markers) {

@@ -51,7 +51,7 @@ public final class WhiteoutPilot {
 
     private boolean walkable(float x,float z,float radius) {
         for(Solid s : v.solids) {
-            if(s.kind==Valley.Kind.LOG || s.kind==Valley.Kind.CASE) continue;
+            if(s.kind==Valley.Kind.LOG || s.kind==Valley.Kind.CASE || s.kind==Valley.Kind.ARCH) continue;
             if(!walk && s.kind==Valley.Kind.SLIT) continue;
             if(s.gap(x,z)<radius) return false;
         }

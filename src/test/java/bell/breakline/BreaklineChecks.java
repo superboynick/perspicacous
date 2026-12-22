@@ -35,6 +35,7 @@ public final class BreaklineChecks {
         }
         checkMiss(false);
         checkMiss(true);
+        checkPost();
         checkDismount(1);
         checkDismount(2);
         checkEdges();
@@ -160,16 +161,39 @@ public final class BreaklineChecks {
     }
 
     private static float openWater(Breakline r,Leg leg) {
-        for(int i=0;i<=24;i++) {
-            float a=leg.angle+(float)PI/2+i*(float)PI/24;
+        for(int i=0;i<=48;i++) {
+            float a=leg.angle+(float)PI/2+i*(float)PI/48;
             boolean clear=true;
-            for(float u=8;u<22;u+=.5f) {
+            for(float u=3;u<22;u+=.5f) {
                 float x=leg.a.x()+u*(float)sin(a),z=leg.a.z()-u*(float)cos(a);
-                if(Float.isFinite(r.course.floor(x,z,leg.a.y()+1,.25f))) { clear=false; break; }
+                if (r.gates>0) {
+                    Span gate=r.course.legs.get(r.gates-1).gate;
+                    if (hypot(gate.along(x,z),abs(gate.side(x,z))-5.82)<1.35) { clear=false; break; }
+                }
+                if(u>=8 && Float.isFinite(r.course.floor(x,z,leg.a.y()+1,.25f))) { clear=false; break; }
             }
             if (clear) return a;
         }
         throw new AssertionError("No open water at "+leg.a);
+    }
+
+    private static void checkPost() {
+        Breakline r=new Breakline(0);
+        Commands in=new Commands();
+        in.forward=1;
+        while(r.gates==0 && r.ticks<3*Run.HZ) r.advance(in);
+        require(r,r.gates==1,"first gate");
+        in.clear();
+        in.transform=true;
+        r.advance(in);
+        in.strafe=1;
+        for(int i=0;i<Run.HZ;i++) r.advance(in);
+        float v=r.course.legs.get(0).gate.side(r.player.x,r.player.z);
+        require(r,v>4.6f && v<5.1f && r.falls==0,"ran through a gate post");
+        in.forward=1;
+        in.strafe=-1;
+        for (int i=0;i<Run.HZ/2;i++) r.advance(in);
+        require(r,r.player.speed>10 && r.falls==0,"stuck at a gate post");
     }
 
     private static void checkMiss(boolean skipAhead) {

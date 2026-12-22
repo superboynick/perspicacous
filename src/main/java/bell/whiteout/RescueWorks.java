@@ -221,12 +221,13 @@ final class RescueWorks {
         }
         m.rod(0,h,0,0,h+2,0,1.64f,1.03f,10,INK);
         m.rod(0,h+.6f,0,0,h+1,0,1.52f,1.35f,10,paint);
-        m.box(0,h+2.84f,0,2.1f,2.1f,1.88f,paint);
+        m.box(0,h+3.82f,0,2.1f,4.02f,1.88f,paint);
+        m.box(0,h+4.72f,0,2.21f,.44f,2.02f,WHITE);
     }
 
     void dish(Solid s,float t) {
         m.push();
-        m.translate(s.x,s.top+3.5f,s.z); m.rotateY(s.yaw+t*10);
+        m.translate(s.x,s.top+5.5f,s.z); m.rotateY(s.yaw+t*10);
         m.rotateX(-32);
         m.mat(METAL);
         int segments=14;

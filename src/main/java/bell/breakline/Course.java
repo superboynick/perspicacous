@@ -11,7 +11,7 @@ import static java.lang.Math.*;
 /** A course is a sequence of timing gates linked by roads, catwalks and air.
  * The same oriented surfaces drive the geometry and the ground queries. */
 final class Course {
-    static final float HUB = 7.1f;
+    static final float HUB = 7.1f, RAIL_TIP = 3.7f;
     enum Kind { ROAD, GAP, RAIL, WALL, LIFT, LOW }
     record Point(float x, float y, float z) {}
 
@@ -79,6 +79,13 @@ final class Course {
             };
             entry = length * .5f - half;
             exit = length * .5f + half;
+        }
+
+        /** The rail has a short approach ramp at each end, including on climbs. */
+        float railHeight(float u) {
+            float f=max(0,min(1,(u-HUB)/(length-2*HUB)));
+            float end=max(0,min(1,(min(u,length-u)-RAIL_TIP)/(HUB-RAIL_TIP)));
+            return a.y+(b.y-a.y)*f+.08f+.46f*end;
         }
 
         /** Cant an arch into the corner so its posts leave both lines open.
@@ -189,12 +196,12 @@ final class Course {
         // At an incline, keep the deck flat until it clears each round landing.
         // Overlapping the hub with a sloped face would leave a step on one side.
         if (span.a.y!=span.b.y) {
-            Point low=span.point(radiusA,0,span.a.y);
-            Point high=span.point(span.length-radiusB,0,span.b.y);
-            decks.add(new Deck(begin,low,width,bypass));
-            decks.add(new Deck(high,end,width,bypass));
-            begin=low;
-            end=high;
+            Point slopeStart=span.point(radiusA,0,span.a.y);
+            Point slopeEnd=span.point(span.length-radiusB,0,span.b.y);
+            decks.add(new Deck(begin,slopeStart,width,bypass));
+            decks.add(new Deck(slopeEnd,end,width,bypass));
+            begin=slopeStart;
+            end=slopeEnd;
         }
         decks.add(new Deck(begin,end,width,bypass));
     }

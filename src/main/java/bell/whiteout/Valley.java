@@ -13,11 +13,11 @@ import static java.lang.Math.*;
  * line of sight, vaults and collision.
  */
 final class Valley {
-    enum Kind { RIDGE, SHED, PINE, SPRING, LOG, SLIT, CASE, DECK, RADAR, PYLON }
+    enum Kind { RIDGE, SHED, PINE, SPRING, LOG, SLIT, CASE, DECK, RADAR, PYLON, POST, ARCH }
 
     static final class Solid {
         final Kind kind;
-        final float x, z, floor, top, halfX, halfZ, yaw, cos, sin;
+        final float x, z, floor, bottom, top, halfX, halfZ, yaw, cos, sin;
         final boolean round;
         final int seed;
 
@@ -26,6 +26,7 @@ final class Valley {
             this.x = x;
             this.z = z;
             this.floor = floor;
+            this.bottom = kind==Kind.SLIT ? floor+1.36f : kind==Kind.ARCH ? floor+4.5f : Float.NEGATIVE_INFINITY;
             this.top = floor + h;
             this.halfX = w * .5f;
             this.halfZ = d * .5f;
@@ -51,8 +52,7 @@ final class Valley {
             if (oy > top && oy+dy > top) return 1;
             if (dy > 0) b = min(b, (top-oy)/dy);
             if (dy < 0) a = max(a, (top-oy)/dy);
-            if (kind==Kind.SLIT) {
-                float bottom=floor+1.36f;
+            if (kind==Kind.SLIT || kind==Kind.ARCH) {
                 if (oy<bottom && oy+dy<bottom) return 1;
                 if (dy>0) a=max(a,(bottom-oy)/dy);
                 if (dy<0) b=min(b,(bottom-oy)/dy);
@@ -102,6 +102,7 @@ final class Valley {
     final List<Nest> nests = new ArrayList<>();
     final List<Cable> cables = new ArrayList<>();
     final List<Solid> springs = new ArrayList<>();
+    final Solid arch;
 
     private Valley(int index, String title, String titleZh, String story, String storyZh,
                    int target, float w,float d, float x,float z, float outX,float outZ,float ascent,
@@ -114,6 +115,7 @@ final class Valley {
         this.target = target;
         width=w; depth=d; startX=x; startZ=z; endX=outX; endZ=outZ;
         this.ascent=ascent;
+        arch=new Solid(Kind.ARCH,endX,endZ,ground(endX,endZ),7.95f,1.12f,5.7f,0,0);
         palette = new Palette(sky, horizon, sun, fog, shade, snow, 0xf4ede0, 0x925335, 0xfc531b,
                 0x132d46, pine, 0xff6426, snow, cliff);
     }
@@ -204,8 +206,26 @@ final class Valley {
     private void ram(float x,float z) { nests.add(new Nest(x,z,2,1.45f)); }
     private void heavy(float x,float z) { nests.add(new Nest(x,z,3,2.55f)); }
 
+    // The decorative meshes for these supports are part of their buildings.
+    // Add their footprints after the course so foliage seeds stay stable.
+    private void supports() {
+        for (int i=solids.size()-1;i>=0;i--) {
+            Solid s=solids.get(i);
+            if (s.kind==Kind.RADAR) {
+                solids.add(new Solid(Kind.POST,s.x,s.z,s.floor,2.86f,2.86f,10.43f,s.yaw,0));
+            } else if (s.kind==Kind.SHED) {
+                float a=-s.halfX*.7f, b=s.halfZ*.62f;
+                solids.add(new Solid(Kind.POST,s.x+a*s.cos+b*s.sin,s.z-a*s.sin+b*s.cos,
+                        s.floor,.17f,.17f,s.top-s.floor+3.6f,s.yaw,0));
+            }
+        }
+        for (int side=-1;side<=1;side+=2)
+            solids.add(new Solid(Kind.POST,endX+side*3.35f,endZ,arch.floor,.63f,.86f,5.4f,0,0));
+        solids.add(arch);
+    }
+
     static Valley map(int index) {
-        return switch (index) {
+        Valley map=switch (index) {
             case 0 -> lift();
             case 1 -> river();
             case 2 -> relay();
@@ -214,6 +234,8 @@ final class Valley {
             case 5 -> summit();
             default -> throw new IllegalArgumentException("Unknown snow course " + index);
         };
+        map.supports();
+        return map;
     }
 
     // The two forks rejoin in sight of the extraction gate. A jump off the

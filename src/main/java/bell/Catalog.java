@@ -39,7 +39,7 @@ public final class Catalog {
         return switch (mode) {
             case Session.BELL -> zh ? "击破所有青色封印，冲进金色钟门。" : "Break every cyan seal. Race to the gold bell.";
             case Session.SNOW -> zh ? "击落所有红色无人机，冲进绿色救援门。" : "Down every red drone. Reach the green gate.";
-            default -> zh ? "按顺序穿过金色计时门，抢在快艇之前冲线。" : "Cross the gates in order. Beat the pace craft.";
+            default -> zh ? "按顺序穿过金色计时门，超越红色领航机拿 S。" : "Cross the gates. Beat the red pace drone for S.";
         };
     }
 

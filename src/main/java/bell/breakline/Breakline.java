@@ -325,7 +325,7 @@ public final class Breakline extends Alternative {
         Runner p = player;
         float u = leg.along(p.x, p.z), v = leg.side(p.x, p.z);
         if (u < leg.entry || u >= leg.exit - 1 || abs(v) > 2.05f) return;
-        float high = p.y - leg.y(u);
+        float high = p.y - (leg.kind == RAIL ? leg.railHeight(u) - .5f : leg.y(u));
         if (high < -1.35f || high > 2.35f || p.vx * leg.dx + p.vz * leg.dz < 3.5f) return;
         attached = leg;
         attachmentTime = 0;
@@ -344,9 +344,10 @@ public final class Breakline extends Alternative {
         float v = approach(leg.side(p.x, p.z), grinding() ? 0 : -leg.side * .83f, 14 * dt);
         p.x = leg.x(u, v);
         p.z = leg.z(u, v);
-        p.y = approach(p.y, leg.y(u) + (grinding() ? .5f : 1.12f), dt * 8);
+        float oldY = p.y;
+        p.y = approach(p.y, grinding() ? leg.railHeight(u) : leg.y(u) + 1.12f, dt * 8);
         p.vx = leg.dx * speed; p.vz = leg.dz * speed;
-        p.vy = leg.slope * speed;
+        p.vy = (p.y - oldY) / dt;
         p.charge = min(1, p.charge + .32f * dt);
         if (u >= leg.exit) detach(false);
     }

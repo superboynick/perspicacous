@@ -72,14 +72,84 @@ public final class Navigation {
         return result;
     }
 
-    /** Find the furthest visible point a few cells along the walking route. */
+    /** Height of the HUD marker above a landing or the edge of a raised walkway. */
+    public float hintY(int cell) {
+        char start = maze.at(origin % width, origin / width);
+        float floor = top(maze.at(cell % width, cell / width));
+        if (start == '^' && floor > 0) return floor + 1.2f;
+        return max(top(start), floor) + .58f;
+    }
+
+    /** x,z locate a tile centre relative to the runner. Check the segment's
+     * intersections with the tile on the X, Z and perpendicular axes, then
+     * include grazes where a tile corner catches the runner's shoulder.
+     * The start and end points themselves are already clear. */
+    private static boolean crosses(float x, float z, float dx, float dz, float radius) {
+        float half = CELL * .5f;
+        if (abs(x - dx * .5f) <= half + abs(dx) * .5f
+                && abs(z - dz * .5f) <= half + abs(dz) * .5f
+                && abs(x * dz - z * dx) <= half * (abs(dx) + abs(dz))) return true;
+        if (radius == 0) return false;
+        float length2 = dx * dx + dz * dz;
+        for (int corner = 0; corner < 4; corner++) {
+            float cx = x + ((corner & 1) == 0 ? half : -half);
+            float cz = z + ((corner & 2) == 0 ? half : -half);
+            float along = cx * dx + cz * dz;
+            float cross = cx * dz - cz * dx;
+            if (along > 0 && along < length2 && cross * cross < length2 * radius * radius)
+                return true;
+        }
+        return false;
+    }
+
+    /** Sight alone can lead straight into a waist-high fence. Use the same
+     * radius and step threshold as the movement code. */
+    private boolean clearPath(int cell, Runner p) {
+        float x = center(cell % width), z = center(cell / width), r = Runner.RADIUS;
+        boolean under = maze.lowRoof(p.x, p.z, r);
+        boolean onPad = maze.at(p.x, p.z) == '^';
+        boolean lifting = onPad && (!p.onPad || !p.grounded);
+        float stepHeight = lifting ? max(PLATFORM, p.y) : p.y;
+        int right = tile(max(x, p.x) + r), bottom = tile(max(z, p.z) + r);
+        for (int row = tile(min(z, p.z) - r); row <= bottom; row++) {
+            for (int col = tile(min(x, p.x) - r); col <= right; col++) {
+                char c = maze.at(col, row);
+                boolean pad = c == '^' && !onPad && p.grounded && p.y < .01f;
+                if (!pad && top(c) <= stepHeight + .003f && (under || c != 'c')) continue;
+                if (crosses(center(col) - p.x, center(row) - p.z, x - p.x, z - p.z, pad ? 0 : r))
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    /** Choose the furthest traversable waypoint on the next four cells of
+     * the route. On a platform the ledge itself can hide the ground below. */
     public int hint(Point p, Runner runner) {
         int n = p.row() * width + p.col();
         while (n >= 0 && dist[n] > 4) n = next(n);
+        int fallback = -1;
         while (n >= 0 && n != origin) {
-            if (maze.visible(runner.x, runner.eyeY(), runner.z,
-                    center(n % width), .5f, center(n / width))) return n;
+            if (clearPath(n, runner)) {
+                if (maze.visible(runner.x, runner.eyeY(), runner.z,
+                        center(n % width), hintY(n), center(n / width))) return n;
+                fallback = n;
+            }
             n = next(n);
+        }
+        if (fallback >= 0) return fallback;
+        // A launch pad fires only once per entry. Move back onto the road
+        // if a missed jump has left us at the foot of a raised platform.
+        if (runner.grounded && runner.onPad) {
+            int best = Integer.MAX_VALUE;
+            for (int side = 0; side < 4; side++) {
+                int step = origin + (side == 0 ? -width : side == 1 ? 1 : side == 2 ? width : -1);
+                int delta = abs(step % width - p.col()) + abs(step / width - p.row());
+                if (delta < best && walkable(maze.at(step % width, step / width)) && clearPath(step, runner)) {
+                    best = delta;
+                    n = step;
+                }
+            }
         }
         return n;
     }

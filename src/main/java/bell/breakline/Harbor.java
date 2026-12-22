@@ -11,6 +11,25 @@ import static java.lang.Math.*;
 
 /** Environment, pace craft and moving checkpoint machinery. */
 final class Harbor {
+    // Opposite edges of a single italic S stroke, from the upper tip down.
+    private static final float[][] STENCIL={
+            {.136f,.110f,.224f,.158f},
+            {.111f,.162f,.175f,.238f},
+            {.072f,.170f,.082f,.270f},
+            {-.040f,.171f,-.060f,.269f},
+            {-.088f,.145f,-.160f,.215f},
+            {-.102f,.112f,-.202f,.118f},
+            {-.096f,.107f,-.164f,.033f},
+            {-.051f,.085f,-.085f,-.009f},
+            {.119f,.030f,.077f,-.060f},
+            {.179f,-.034f,.087f,-.074f},
+            {.189f,-.128f,.093f,-.100f},
+            {.128f,-.215f,.064f,-.139f},
+            {.040f,-.255f,.026f,-.155f},
+            {-.114f,-.255f,-.102f,-.155f},
+            {-.209f,-.216f,-.143f,-.140f},
+            {-.252f,-.143f,-.164f,-.095f}
+    };
     private final Course course;
     private final Port port;
 
@@ -149,7 +168,8 @@ final class Harbor {
         m.push();
         m.mat(InkMesh.METAL);
         m.translate(x,h,z);
-        m.scale(separation,separation,separation);
+        float scale=.83f*separation;
+        m.scale(scale,scale,scale);
         m.rotateY(leg.yawDegrees()+(float)toDegrees(turn*.5f)*(approach>0 ? -1 : 1));
         m.rotateZ((float)sin(time*2.8)*6-13*turn);
         m.rotateX(-6);
@@ -173,9 +193,11 @@ final class Harbor {
         m.box(0,.02f,.82f,.71f,.6f,.06f,INK);
         m.glow(1);
         // A stencilled S marks the drone as the target time.
-        for(int k=-1;k<=1;k++) m.box(0,.02f+k*.19f,.86f,.42f,.087f,.03f,LEMON);
-        m.box(-.175f,.11f,.86f,.082f,.19f,.03f,LEMON);
-        m.box(.175f,-.07f,.86f,.082f,.19f,.03f,LEMON);
+        m.translate(0,.01f,.864f);
+        for(int k=1;k<STENCIL.length;k++) {
+            float[] a=STENCIL[k-1],b=STENCIL[k];
+            m.quad(a[0],a[1],0,a[2],a[3],0,b[2],b[3],0,b[0],b[1],0,LEMON);
+        }
         m.glow(0);
         m.pop();
     }

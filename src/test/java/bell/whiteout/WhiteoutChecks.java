@@ -8,6 +8,7 @@ import bell.game.Runner;
 import bell.game.Trace;
 import bell.whiteout.Valley.Solid;
 
+import java.util.Arrays;
 import java.util.Random;
 import java.util.function.Consumer;
 
@@ -136,7 +137,7 @@ public final class WhiteoutChecks {
                 && p.y>=v.ground(p.x,p.z)-.001f && p.speed<30,"invalid pose or velocity");
         for(Solid s : v.solids) {
             if(p.y>=s.top-.06f || s.gap(p.x,p.z)>=.379f) continue;
-            if(s.kind==Valley.Kind.SLIT && p.low && p.y+p.height()<s.floor+1.361f) continue;
+            if(p.y+p.height()<s.bottom+.001f) continue;
             throw new AssertionError(g.title(false)+" tick "+g.ticks+" entered "+s.kind+
                     " near "+s.x+", "+s.z);
         }
@@ -184,6 +185,40 @@ public final class WhiteoutChecks {
         check(chains>0,"no route exercised ARC chaining");
     }
 
+    /** Flood the standing route, including the map edges. Low logs and aid
+     * crates vault automatically. The slide passages are treated as walls. */
+    private static void connected(Valley v) {
+        final int resolution=10;
+        int w=(int)(v.width-2)*resolution+3, h=(int)(v.depth-2)*resolution+3;
+        boolean[] open=new boolean[w*h];
+        for(int z=1;z<h-1;z++) Arrays.fill(open,z*w+1,z*w+w-1,true);
+        for(Solid s : v.solids) {
+            if(s.kind==Valley.Kind.LOG || s.kind==Valley.Kind.CASE || s.kind==Valley.Kind.ARCH) continue;
+            float r=(float)hypot(s.halfX,s.halfZ)+1;
+            int left=max(1,(int)((s.x-1-r)*resolution));
+            int right=min(w-2,(int)((s.x+r)*resolution));
+            int near=max(1,(int)((s.z-1-r)*resolution));
+            int far=min(h-2,(int)((s.z+r)*resolution));
+            for(int z=near;z<=far;z++) for(int x=left;x<=right;x++) {
+                float px=1+(x-1)/(float)resolution,pz=1+(z-1)/(float)resolution;
+                if(s.gap(px,pz)<.38f) open[z*w+x]=false;
+            }
+        }
+        int[] queue=new int[open.length], steps={-w,w,-1,1};
+        int start=(1+round((v.startZ-1)*resolution))*w+1+round((v.startX-1)*resolution);
+        check(open[start],"invalid start on "+v.title);
+        queue[0]=start;
+        open[start]=false;
+        int tail=1;
+        for(int head=0;head<tail;head++) for(int step : steps) {
+            int next=queue[head]+step;
+            if(!open[next]) continue;
+            open[next]=false;
+            queue[tail++]=next;
+        }
+        for(boolean remaining : open) if(remaining) throw new AssertionError("isolated ground on "+v.title);
+    }
+
     private static void collisions(int attempts) {
         Random random=new Random(503);
         for(int run=0;run<attempts;run++) {
@@ -214,6 +249,7 @@ public final class WhiteoutChecks {
         combat();
         timber();
         aid();
+        for(int i=0;i<Whiteout.COUNT;i++) connected(Valley.map(i));
         routes();
         collisions(48);
     }
