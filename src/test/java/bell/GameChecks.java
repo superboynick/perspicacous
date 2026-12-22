@@ -272,8 +272,10 @@ public final class GameChecks {
             Files.deleteIfExists(profile);
         }
         BellChecks.verify();
+        TempleHintChecks.run();
         WhiteoutChecks.verify();
         BreaklineChecks.run();
+        PortHintChecks.run();
         TapeChecks.verify();
         CircuitChecks.run();
         ResponseChecks.run();
@@ -282,6 +284,7 @@ public final class GameChecks {
         RecordRecoveryChecks.run();
         RaceExchangeChecks.run();
         PracticeChecks.run();
+        SplitChecks.run();
         System.out.printf("Verified %d courses in %.2fs%n",Catalog.TOTAL,(System.nanoTime()-begin)/1e9);
     }
 }

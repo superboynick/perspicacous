@@ -334,11 +334,59 @@ public final class Village {
         m.glow(0); m.pop();
     }
 
+    /** The finish is a circle, and the bell turns to face the runner. A fixed
+     * arch would put a post directly in front of it on a side approach. Hang
+     * the four-sided canopy from the two closest opposing rooftops instead. */
     private void gate(int x,int z) {
-        m.push();
-        if (map.at(x,z+1)=='#' && map.at(x,z-1)=='#') m.rotateY(90);
-        arch(3.3f,5.37f);
+        int[] span=new int[4];
+        for(int i=0;i<4;i++) {
+            int n=1;
+            while(map.at(x+dx[i]*n,z+dz[i]*n)!='#')n++;
+            span[i]=n*CELL;
+        }
+        int axis=span[0]+span[2]<=span[1]+span[3]?0:1;
+        // On the upper courses a pad launch followed by two aerial dashes
+        // can send the eye above 11 m. Give those paths extra clearance.
+        float lift=map.pads.isEmpty()?0:6.8f;
+        m.push(); m.translate(0,lift,0);
+        for(int i=axis;i<4;i+=2) {
+            m.push(); m.rotateY(i*90);
+            float d=span[i];
+            m.rod(0,4.5f-lift,d,0,11.2f,d,.18f,.125f,8,p.beam());
+            m.rod(0,10.72f,d,0,11.02f,d,.185f,.16f,8,GOLD);
+            if(lift>0) {
+                m.push(); m.translate(.91f,9.33f,d); m.scale(1.61f,1.83f,1);
+                banner(0,0,0,true);
+                m.pop();
+            }
+            for(int side=-1;side<=1;side+=2)
+                m.rod(side*1.62f,8.55f,1.62f,0,10.84f,d,.044f,.044f,5,INK);
+            m.pop();
+        }
+        roof(0,8.45f,0,2.35f,1.08f);
+        m.box(0,8.27f,0,3.68f,.45f,3.68f,p.beam());
+        m.box(0,8.01f,0,3.76f,.12f,3.76f,GOLD);
+        m.box(0,7.89f,0,3.53f,.13f,3.53f,p.timber());
+        for(int i=0;i<4;i++) {
+            m.push(); m.rotateY(i*90);
+            lantern(1.6f,7.12f,1.6f,.77f);
+            m.box(0,8.13f,1.89f,.93f,1.1f,.18f,INK);
+            m.glow(.88f);
+            m.ring(0,8.13f,1.99f,.34f,.073f,16,GOLD);
+            m.glow(0);
+            m.pop();
+        }
         m.pop();
+        // Inlaid brass is visible around the exit even when the bell is locked.
+        m.push(); m.translate(0,.027f,0); m.rotateX(-90);
+        m.ring(0,0,0,1.95f,.29f,32,INK);
+        m.glow(.54f);
+        m.ring(0,0,.006f,1.89f,.08f,32,GOLD);
+        for(int i=0;i<8;i++) {
+            m.rotateZ(45);
+            m.quad(-.09f,1.78f,.009f,0,1.66f,.009f,.09f,1.78f,.009f,0,1.9f,.009f,PAPER);
+        }
+        m.glow(0); m.pop();
     }
 
     private void arch(float width,float h) {

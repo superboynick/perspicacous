@@ -406,11 +406,33 @@ public class Cutline extends ApplicationAdapter {
         if(!focused)viewer.suspend();
     }
 
+    /** A new record may have just replaced the PB on disk. A result replay
+     * must still compare with the opponent who was there at the start. */
+    private RaceSplits splitsFor(Tape tape,boolean guide,boolean shared) {
+        if(guide || shared){
+            RecordBook.Best local=scores.best(tape.key());
+            if(guide || local!=null)return new RaceSplits(tape,local,RaceSplits.Reference.BEST);
+        } else if((page==Page.RESULTS || page==Page.CIRCUIT) && opponent()!=null) {
+            RaceSplits.Reference kind=racingRival()?RaceSplits.Reference.RIVAL:
+                    benchmark!=null?RaceSplits.Reference.GUIDE:RaceSplits.Reference.BEST;
+            return new RaceSplits(tape,opponent(),kind);
+        }
+        return new RaceSplits(tape,GuideRuns.best(tape.mode(),tape.index()),RaceSplits.Reference.GUIDE);
+    }
+
     private void watch(Tape tape,boolean guide,boolean shared){
         sound.stopEffects();
         replayOrigin=page;
         returnChoice=choice;
-        viewer=new ReplayViewer(canvas,tape,page==Page.COURSES && !guide && !shared,guide,shared);
+        ReplayViewer.Source source=guide?ReplayViewer.Source.GUIDE:shared?ReplayViewer.Source.RIVAL:
+                page==Page.COURSES?ReplayViewer.Source.BEST:ReplayViewer.Source.LAST;
+        Trace route=switch(source){
+            case GUIDE -> GuideRuns.best(tape.mode(),tape.index()).trace();
+            case RIVAL -> rival.best().trace();
+            case BEST -> scores.best(tape.key()).trace();
+            case LAST -> game.trace;
+        };
+        viewer=new ReplayViewer(canvas,tape,source,splitsFor(tape,guide,shared),route);
         renderer.seek(viewer.session(),options);
         sound.stage(tape.mode(),tape.index());
         noticeTime=0;
@@ -509,6 +531,8 @@ public class Cutline extends ApplicationAdapter {
     }
 
     protected void screen(Page next,int selected){
+        if((page==Page.RESULTS || page==Page.CIRCUIT) && (next==Page.HOME || next==Page.COURSES))
+            sound.stopEffects();
         if(page.controlsRunner() || next.controlsRunner()) {
             controls.resetActions(next.controlsRunner() && !page.controlsRunner());
             dashBuffer.clear();
@@ -531,7 +555,11 @@ public class Cutline extends ApplicationAdapter {
         parent=page;
         parentChoice=choice;
         helpOrigin=mode;
-        if(page==Page.PRACTICE){waiting=true;mode=practiceRun.mode;}
+        if(page==Page.PRACTICE){
+            sound.stopEffects();
+            waiting=true;
+            mode=practiceRun.mode;
+        }
         screen(child,0);
     }
 

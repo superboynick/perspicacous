@@ -137,26 +137,64 @@ final class Spirits {
 
     private void portal(Maze.Point pt,boolean open) {
         float x=pt.x(),z=pt.z();
+        float distance=player.dist(x,z);
         m.push(); m.translate(x,1.81f,z); face(x,z);
         m.glow(open?1:.48f);
         m.ring(0,0,0,1.74f,.125f,36,open?GOLD:0x795043);
         m.ring(0,0,.02f,1.47f,.045f,36,open?PAPER:0x8b6949);
         if(open) {
+            // The light spreads outward over the last few metres. Leave
+            // the centre clear so the bell remains readable at speed.
+            float near=max(0,1-distance/10f);
             m.push(); m.rotateZ(time*49);
             for(int i=0;i<18;i++) {
                 m.rotateZ(20);
-                m.tri(-.009f,1.51f,.05f,.059f,1.54f,.05f,.17f,1.98f,.04f,GOLD);
+                float length=i%3==0?.92f:.34f;
+                m.tri(-.009f,1.51f,.05f,.072f,1.54f,.05f,.17f,1.98f+near*length,.04f,
+                        i%3==0?IVORY:GOLD);
             }
             m.pop();
         }
-        int color=open?GOLD:0xc48648;
-        m.glow(open?.97f:.37f);
-        m.rod(0,-.4f,0,0,.33f,0,.57f,.39f,12,color);
-        m.rod(0,.33f,0,0,.48f,0,.39f,.17f,12,0xffdc8a);
-        m.rod(0,-.44f,0,0,-.33f,0,.59f,.59f,12,INK);
-        m.ring(0,.54f,0,.235f,.069f,12,color);
-        m.rod(0,-.64f,0,0,-.4f,0,.123f,.146f,8,color);
+        // A locked exit can be crossed on the way to a seal.
+        float size=open?1:min(1,(distance-.73f)/1.36f);
+        if(size>0) {
+            m.scale(size,size,size);
+            bell(open);
+        }
         m.glow(0); m.pop();
+    }
+
+    private void bell(boolean open) {
+        int gold=open?GOLD:0x9a6342;
+        int light=open?0xffec8b:0xc18c5c;
+        int dark=open?0xee7823:0x643736;
+        m.glow(open?.94f:.45f);
+        m.ring(0,.59f,0,.211f,.071f,12,light);
+        m.rod(0,.39f,0,0,.49f,0,.25f,.2f,8,INK);
+        m.rod(0,.29f,0,0,.42f,0,.413f,.26f,12,light);
+        m.rod(0,.23f,0,0,.30f,0,.42f,.416f,12,dark);
+        // Split the brass into broad ink planes. Their screen-space contrast
+        // stays stable when the camera swings from the sun into deep shade.
+        for(int i=0;i<12;i++) {
+            double a=(i-3)*PI/6,b=a+PI/6;
+            float ax=(float)sin(a),az=(float)cos(a),bx=(float)sin(b),bz=(float)cos(b);
+            int face=i<2?light:i==4?dark:i==5?0x973328:gold;
+            m.quad(.42f*ax,.24f,.42f*az,.42f*bx,.24f,.42f*bz,
+                    .51f*bx,-.26f,.51f*bz,.51f*ax,-.26f,.51f*az,face);
+        }
+        m.rod(0,-.34f,0,0,-.25f,0,.59f,.512f,12,light);
+        m.rod(0,-.44f,0,0,-.34f,0,.60f,.59f,12,INK);
+        m.rod(0,-.475f,0,0,-.44f,0,.60f,.60f,12,gold);
+        // The central crest echoes the triangle on the street banners.
+        m.tri(-.166f,-.118f,.515f,.166f,-.118f,.515f,0,.148f,.451f,INK);
+        m.tri(-.071f,-.061f,.515f,.071f,-.061f,.515f,0,.053f,.49f,light);
+        if(open){
+            m.tri(-.315f,.194f,.286f,-.263f,.194f,.345f,-.38f,-.16f,.299f,IVORY);
+            m.tri(-.35f,.19f,.243f,-.332f,.19f,.265f,-.385f,.015f,.226f,IVORY);
+        }
+        if(open)m.rotateZ(12*(float)sin(time*7.3f));
+        m.rod(0,-.655f,0,0,-.39f,0,.102f,.13f,8,dark);
+        m.rod(0,-.72f,0,0,-.56f,0,.086f,.144f,8,gold);
     }
 
     private static float wrap(float n,float span) { return n-span*(float)floor(n/span); }

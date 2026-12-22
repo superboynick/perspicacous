@@ -15,12 +15,14 @@ import static java.lang.Math.*;
  * the level are metres, while the marker sizes are in UI pixels.
  */
 public abstract class CourseChart {
+    static final int REFERENCE=0xb4a2de;
     protected final Canvas c;
     protected float k;
     protected boolean live,detail;
     private float left=Float.POSITIVE_INFINITY,top=left,right=-left,bottom=-left;
     private float originX,originZ;
     private final Trail current=new Trail(), personalBest=new Trail();
+    private Trail highlight;
 
     protected CourseChart(Canvas canvas){c=canvas;}
 
@@ -52,7 +54,8 @@ public abstract class CourseChart {
     protected abstract void markers(Session s);
     protected boolean covered(float x,float y,float z){return false;}
 
-    final void paint(Session s,Trace old,float l,float t,float w,float h,boolean live,boolean detail) {
+    final void paint(Session s,Trace old,float l,float t,float w,float h,boolean live,boolean detail,
+                     Trace section,int ink) {
         this.live=live;this.detail=detail;
         float x0=left,z0=top,x1=right,z1=bottom;
         if(!live || detail) {
@@ -60,10 +63,17 @@ public abstract class CourseChart {
             x0=min(x0,current.x0); z0=min(z0,current.z0);
             x1=max(x1,current.x1); z1=max(z1,current.z1);
         }
-        if(old!=null&&!live) {
+        boolean compare=old!=null && (!live || detail);
+        if(compare) {
             personalBest.prepare(old);
             x0=min(x0,personalBest.x0); z0=min(z0,personalBest.z0);
             x1=max(x1,personalBest.x1); z1=max(z1,personalBest.z1);
+        }
+        if(section!=null) {
+            if(highlight==null)highlight=new Trail();
+            highlight.prepare(section);
+            x0=min(x0,highlight.x0); z0=min(z0,highlight.z0);
+            x1=max(x1,highlight.x1); z1=max(z1,highlight.z1);
         }
         // A drone can be hit far outside the player's path, even before
         // leaving the starting line. Include all markers and the runner.
@@ -83,9 +93,19 @@ public abstract class CourseChart {
         c.rect(l-7,t-7,w+14,h+14,BLACK,live&&!detail?.84f:.96f);
         if(s.bell==null&&detail) grid(l,t,w,h);
         terrain(s);
-        if(old!=null&&!live) personalBest.stroke(0xa196bf,4.2f,.92f);
+        if(compare) personalBest.stroke(REFERENCE,4.2f,.92f);
         if(!live||detail) current.stroke(WHITE,live?2.4f:3.1f,1);
+        if(section!=null && !section.points.isEmpty()){
+            highlight.stroke(ink,6.5f,1);
+            Trace.Sample start=section.points.get(0),end=section.points.get(section.points.size()-1);
+            ring(start.x(),start.z(),10,ink);
+            diamond(end.x(),end.z(),7,ink);
+        }
         markers(s);
+        if(live && compare) {
+            Trace.Sample ghost=old.position((float)s.time());
+            if(ghost!=null)ring(ghost.x(),ghost.z(),9.5f,REFERENCE);
+        }
         if(!s.trace.points.isEmpty()&&(!live||detail)) {
             Trace.Sample first=s.trace.points.get(0);
             ring(first.x(),first.z(),7.8f,GOLD);

@@ -6,9 +6,29 @@ import static java.lang.Math.*;
 public final class Aim {
     private Aim() {}
     public enum Type { SEAL, RING, SHADE }
+    public enum Hint { NONE, HOOK, BREAK_OR_HOOK, BREAK, JUMP }
     public record Target(Type type, int id, float x, float y, float z, float distance) {}
     public static final float SEAL_Y = 1.65f, RING_Y = 3.8f;
     public static final float SHOT_RANGE = 11, ROPE_RANGE = 22;
+
+    /** Advice only. Keep the same targets for player input and recorded runs. */
+    public static Hint hint(Run run) {
+        Runner p = run.player;
+        if (p.pullCooldown > 0 || p.pull > 0) return Hint.NONE;
+        Target hook = run.aim(true);
+        if (hook == null) return Hint.NONE;
+        Target shot = run.aim(false);
+        boolean canBreak = shot != null && shot.type() == Type.SEAL;
+        if (hook.type() == Type.SEAL) {
+            float wall = run.nav.lowWallDistance(p, hook);
+            if (Float.isFinite(wall)) {
+                if (canBreak) return Hint.BREAK;
+                // A normal jump clears the lip for about half a second.
+                return p.grounded && wall <= Runner.SPEED * .5f ? Hint.JUMP : Hint.NONE;
+            }
+        }
+        return canBreak ? Hint.BREAK_OR_HOOK : Hint.HOOK;
+    }
 
     static Target pick(Run run, boolean tether) {
         Runner p = run.player;

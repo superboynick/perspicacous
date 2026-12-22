@@ -102,6 +102,33 @@ public final class Navigation {
         return false;
     }
 
+    /** A seal can be visible above a wall too high for a ground-level hook.
+     * Find the first lip on the path, including grazes with the shoulder. */
+    float lowWallDistance(Runner p, Aim.Target seal) {
+        float x = seal.x(), z = seal.z(), r = Runner.RADIUS;
+        float dx = x - p.x, dz = z - p.z, half = CELL * .5f + r, first = 1;
+        int right = tile(max(x, p.x) + r), bottom = tile(max(z, p.z) + r);
+        for (int row = tile(min(z, p.z) - r); row <= bottom; row++) {
+            for (int col = tile(min(x, p.x) - r); col <= right; col++) {
+                if (maze.at(col, row) != 'v') continue;
+                float cx = center(col) - p.x, cz = center(row) - p.z;
+                if (!crosses(cx, cz, dx, dz, r)) continue;
+                float tx = dx == 0 ? 0 : (abs(cx) - half) / abs(dx);
+                float tz = dz == 0 ? 0 : (abs(cz) - half) / abs(dz);
+                // Motion slides along a flat face if the seal lies past its end.
+                // A shoulder striking a corner can catch on both axes.
+                if (tx > tz) {
+                    if (abs(cz) - abs(dz) * tx <= CELL * .5f && maze.at(col, tile(z)) != 'v') continue;
+                } else if (abs(cx) - abs(dx) * tz <= CELL * .5f && maze.at(tile(x), row) != 'v') continue;
+                first = min(first, max(0, max(tx, tz)));
+            }
+        }
+        // Seal pulls dip toward the ground. A straight line to ground level
+        // is a conservative lower bound on the height of the runner's feet.
+        if (first == 1 || p.y * (1 - first) + .003f >= top('v')) return Float.POSITIVE_INFINITY;
+        return first * p.dist(x, z);
+    }
+
     /** Sight alone can lead straight into a waist-high fence. Use the same
      * radius and step threshold as the movement code. */
     private boolean clearPath(int cell, Runner p) {

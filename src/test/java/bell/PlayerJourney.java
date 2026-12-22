@@ -649,7 +649,9 @@ public final class PlayerJourney extends Cutline {
         check(!viewer.session().trace.splits.isEmpty(),"Split seek");
         key(DOWN);key(DOWN);
         check(viewer.rate()==.25f,"Slow motion");
+        check(viewer.splits().comparison==RaceSplits.Reference.GUIDE,"Compared first PB against itself");
         key(TAB);saveImage("theatre-map");
+        splitTour();
         key(UP);key(UP);key(UP);
         check(viewer.rate()==1.5f,"Fast motion");
         pointer(800,canvas.bottom-138);
@@ -681,6 +683,29 @@ public final class PlayerJourney extends Cutline {
         key(T);
         page(Page.COURSES);
         check(choice==3 && mode==Session.SNOW,"Replay did not restore selected course");
+    }
+
+    /** Exercise the same coordinate transform as a windowed, full-screen
+     * or letterboxed display, including a direct jump backwards. */
+    private void splitTour(){
+        Session result=game;
+        key(END);
+        key(L);
+        held.add(TAB);
+        pointer(980,191+1.5f*Math.min(50,452f/viewer.splits().rows.size()));
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame();release();
+        saveImage("splits-review");
+        held.remove(TAB);
+        double time=viewer.time();
+        check(viewer.paused() && Math.abs(time-viewer.recording().splits().get(0).time())<.0001
+                && viewer.session().trace.splits.size()==1,"Click should start the second leg");
+        key(B);page(Page.PRACTICE);
+        check(waitingForPractice() && Math.abs(practiceStart()-time)<.0001
+                && activeRun().trace.splits.size()==1,"Split takeover shifted a tick");
+        key(ESCAPE);page(Page.REPLAY);
+        check(viewer.paused() && viewer.time()==time && game==result,"Split practice mutated replay");
+        key(L);
     }
 
     private void practiceTour() {
@@ -742,6 +767,7 @@ public final class PlayerJourney extends Cutline {
         click(1010,817,DEMO);
         page(Page.REPLAY);
         check(viewer.guide && !viewer.best,"Expected a guide");
+        check(viewer.splits().comparison==RaceSplits.Reference.NONE,"Compared guide against itself");
         key(END);
         check(viewer.session().state()==Run.State.CLEARED && scores.time(104)==0,
                 "Demo wrote a score");
@@ -762,12 +788,15 @@ public final class PlayerJourney extends Cutline {
         check(viewer==null && benchmark!=null && opponent().time()==reference,"Challenge missing");
         check(previous==null && game.time()==0 && game.trace.splits.isEmpty(),"Challenge click fired");
         saveImage("guide-clock");
+        key(TAB);saveImage("guide-live-map");
         key(R);
         check(benchmark!=null && opponent().time()==reference && game.time()==0,"Retry lost opponent");
         key(P);key(UP);key(ENTER);
         page(Page.COURSES);
         check(benchmark==null && scores.time(104)==0,"Stale guide after leaving");
-        key(UP);key(V);key(V);
+        key(UP);key(V);
+        check(viewer.splits().comparison==RaceSplits.Reference.BEST,"Guide ignored existing PB");
+        key(V);
         page(Page.PLAY);
         check(level==3 && previous.time()==pb && opponent()!=previous,"Guide replaced PB");
         game=DemoRuns.visit(mode,level,s->s.events.clear());
@@ -882,6 +911,7 @@ public final class PlayerJourney extends Cutline {
         frame();
         page(Page.REPLAY);
         check(viewer.shared && !viewer.guide && !viewer.best && viewer.session().key()==103,"Rival playback");
+        check(viewer.splits().comparison==RaceSplits.Reference.BEST,"Rival ignored local record");
         key(RIGHT);
         double at=viewer.time();
         pointer(canvas.right-680,canvas.top+43);
@@ -933,6 +963,19 @@ public final class PlayerJourney extends Cutline {
         }catch(IOException e){throw new AssertionError(e);}
         page(Page.HOME);
         check(mode==world && choice==world && scores.finished()==finished,"Home selection changed on import");
+        try(var in=PlayerJourney.class.getResourceAsStream("/legacy/port-early-jump.ctape")){
+            Tape legacy=Tape.read(in,200);
+            Path race=RaceExchange.export(legacy,folder);
+            filesDropped(new String[]{race.toString()});
+            frame();page(Page.REPLAY);
+            key(END);
+            RaceSplits sheet=viewer.splits();
+            check(sheet.comparison==RaceSplits.Reference.GUIDE && sheet.mostTimeLost>=0,
+                    "No reference for a slower legacy port run");
+            pointer(1130,264);key(TAB);saveImage("splits-harbor");
+            key(H);key(TAB);saveImage("splits-hidden");key(H);
+            key(ESCAPE);page(Page.HOME);
+        }catch(IOException e){throw new AssertionError(e);}
     }
 
     @Override public void render() {

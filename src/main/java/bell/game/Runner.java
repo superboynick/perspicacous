@@ -10,6 +10,8 @@ public final class Runner {
     public float eye = EYE, stride, travel, speed, bank, landing;
     public boolean grounded = true, low;
     public float jumpBuffer, coyote, slide, slideCooldown, dash, dashCooldown;
+    /** Duration of the current Last Bell cooldown, even across a transformation. */
+    public float dashPeriod = 1.03f;
     public float pull, pullX, pullY, pullZ, pullCooldown;
     public float gun, hit, hurt, invulnerable, demon, charge, overdrive, sinceFoot;
     public int hearts = 3;

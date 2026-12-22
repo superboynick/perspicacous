@@ -20,13 +20,18 @@ final class RouteMap {
     RouteMap(Canvas canvas){this.canvas=canvas;}
 
     void draw(Session game,Trace old,float l,float t,float w,float h,boolean live,boolean detail) {
+        draw(game,old,l,t,w,h,live,detail,null,0);
+    }
+
+    void draw(Session game,Trace old,float l,float t,float w,float h,boolean live,boolean detail,
+              Trace selected,int ink) {
         if(source!=game){
             if(game.bell!=null)chart=new Streets(canvas,game);
             else if(game.other instanceof Whiteout snow)chart=new ValleyChart(canvas,snow);
             else chart=new HarborChart(canvas,(Breakline)game.other);
             source=game;
         }
-        chart.paint(game,old,l,t,w,h,live,detail);
+        chart.paint(game,old,l,t,w,h,live,detail,selected,ink);
     }
 
     private static final class Streets extends CourseChart {

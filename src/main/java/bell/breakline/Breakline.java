@@ -134,10 +134,16 @@ public final class Breakline extends Alternative {
         if (resetFlash > 0) return zh ? "已回到上一道门" : "Back at the last gate";
         Leg leg = leg();
         float u = leg.along(player.x, player.z);
-        if (u > leg.length + 1.5f)
+        // A rider cutting inside a right-angle corner can travel the entire
+        // next bridge without advancing along this one. Use the arch's own
+        // tilted trigger plane, as crossGate does.
+        if (leg.gate.along(player.x, player.z) > leg.reach)
             return zh ? "错过计时门   Q 转身   E 复位" : "Missed gate    Q Turn    E Reset";
-        if (u > leg.length - 10 && abs(leg.turn) > .34f) {
-            String turn = leg.turn < 0 ? (zh ? "过门左转" : "Turn left at gate")
+        boolean bend = abs(leg.turn) > .34f;
+        boolean cleared = leg.kind != ROAD && u >= leg.exit + (leg.kind == LOW ? .5f : 0);
+        if (gates + 1 < gateCount() && (cleared || bend && u > leg.length - 10)) {
+            String turn = !bend ? (zh ? "过门直行" : "Straight through gate")
+                    : leg.turn < 0 ? (zh ? "过门左转" : "Turn left at gate")
                     : (zh ? "过门右转" : "Turn right at gate");
             String next = switch (course.legs.get(gates + 1).kind) {
                 case RAIL -> zh ? "蓝色磁轨" : "Blue rail";

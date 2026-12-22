@@ -55,7 +55,8 @@ final class Motion {
         if (input.dash && p.dashCooldown <= 0) {
             p.slide = p.pull = 0;
             p.dash = .176f;
-            p.dashCooldown = p.powered() ? .35f : 1.03f;
+            p.dashPeriod = p.powered() ? .35f : 1.03f;
+            p.dashCooldown = p.dashPeriod;
             p.vx = (norm > 0 ? dx : s) * 29f;
             p.vz = (norm > 0 ? dz : -c) * 29f;
             p.vy = max(p.vy, 0);

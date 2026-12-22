@@ -2,6 +2,7 @@ package bell.ui;
 
 import bell.Catalog;
 import bell.Cutline;
+import bell.RaceSplits;
 import bell.Session;
 import bell.Tape;
 import bell.game.Run;
@@ -22,6 +23,7 @@ import static java.lang.Math.*;
 
 /** Plays a separate simulation. The live attempt and its result stay untouched. */
 public final class ReplayViewer {
+    public enum Source { LAST, BEST, GUIDE, RIVAL }
     private static final float[] RATES={.25f,.5f,1f,1.5f,2f};
     private static final String[] LABELS={"0.25x","0.5x","1x","1.5x","2x"};
     private static final float TRACK_X=180, TRACK_W=1240;
@@ -32,6 +34,8 @@ public final class ReplayViewer {
     private final CameraOffset offset=new CameraOffset();
     private final Canvas c;
     private final RouteMap map;
+    private final ReplaySplits sheet;
+    private final RaceSplits splits;
     private int rate=2, hover;
     private boolean paused,clean,scrubbing,wasPaused,seeked,showMap;
     private float visualSeconds;
@@ -39,14 +43,16 @@ public final class ReplayViewer {
     public final boolean best, guide, shared;
     private String exportName;
 
-    public ReplayViewer(Canvas canvas,Tape tape,boolean best,boolean guide,boolean shared) {
+    public ReplayViewer(Canvas canvas,Tape tape,Source source,RaceSplits splits,Trace route) {
         this.tape=tape;
-        this.best=best;
-        this.guide=guide;
-        this.shared=shared;
+        best=source==Source.BEST;
+        guide=source==Source.GUIDE;
+        shared=source==Source.RIVAL;
         player=tape.player();
         c=canvas;
         map=new RouteMap(c);
+        this.splits=splits;
+        sheet=new ReplaySplits(c,splits,route);
     }
 
     public Session session(){ return player.session(); }
@@ -59,6 +65,7 @@ public final class ReplayViewer {
     public void suspend(){paused=true;scrubbing=false;visualSeconds=0;}
     public boolean clearEffects(){boolean reset=seeked; seeked=false; return reset;}
     public Tape recording(){return tape;}
+    public RaceSplits splits(){return splits;}
     public boolean exported(){return exportName!=null;}
     public void markExported(String name){exportName=name;clean=false;}
     private boolean canShare(){return !guide && !shared && tape.state()==Run.State.CLEARED;}
@@ -138,6 +145,14 @@ public final class ReplayViewer {
             if(!held){scrubbing=false;paused=wasPaused||player.finished();}
             return true;
         }
+        if(showMap && !clean) {
+            double point=sheet.point(x,y);
+            if(point>=0 && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+                seek(point);
+                paused=true;
+                return true;
+            }
+        }
         if(pressed(SPACE)||pressed(P)||pressed(ENTER)||button==PLAY) {
             if(player.finished()){seek(0);paused=false;}
             else paused=!paused;
@@ -176,14 +191,18 @@ public final class ReplayViewer {
         Session s=session();
         Runner p=s.player;
         int accent=Catalog.ACCENTS[s.mode];
-        if(showMap){
+        if(showMap && clean) {
             c.fill(BLACK,.56f);
-            map.draw(s,null,425,119,750,557,true,true);
+            map.draw(s,splits.reference,358,85,884,730,true,true);
         }
         if(clean)return;
 
         float x=c.left+35,y=c.top+26;
         c.gradient(c.left,c.top,c.span,149,BLACK,.57f,0,true);
+        if(showMap){
+            c.fill(BLACK,.56f);
+            sheet.draw(a,map,s,accent,time());
+        }
         c.slash(x,y,148,47,8,hover==RETURN?WHITE:BLACK,.97f);
         c.text(LABEL,a.t("ESC   BACK","Esc  返回"),x+77,y+23,18,hover==RETURN?BLACK:WHITE,MID,131);
         c.slash(x+159,y,189,47,8,accent,1);
@@ -202,7 +221,7 @@ public final class ReplayViewer {
                     exported()?a.t("O   OPEN FOLDER","O   打开文件夹"):a.t("X   EXPORT RACE","X   导出挑战");
             c.text(LABEL,action,c.right-399,y+22,20,BLACK,MID,260);
         }
-        if(exported() && paused){
+        if(exported() && paused && !showMap){
             c.slash(c.right-661,y+64,613,74,11,BLACK,.93f);
             c.text(LABEL,a.t("SAVED   ","已保存   ")+exportName,c.right-626,y+85,20,accent,Canvas.LEFT,568);
             c.text(LABEL,a.t("Drop this .ctape file on the home screen to race it.",
@@ -254,7 +273,7 @@ public final class ReplayViewer {
         button(FAST,"+",1017,b+39,54,accent);
         c.text(MONO,round(p.speed)+" M/S",1517,b+60,23,accent,Canvas.RIGHT,144);
         if(latest!=null)c.text(MONO,"#"+Catalog.number(index)+"  "+Catalog.time(latest.time()),1339,b+60,15,WHITE,Canvas.RIGHT,214);
-        c.text(LABEL,a.t("SPACE  Play or pause      LEFT / RIGHT  1s      UP / DOWN  Speed      .  One tick      TAB  Map",
-                "空格  播放或暂停      左右键  跳转一秒      上下键  倍速      .  单步      Tab  地图"),800,b+114,14,MUTED,MID,1277);
+        c.text(LABEL,a.t("SPACE  Play or pause      LEFT / RIGHT  1s      UP / DOWN  Speed      .  One tick      TAB  Map + splits",
+                "空格  播放或暂停      左右键  跳转一秒      上下键  倍速      .  单步      Tab  地图与分段"),800,b+114,14,MUTED,MID,1277);
     }
 }

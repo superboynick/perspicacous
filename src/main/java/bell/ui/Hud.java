@@ -197,9 +197,9 @@ public final class Hud {
                 case EXIT -> t("SEALS DOWN   /   FIND THE GOLD BELL","封印已破   /   奔向金色钟门");
                 case CHARGED -> a.options.keys.hint(t("E    /    BECOME THE DEMON","按 E   /   化魔"),zh);
                 case DEMON -> t("DEMON    /    DASH THROUGH SPIRITS","化魔   /   冲穿幽灵");
-                default -> t("YOU ARE BEING HUNTED","追猎者正在逼近");
+                default -> hunterWarning(g);
             };
-            hint(text,last==Cue.Kind.EXIT?GOLD:0xff6640,151);
+            if(text!=null)hint(text,last==Cue.Kind.EXIT?GOLD:0xff6640,151);
         }
         if(g.chain>=2 && g.chainTimer>0) {
             c.slash(c.left+32,c.top+167,118,31,7,BLACK,.87f);
@@ -207,12 +207,42 @@ public final class Hud {
         }
         if(!a.options.guide) return;
         if(g.lockedTimer>0 || locked>0) hint(t("Break every seal before entering","先击破全部青色封印"),GOLD,c.bottom-65);
-        else if(g.aim(true)!=null && p.pullCooldown<=0 && p.pull<=0) {
-            Aim.Target aim=g.aim(false);
-            String s=(aim!=null && aim.type()==Aim.Type.SEAL)?
-                    t("LMB   Break     RMB   Hook","左键  击破     右键  钩索"):t("RMB   Hook","右键  钩索");
-            hint(a.options.keys.hint(s,zh),accent,523);
+        else {
+            Aim.Hint action=Aim.hint(g);
+            String s=switch(action){
+                case HOOK -> t("RMB   Hook","右键  钩索");
+                case BREAK_OR_HOOK -> t("LMB   Break     RMB   Hook","左键  击破     右键  钩索");
+                case BREAK -> t("LMB   Break","左键  击破");
+                case JUMP -> t("SPACE   Jump over wall","空格  跳过矮墙");
+                case NONE -> null;
+            };
+            if(s!=null) hint(a.options.keys.hint(s,zh),action==Aim.Hint.JUMP?GOLD:accent,523);
         }
+    }
+
+    /** Close threats can pass behind the player during a single slide.
+     * Follow the current bearing while the warning is on screen. */
+    private String hunterWarning(Run run) {
+        if(!a.options.guide)return t("YOU ARE BEING HUNTED","追猎者正在逼近");
+        Shade nearest=null;
+        float distance=13.5f;
+        for(Shade shade:run.shades) {
+            if(!shade.hunter || !shade.alive() || shade.alert<=0)continue;
+            float d=p.dist(shade.x,shade.z);
+            if(d<distance && run.maze.visible(shade.x,shade.eye(),shade.z,p.x,p.eyeY(),p.z)){
+                distance=d;
+                nearest=shade;
+            }
+        }
+        if(nearest==null)return null;
+        double angle=IEEEremainder(atan2(nearest.x-p.x,p.z-nearest.z)-p.yaw,2*PI);
+        boolean right=angle>0;
+        if(abs(angle)>PI*.84)return t("HUNTER BEHIND YOU","追猎者在身后");
+        if(abs(angle)>PI*.55)return right?t("HUNTER   /   REAR RIGHT","追猎者在右后方"):
+                t("HUNTER   /   REAR LEFT","追猎者在左后方");
+        if(abs(angle)>PI*.3)return right?t("HUNTER ON YOUR RIGHT","追猎者在右侧"):
+                t("HUNTER ON YOUR LEFT","追猎者在左侧");
+        return t("HUNTER AHEAD","追猎者在前方");
     }
 
     private void hint(String text,int color,float y){
@@ -242,7 +272,7 @@ public final class Hud {
             c.text(LABEL,panel.weapon(),x+9,y-66,22,WHITE,LEFT,191);
         }
         String ability=panel==null?t("DEMON","化魔"):panel.ability();
-        String key=a.options.keys.label(panel==null?SPECIAL:DASH);
+        String key=p.powered()?((int)ceil(p.demon))+"s":a.options.keys.label(panel==null?SPECIAL:DASH);
         float charge=panel==null?p.powered()?p.demon/Run.DEMON_TIME:p.charge:panel.charge();
         int color=panel==null?0xff7540:accent;
         int keyWidth=panel==null && key.length()<=2?39:67;
@@ -252,11 +282,10 @@ public final class Hud {
         c.slash(x-1,y-35,keyWidth,32,7,primed?color:NAVY,1);
         c.text(LABEL,key,x+keyWidth*.5f+3,y-19,16,primed?BLACK:MUTED,MID,keyWidth-8);
         c.text(LABEL,ability,x+keyWidth+14,y-21,16,WHITE,LEFT,89);
-        if(p.powered())c.text(MONO,((int)ceil(p.demon))+"s",x+224,y-22,14,GOLD,RIGHT,72);
-        else if(game.mode==BELL) {
+        if(game.mode==BELL) {
             c.text(LABEL,a.options.keys.label(DASH),x+171,y-24,12,p.dashCooldown<=0?WHITE:MUTED,LEFT,56);
             c.slash(x+170,y-13,55,4,1,NAVY,1);
-            c.slash(x+170,y-13,55*max(0,1-p.dashCooldown/1.03f),4,1,ICE,1);
+            c.slash(x+170,y-13,55*max(0,1-p.dashCooldown/p.dashPeriod),4,1,ICE,1);
         }
         c.slash(x-9,y+4,251,9,2,BLACK,.9f);
         c.slash(x-7,y+5,245*max(0,min(1,charge)),6,1,color,1);
@@ -272,7 +301,8 @@ public final class Hud {
     private void fullMap() {
         c.fill(BLACK,.61f);
         c.rect(460,102,680,700,BLACK,.96f);
-        map.draw(game,a.opponent()==null?null:a.opponent().trace(),493,132,614,589,true,true);
+        Trace other=a.options.ghost && a.opponent()!=null?a.opponent().trace():null;
+        map.draw(game,other,493,132,614,589,true,true);
         c.tri(549,734,540,754,558,754,WHITE,1);
         c.label(t("YOU","位置"),570,746,18,WHITE);
         if(game.mode==PORT){
@@ -295,7 +325,12 @@ public final class Hud {
         String close=zh?"松开 "+key+" 关闭":"Release "+key+" to close";
         String clock=a.waitingForPractice()?t("Practice paused","练习暂停"):
                 ready?t("Clock not started","尚未计时"):t("Clock is live","计时继续");
-        c.centre(close+"    ·    "+clock,800,778,16,GOLD);
+        if(other!=null) {
+            c.line(508,778,547,778,4,CourseChart.REFERENCE,1);
+            c.circle(528,778,7,3,CourseChart.REFERENCE,1);
+            c.text(LABEL,t("GHOST","幽灵"),565,778,17,CourseChart.REFERENCE,LEFT,96);
+        }
+        c.centre(close+"    ·    "+clock,other==null?800:880,778,16,GOLD);
     }
 
     private void crosshair(){
