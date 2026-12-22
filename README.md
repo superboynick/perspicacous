@@ -25,7 +25,7 @@ The actual search is in `src/main/java/bell/game/Navigation.java`. The level is 
 
 Choose **2** then **1** for the snow course. Hit **F1** to see controls, **R** to restart, **L** for Chinese or English. For two people, highlight a course, press **J** then Enter, and pass the keyboard after the first clear. A local duel leaves personal records unchanged.
 
-按 **1 → 3** 可在游戏里试验同一处木障。按住 **Tab** 看地图。双人轮流比赛时，先选一个世界，把选框移到目标关卡，按 **J** 再按回车。其他操作见 `docs/PLAY.txt`。
+按 **1 → 3** 可在游戏里试验同一处木障。按住 **Tab** 看地图。双人轮流比赛时，先选一个世界，把选框移到目标关卡，按 **J** 再按回车。选关时按 **V** 看示范，按 **I** 显示操作。试试[六个分段练习](docs/DRILLS.md)。其他操作见 `docs/PLAY.txt`。
 
 The game and graphics check require a desktop OpenGL driver. The maze demo and the simulation tests work without a game window. Verified on Windows x64 with JDK 17 and 21. The macOS and Linux launch paths have not been tested on those systems.
 

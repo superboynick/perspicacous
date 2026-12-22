@@ -73,7 +73,32 @@ public final class RecordRecoveryChecks {
         }
         Files.deleteIfExists(home.resolve("times"));
         Files.deleteIfExists(home.resolve("replays"));
+        Files.deleteIfExists(home.resolve(ScoreLock.FILE));
         Files.deleteIfExists(home);
+    }
+
+    /** Both windows start with an empty cache. The late finisher may be
+     * slower, exactly tied, or faster than the other window's new best. */
+    private static void sharedProfile() throws IOException {
+        Path home=Files.createTempDirectory("cutline-shared-scores-");
+        try {
+            RecordBook first=new RecordBook(home), second=new RecordBook(home);
+            Attempt slow=race(0,2.5), middle=race(0,1), fast=race(0,0);
+            int key=fast.game.key();
+            check(first.record(middle.game,middle.tape) && first.replaySaved,"First finish did not persist");
+            check(!second.record(slow.game,slow.tape) && middle.tape.matches(second.best(key)),
+                    "A late window lost the earlier record");
+            verify(home,middle);
+            check(second.record(fast.game,fast.tape) && second.replaySaved,"Late improvement rejected");
+            check(!first.record(fast.game,fast.tape) && fast.tape.matches(first.best(key)),"External tie replaced");
+            verify(home,fast);
+            // A completed attempt from a different course cannot be saved as this replay.
+            Attempt other=race(1,0);
+            check(first.record(other.game,slow.tape) && first.writable && !first.replaySaved,
+                    "Unrelated tape accepted");
+            verify(home,fast);
+        } finally { clean(home); }
+        System.out.println("Verified late course finishes and matched replays across two windows.");
     }
 
     /** Convert the position portion to the original five-float sample layout.
@@ -104,6 +129,7 @@ public final class RecordRecoveryChecks {
     }
 
     public static void run() throws IOException {
+        sharedProfile();
         Path home=Files.createTempDirectory("cutline-records-");
         try {
             Attempt slow=race(0,1), fast=race(0,0), other=race(1,0);

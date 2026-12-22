@@ -206,7 +206,7 @@ public final class Menu {
 
     private void circuit() {
         boolean complete=a.circuit!=null&&a.circuit.complete();
-        CircuitBook.Result old=complete?a.circuit.previous:a.circuits.best(a.mode);
+        CircuitBook.Result old=complete&&a.circuit.record?a.circuit.previous:a.circuits.best(a.mode);
         CircuitBook.Result result=complete?a.circuit.result():old;
         c.background(a.mode);
         c.fill(BLACK,.55f);
@@ -429,7 +429,8 @@ public final class Menu {
             c.text(TITLE,s.grade(s.time()),666,210,116,BLACK,MID,125);
         }
         c.text(MONO,time(s.time()),89,374,65,theme,LEFT,650);
-        double old=a.previous==null?0:a.previous.time();
+        RecordBook.Best best=a.record?a.previous:a.scores.best(s.key());
+        double old=best==null?0:best.time();
         if(a.record) c.text(LABEL,t("NEW PERSONAL BEST","刷新个人纪录"),96,452,26,MINT,LEFT,369);
         else c.text(LABEL,t("BEST","个人纪录")+"   "+(old>0?time(old):"--:--.---"),96,452,23,WHITE,LEFT,390);
         if(won&&old>0)c.text(MONO,diff(s.time()-old)+"s",708,452,22,deltaColor(s.time()-old),RIGHT,224);

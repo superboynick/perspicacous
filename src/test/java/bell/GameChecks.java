@@ -269,6 +269,7 @@ public final class GameChecks {
                 Files.deleteIfExists(profile.resolve("times/race-"+(mode*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
+            Files.deleteIfExists(profile.resolve(ScoreLock.FILE));
             Files.deleteIfExists(profile);
         }
         BellChecks.verify();
@@ -287,6 +288,7 @@ public final class GameChecks {
         RaceExchangeChecks.run();
         PracticeChecks.run();
         SplitChecks.run();
+        CoachChecks.run(false);
         System.out.printf("Verified %d courses in %.2fs%n",Catalog.TOTAL,(System.nanoTime()-begin)/1e9);
     }
 }

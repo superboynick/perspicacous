@@ -22,7 +22,8 @@ final class ReplaySplits {
     private final String[] durations,segments,totals;
     private final Trace[] routes;
     private final boolean compare;
-    private int hover=-1;
+    private int focus=-1;
+    private float lastX=Float.NaN,lastY;
 
     ReplaySplits(Canvas canvas,RaceSplits splits,Trace route) {
         c=canvas;
@@ -41,10 +42,29 @@ final class ReplaySplits {
         }
     }
 
-    Row point(float x,float y){
-        int row=(int)floor((y-FIRST)/stride);
-        hover=x>=LEFT_X && x<RIGHT_X && row>=0 && row<data.rows.size()?row:-1;
-        return hover<0?null:data.rows.get(hover);
+    void resetPointer(){
+        focus=-1;
+        lastX=Float.NaN;
+    }
+
+    private int selectedRow(int current){
+        return focus>=0?focus:current;
+    }
+
+    /** Follow the playhead on opening. A parked pointer must not steal a
+     * keyboard selection, even when it happens to sit over another row. */
+    Row point(float x,float y,double time,int move,boolean accept,boolean mouseClick){
+        boolean moved=!Float.isNaN(lastX) && (x!=lastX || y!=lastY);
+        lastX=x;lastY=y;
+        if(mouseClick || moved){
+            int row=(int)floor((y-FIRST)/stride);
+            focus=x>=LEFT_X && x<RIGHT_X && row>=0 && row<data.rows.size()?row:-1;
+        } else if(move!=0) {
+            focus=floorMod(selectedRow(data.current(time))+move,data.rows.size());
+        }
+        // A click outside the table belongs to the other replay controls.
+        if(accept && focus<0 && !mouseClick)focus=data.current(time);
+        return focus<0?null:data.rows.get(focus);
     }
 
     private String title(Cutline a,Session s,Row row){
@@ -68,7 +88,7 @@ final class ReplaySplits {
         c.rect(68,97,710,550,BLACK,.97f);
         c.rect(LEFT_X,97,RIGHT_X-LEFT_X,550,BLACK,.97f);
         int now=data.current(time);
-        int selected=hover>=0?hover:now;
+        int selected=selectedRow(now);
         c.slash(68,97,194,47,10,accent,1);
         c.text(LABEL,title(a,s,data.rows.get(selected)),92,121,23,BLACK,LEFT,154);
         c.line(309,121,353,121,4,WHITE,1);
@@ -93,10 +113,10 @@ final class ReplaySplits {
             Row row=data.rows.get(i);
             float y=FIRST+stride*i,cy=y+stride*.5f;
             boolean lost=i==data.mostTimeLost;
-            c.rect(800,y,726,stride-1,i==hover?0x46485b:i==now?0x333546:
+            c.rect(800,y,726,stride-1,i==focus?0x46485b:i==now?0x333546:
                     (i%2==0?0x1e1f2e:0x161624));
             if(i==now)c.tri(812,cy-7,812,cy+7,823,cy,accent,1);
-            if(i==hover)c.rect(800,y,4,stride-1,WHITE);
+            if(i==focus)c.rect(800,y,4,stride-1,WHITE);
             int ink=i==selected?accent:lost?GOLD:WHITE;
             c.text(LABEL,title(a,s,row),834,cy,17,ink,LEFT,125);
             if(data.longest>0) {
@@ -110,8 +130,10 @@ final class ReplaySplits {
         }
         c.rect(68,657,1464,54,BLACK,.97f);
         String instruction=data.rows.get(selected).event()==RaceSplits.Event.LOSS?
-                a.t("CLICK   Jump before the loss.   B   Take over.","点击跳回失手前。按 B 接手练习。"):
-                a.t("CLICK A LEG   Pause at its start.   B   Time that leg.","点击分段，暂停在起点。按 B 单独计时练习。");
+                a.t("UP / DOWN   Select     ENTER or click   Rewind     B   Take over",
+                        "上下键选段    回车或点击跳回失手前    B 接手练习"):
+                a.t("UP / DOWN   Select     ENTER or click   Go to start of leg     B   Time this leg",
+                        "上下键选段    回车或点击跳到分段起点    B 计时练习");
         c.text(LABEL,instruction,94,683,20,WHITE,LEFT,810);
         if(data.mostTimeLost>=0) {
             int i=data.mostTimeLost;

@@ -28,13 +28,15 @@ public final class ReplayViewer {
     private static final String[] LABELS={"0.25x","0.5x","1x","1.5x","2x"};
     private static final float TRACK_X=180, TRACK_W=1240;
     private static final int RETURN=1, PLAY=2, PREV=3, NEXT=4, SLOW=5, FAST=6,
-            SCRUB=7, CLEAN=8, REWIND=9, RACE=10, PRACTICE=11;
+            SCRUB=7, CLEAN=8, REWIND=9, RACE=10, PRACTICE=11, INPUTS=12;
     private final Tape tape;
     private final Tape.Player player;
     private final CameraOffset offset=new CameraOffset();
     private final Canvas c;
     private final RouteMap map;
     private final ReplaySplits sheet;
+    private ReplayInputs inputs;
+    private boolean showInputs;
     private final RaceSplits splits;
     private RaceSplits.Row selected;
     private int rate=2, hover;
@@ -68,6 +70,8 @@ public final class ReplayViewer {
     public Tape recording(){return tape;}
     public RaceSplits splits(){return splits;}
     public RaceSplits.Row selectedLeg(){return selected;}
+    public int tickNumber(){return player.tickNumber();}
+    public boolean inputsVisible(){return showInputs && !clean && !showMap;}
     public boolean exported(){return exportName!=null;}
     public void markExported(String name){exportName=name;clean=false;}
     private boolean canShare(){return !guide && !shared && tape.state()==Run.State.CLEARED;}
@@ -106,6 +110,7 @@ public final class ReplayViewer {
         if(inside(x,y,590,b+36,174,56))return NEXT;
         if(inside(x,y,837,b+36,60,56))return SLOW;
         if(inside(x,y,1017,b+36,60,56))return FAST;
+        if(inside(x,y,1356,b+98,175,33))return INPUTS;
         return 0;
     }
 
@@ -139,7 +144,13 @@ public final class ReplayViewer {
         if(pressed(ESCAPE)||pressed(BACKSPACE)||pressed(T)||button==RETURN||
                 Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)) return false;
         if(pressed(H)||button==CLEAN)clean=!clean;
+        if(pressed(I)||button==INPUTS){
+            showInputs=clean || !showInputs;
+            clean=false;
+            if(showInputs && inputs==null)inputs=new ReplayInputs(c,tape);
+        }
         showMap=Gdx.input.isKeyPressed(TAB);
+        if(!showMap || clean)sheet.resetPointer();
         if(button==SCRUB){scrubbing=true;wasPaused=paused;}
         if(scrubbing) {
             paused=true;
@@ -148,9 +159,21 @@ public final class ReplayViewer {
             if(!held){scrubbing=false;paused=wasPaused||player.finished();}
             return true;
         }
-        if(showMap && !clean) {
-            RaceSplits.Row row=sheet.point(x,y);
-            if(row!=null && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+        boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        if(inputsVisible() && click){
+            int picked=inputs.target(tickNumber(),x,y);
+            if(picked>=0){
+                seek(tape.inputs().timeAt(picked));
+                paused=true;
+                return true;
+            }
+        }
+        boolean table=showMap && !clean;
+        boolean enter=pressed(ENTER)||pressed(NUMPAD_ENTER);
+        if(table) {
+            int move=(pressed(DOWN)?1:0)-(pressed(UP)?1:0);
+            RaceSplits.Row row=sheet.point(x,y,time(),move,enter,click);
+            if(row!=null && (enter || click)) {
                 seek(row.from());
                 if(!player.finished() && row.duration()>0 && row.event()!=RaceSplits.Event.LOSS)
                     selected=row;
@@ -158,7 +181,7 @@ public final class ReplayViewer {
                 return true;
             }
         }
-        if(pressed(SPACE)||pressed(P)||pressed(ENTER)||button==PLAY) {
+        if(pressed(SPACE)||pressed(P)||(!table && enter)||button==PLAY) {
             selected=null;
             if(player.finished()){seek(0);paused=false;}
             else paused=!paused;
@@ -169,9 +192,16 @@ public final class ReplayViewer {
         if(pressed(RIGHT))seek(time()+1);
         if(pressed(A)||button==PREV)split(-1);
         if(pressed(D)||button==NEXT)split(1);
-        if(pressed(DOWN)||button==SLOW)rate=max(0,rate-1);
-        if(pressed(UP)||button==FAST)rate=min(RATES.length-1,rate+1);
-        if(pressed(PERIOD)){
+        if((!table && pressed(DOWN))||button==SLOW)rate=max(0,rate-1);
+        if((!table && pressed(UP))||button==FAST)rate=min(RATES.length-1,rate+1);
+        if(inputsVisible() && (pressed(LEFT_BRACKET)||pressed(RIGHT_BRACKET))){
+            int next=inputs.nextAction(tickNumber(),pressed(LEFT_BRACKET)?-1:1);
+            seek(tape.inputs().timeAt(next));
+            paused=true;
+        } else if(pressed(COMMA)){
+            seek(tape.inputs().timeAt(tickNumber()-1));
+            paused=true;
+        } else if(pressed(PERIOD)){
             selected=null;
             paused=true;
             offset.reset();
@@ -239,6 +269,8 @@ public final class ReplayViewer {
         c.slash(c.right-227,c.top+26,182,45,8,hover==CLEAN?WHITE:BLACK,.87f);
         c.text(LABEL,a.t("H   HIDE UI","H   隐藏界面"),c.right-130,y+21,16,hover==CLEAN?BLACK:WHITE,MID,165);
         if(!showMap) {
+            if(showInputs)inputs.draw(a,s.mode,tickNumber(),accent,
+                    c.mouseX(Gdx.input.getX()),c.mouseY(Gdx.input.getY()));
             c.diamond(800,450,4,BLACK,.95f);
             c.diamond(800,450,2.4f,WHITE,1);
             float r=p.hit>0?12:8;
@@ -281,7 +313,13 @@ public final class ReplayViewer {
         button(FAST,"+",1017,b+39,54,accent);
         c.text(MONO,round(p.speed)+" M/S",1517,b+60,23,accent,Canvas.RIGHT,144);
         if(latest!=null)c.text(MONO,"#"+Catalog.number(index)+"  "+Catalog.time(latest.time()),1339,b+60,15,WHITE,Canvas.RIGHT,214);
-        c.text(LABEL,a.t("SPACE  Play or pause      LEFT / RIGHT  1s      UP / DOWN  Speed      .  One tick      TAB  Map + splits",
-                "空格  播放或暂停      左右键  跳转一秒      上下键  倍速      .  单步      Tab  地图与分段"),800,b+114,14,MUTED,MID,1277);
+        String keys=showMap?a.t("SPACE  Play / pause      LEFT / RIGHT  1s      , / .  Step      RELEASE TAB  Close map",
+                "空格  播放或暂停      左右键  跳转一秒      , / .  前后单步      松开 Tab  关闭地图"):
+                a.t("SPACE  Play / pause      LEFT / RIGHT  1s      UP / DOWN  Speed      , / .  Step      TAB  Map + splits",
+                        "空格  播放或暂停      左右键  跳转一秒      上下键  倍速      , / .  前后单步      Tab  地图与分段");
+        c.text(LABEL,keys,687,b+114,15,MUTED,MID,1234);
+        c.slash(1358,b+98,165,33,6,hover==INPUTS?WHITE:showInputs?accent:0x383c51,1);
+        c.text(LABEL,a.t("I    INPUTS","I    操作轨迹"),1443,b+114,16,
+                hover==INPUTS||showInputs?BLACK:WHITE,MID,147);
     }
 }

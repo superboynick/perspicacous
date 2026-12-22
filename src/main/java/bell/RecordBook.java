@@ -14,13 +14,15 @@ import static java.nio.file.StandardCopyOption.*;
 public final class RecordBook {
     private static final int POSITION_ONLY = 0x43555431;
     private static final int WITH_POSE = 0x43555432;
-    private final Path directory;
+    private final Path home,directory;
     private final Map<Integer, Best> saved = new HashMap<>();
     public record Best(double time, Trace trace) {}
     /** Result of the latest score write. A later success does not retry earlier saves. */
     public boolean writable = true;
+    public boolean replaySaved = true;
 
     public RecordBook(Path home) {
+        this.home=home;
         directory = home.resolve("times");
         for (int mode=0; mode<Catalog.MODES; mode++) {
             for (int level=0; level<Catalog.COUNTS[mode]; level++) {
@@ -42,13 +44,29 @@ public final class RecordBook {
     }
 
     public boolean record(Session s) {
+        return record(s,null);
+    }
+
+    /** Recheck the current record under the same lock used to write both
+     * files. A second game window may have set a faster time since launch. */
+    public boolean record(Session s,Tape tape) {
         if (s.state()!=bell.game.Run.State.CLEARED || s.trace.points.size() < 2 || s.trace.splits.isEmpty()) return false;
+        return ScoreLock.update(home,canWrite->submit(s,tape,canWrite));
+    }
+
+    private boolean submit(Session s,Tape tape,boolean canWrite) {
         int key=s.key();
         Best previous=best(key);
+        Best disk=read(key);
+        if (disk!=null && (previous==null || disk.time<previous.time)) {
+            previous=disk;
+            saved.put(key,disk);
+        }
         if (previous!=null && previous.time<=s.time()) return false;
         Best b=new Best(s.time(),s.trace);
         saved.put(key,b);
-        writable=write(key,b);
+        writable=canWrite && write(key,b);
+        replaySaved=tape!=null && writable && tape.key()==key && tape.matches(b) && tape.save(home);
         return true;
     }
 

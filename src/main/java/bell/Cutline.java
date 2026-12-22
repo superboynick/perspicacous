@@ -343,14 +343,20 @@ public class Cutline extends ApplicationAdapter {
             screen(Page.DUEL,0);
             return;
         }
-        record=scores.record(game);
         lastTape=recorder==null?null:recorder.finish(game);
         recorder=null;
+        RecordBook.Best before=scores.best(game.key());
+        record=scores.record(game,lastTape);
         if(record) {
             bestTape=lastTape;
             bestTapeKey=game.key();
-            if(lastTape!=null && scores.writable && !lastTape.save(home))
+            if(lastTape!=null && scores.writable && !scores.replaySaved)
                 notify(t("Best time saved. Replay unavailable on disk.","纪录已保存，录像写入失败"));
+        } else if(bestTapeKey==game.key() && before!=scores.best(game.key())) {
+            // Another window improved the record. The course menu must reload
+            // its replay, while this attempt still raced the original ghost.
+            bestTapeKey=-1;
+            bestTape=null;
         }
         resultAge=0;
         if (record && !scores.writable) notify(t("Record held in memory only","成绩仅保存在本次运行中"));

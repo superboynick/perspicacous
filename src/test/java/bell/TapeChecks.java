@@ -43,9 +43,29 @@ public final class TapeChecks {
         }
     }
 
+    /** Capture the actual commands before the simulation consumes their edges. */
+    private record Input(float forward,float strafe,boolean fire,boolean slide,boolean jump,boolean dash,
+                         boolean grapple,boolean turn,boolean transform,boolean heldJump,boolean heldRight,boolean heldShift) {
+        static Input from(Commands c) {
+            return new Input(c.forward,c.strafe,c.fire,c.slide,c.jump,c.dash,c.grapple,c.turn,c.transform,
+                    c.heldJump,c.heldRight,c.heldShift);
+        }
+    }
+
+    private static void seekTicks(Tape.Player player,Tape.InputTrack track,int... requested) {
+        for(int tick:requested) {
+            int expected=Math.max(0,Math.min(tick,track.ticks()));
+            double time=track.timeAt(tick);
+            player.seek(time);
+            check(player.valid() && player.tickNumber()==expected && player.time()==time
+                    && player.session().time()==time,"Seek missed input tick "+expected);
+        }
+    }
+
     private static final class Attempt {
         private final Tape.Recorder recorder=new Tape.Recorder();
         private final List<Frame> expected;
+        private final List<Input> commands=new ArrayList<>();
         private Session game;
         private int ticks;
         private double delay;
@@ -62,6 +82,7 @@ public final class TapeChecks {
                 skip(delay*.25);
                 skip(delay*.75);
             }
+            if(expected!=null && (game.state()!=Run.State.READY || input.active())) commands.add(Input.from(input));
             recorder.capture(game,input);
         }
 
@@ -108,24 +129,50 @@ public final class TapeChecks {
                 throw new AssertionError(game.title(false)+" diverged at tick "+(index+1));
         }
 
+        private void inspect(Tape tape,Tape.Player player) {
+            byte[] original=tape.encoded();
+            Tape.InputTrack track=tape.inputs();
+            check(track==tape.inputs() && track.ticks()==ticks && commands.size()==ticks,"Input index length");
+            check(track.timeAt(Integer.MIN_VALUE)==0 && track.timeAt(0)==0
+                    && track.timeAt(Integer.MAX_VALUE)==tape.duration(),"Input time bounds");
+            Commands sample=new Commands();
+            Input neutral=Input.from(sample);
+            for(int tick:new int[]{Integer.MIN_VALUE,-1,0,ticks+1,Integer.MAX_VALUE}) {
+                sample.forward=sample.strafe=1;
+                sample.fire=sample.slide=sample.jump=sample.dash=sample.grapple=sample.turn=sample.transform=true;
+                sample.heldJump=sample.heldRight=sample.heldShift=true;
+                track.read(tick,sample);
+                check(neutral.equals(Input.from(sample)),"Out-of-range input retained a key");
+            }
+            // Run one player forward while another reader inspects the tape backwards.
+            for(int i=0;i<ticks;i++) {
+                track.read(ticks-i,sample);
+                check(commands.get(ticks-i-1).equals(Input.from(sample)),"Reversed input sample");
+                sample.clear();
+                track.read(i+1,sample);
+                check(commands.get(i).equals(Input.from(sample)),"Input sample changed");
+                check(player.step() && player.tickNumber()==i+1,"Step rejected");
+                check(track.timeAt(i+1)==player.time(),"Stall or tick time changed");
+                same(i,player.session());
+            }
+            check(Arrays.equals(tape.encoded(),original),"Inspecting inputs changed the recording");
+        }
+
         private void replay(Tape tape) {
             check(tape.duration()==game.time() && tape.ticks()==ticks && tape.key()==game.key(),"Timing header");
             check(tape.mode()==game.mode && tape.index()==game.index && tape.state()==game.state(),"Course header");
             check(tape.splits().equals(game.trace.splits),"Checkpoint metadata");
             Tape.Player player=tape.player();
-            check(player.time()==0 && !player.finished() && player.valid(),"Replay initialization");
-            for(int i=0;i<ticks;i++) {
-                check(player.step(),"Step rejected");
-                same(i,player.session());
-            }
+            check(player.time()==0 && player.tickNumber()==0 && !player.finished() && player.valid(),"Replay initialization");
+            inspect(tape,player);
             check(player.finished() && player.valid() && !player.step(),"Finished step");
             check(player.session().trace.points.equals(game.trace.points),"Ghost route changed");
             check(player.session().trace.splits.equals(game.trace.splits),"Split route changed");
 
-            player.seek(0);
+            seekTicks(player,tape.inputs(),ticks-1,ticks,51,50,49,51,1,0);
             int[] seen={0};
             player.advance(.5/Run.HZ,s->seen[0]++);
-            check(seen[0]==0 && player.time()>0,"Premature tick");
+            check(seen[0]==0 && player.tickNumber()==0 && player.time()>0,"Premature tick");
             double[] dt={1.0/240,1.0/144,1.0/60,1.0/30,.097};
             int iterations=0;
             while(!player.finished()){
@@ -136,8 +183,8 @@ public final class TapeChecks {
             check(seen[0]==ticks && player.valid() && player.time()==tape.duration(),"Playback duration");
             if(delay>0) {
                 player.seek(50.0/Run.HZ+delay*.5);
-                check(player.session().time()==50.0/Run.HZ,"Advanced through a stall");
-                check(player.step(),"Could not cross a stall");
+                check(player.tickNumber()==50 && player.session().time()==50.0/Run.HZ,"Advanced through a stall");
+                check(player.step() && player.tickNumber()==51,"Could not cross a stall");
                 same(50,player.session());
             }
             List<Trace.Split> splits=tape.splits();
@@ -223,7 +270,7 @@ public final class TapeChecks {
         Tape restored=Tape.load(home,atLimit.key());
         check(restored!=null && restored.ticks()==900*Run.HZ,"Long replay did not load");
         Tape.Player player=restored.player();
-        player.seek(restored.duration());
+        seekTicks(player,restored.inputs(),-1,1,idleTicks,idleTicks+1,restored.ticks()-1,Integer.MAX_VALUE);
         check(player.valid() && player.finished(),"Long replay did not finish");
         for(int i=0;i<restored.splits().size();i++) {
             player.seek(restored.splits().get(i).time());
@@ -261,6 +308,13 @@ public final class TapeChecks {
         Tape classic=Tape.load(home,200);
         check(classic!=null && classic.ticks()==1611,"Legacy recording rejected");
         Tape.Player replay=classic.player();
+        Tape.InputTrack track=classic.inputs();
+        Commands input=new Commands();
+        track.read(301,input);
+        check(input.jump && input.heldJump && input.forward==1,"Legacy jump edge lost");
+        track.read(302,input);
+        check(!input.jump && input.heldJump,"Legacy held jump repeated its edge");
+        seekTicks(replay,track,300,301,302,301,300);
         for(int i=0;i<2;i++) {
             replay.seek(2);
             replay.seek(classic.duration());

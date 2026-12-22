@@ -1229,10 +1229,123 @@ public final class PlayerJourney extends Cutline {
             RaceSplits sheet=viewer.splits();
             check(sheet.comparison==RaceSplits.Reference.GUIDE && sheet.mostTimeLost>=0,
                     "No reference for a slower legacy port run");
-            pointer(1130,264);key(TAB);saveImage("splits-harbor");
+            pointer(800,680);
+            held.add(TAB);frame();
+            pointer(1130,264);frame();saveImage("splits-harbor");
+            held.remove(TAB);
             key(H);key(TAB);saveImage("splits-hidden");key(H);
             key(ESCAPE);page(Page.HOME);
         }catch(IOException e){throw new AssertionError(e);}
+    }
+
+    /** Review input transitions and choose a timed leg with no pointer.
+     * Changing a replay selection must never change the original run. */
+    private void inputTimeline(){
+        page(Page.HOME);
+        options.zh=true;
+        int count=scores.finished();
+        for(int world=0;world<Catalog.MODES;world++){
+            selectCampaign(world);
+            for(int i=0;i<6 && choice!=0;i++)key(UP);
+            check(level==0,"First course selection");
+            key(V);page(Page.REPLAY);
+            key(END);key(R);key(COMMA);
+            check(viewer.paused() && viewer.time()==0 && viewer.tickNumber()==0,"Before first tick");
+            key(I);key(PERIOD);
+            check(viewer.inputsVisible() && viewer.tickNumber()==1,"Inputs missing");
+            saveImage("input-first-"+world);
+            // Click the middle of the column 24 ticks ahead of the playhead.
+            pointer(canvas.left+35+256+84.5f*2.35f,canvas.top+183);
+            button=buttonEdge=Input.Buttons.LEFT;
+            frame();release();
+            check(viewer.paused() && viewer.tickNumber()==25 && viewer.time()==25./Run.HZ,"Input seek");
+            key(COMMA);
+            check(viewer.tickNumber()==24 && viewer.time()==24./Run.HZ,"Previous input tick");
+            key(PERIOD);
+            check(viewer.tickNumber()==25 && viewer.valid(),"Next input tick");
+            if(world==Session.SNOW){
+                key(LEFT_BRACKET);
+                check(viewer.tickNumber()==1,"Simultaneous fire and dash did not count once");
+                key(RIGHT_BRACKET);
+                check(viewer.tickNumber()==25,"Missed throw command");
+                key(RIGHT_BRACKET);
+                check(viewer.tickNumber()==46,"Missed magnetic pull");
+                key(LEFT_BRACKET);
+                check(viewer.tickNumber()==25,"Did not rewind to throw");
+                // Hit the far edge of the next diamond, two ticks after centre.
+                pointer(canvas.left+35+256+83.5f*2.35f,canvas.top+99+66+5*25+9);
+                button=buttonEdge=Input.Buttons.LEFT;
+                frame();release();
+                check(viewer.tickNumber()==46,"Tiny-window click missed the edge of an input");
+                key(LEFT_BRACKET);
+            }
+            pointer(800,450);frame();
+            saveImage("inputs-"+world);
+            key(L);saveImage("inputs-en-"+world);key(L);
+            key(H);
+            check(!viewer.inputsVisible(),"Clean replay shows inputs");
+            key(H);key(R);
+            pointer(1190,432);
+            held.add(TAB);
+            key(DOWN);frame();key(world==Session.PORT?NUMPAD_ENTER:ENTER);
+            check(!viewer.inputsVisible() && viewer.rate()==1 && viewer.paused()
+                    && viewer.selectedLeg()==viewer.splits().rows.get(1),"Keyboard leg selection");
+            saveImage("input-table-"+world);
+            held.remove(TAB);frame();
+            check(viewer.inputsVisible(),"Map lost input preference");
+            int tick=viewer.tickNumber();
+            key(B);page(Page.PRACTICE);
+            check(waitingForPractice() && practiceLeg()==viewer.selectedLeg(),"Wrong keyboard exercise");
+            key(ESCAPE);page(Page.REPLAY);
+            check(viewer.tickNumber()==tick && viewer.paused() && viewer.inputsVisible(),"Practice moved input strip");
+            pointer(1442,canvas.bottom-24);
+            button=buttonEdge=Input.Buttons.LEFT;
+            frame();release();
+            check(!viewer.inputsVisible(),"Input button did not close the strip");
+            key(END);
+            int size=viewer.recording().ticks();
+            key(COMMA);
+            check(viewer.tickNumber()==size-1 && !viewer.session().ended(),"Back from finish");
+            key(PERIOD);
+            check(viewer.tickNumber()==size && viewer.session().ended() && viewer.valid(),"Finish after rewind");
+            key(ESCAPE);key(ESCAPE);page(Page.HOME);
+        }
+        check(count==scores.finished(),"Input viewer changed scores");
+    }
+
+    /** The other window sets the first score after this window opened the
+     * course menu. Render both results and reopen the newly available replay. */
+    private void concurrentFinishes() {
+        page(Page.HOME);
+        selectCampaign(Session.PORT);
+        for(int i=0;i<6 && choice!=0;i++)key(DOWN);
+        check(level==0 && !canReplay() && scores.best(200)==null,"Expected fresh port menu");
+        key(ENTER);page(Page.PLAY);
+        Tape tape=GuideRuns.get(mode,0);
+        Tape.Player player=tape.player();
+        player.seek(tape.duration());
+        RecordBook other=new RecordBook(home);
+        check(other.record(player.session(),tape) && other.replaySaved,"Could not seed faster finish");
+        game=DuelChecks.clear(mode,0,2.5);
+        frame();page(Page.RESULTS);
+        check(!record && scores.time(200)==tape.duration() && opponent()==null,"Wrong opponent or result");
+        key(ESCAPE);page(Page.COURSES);
+        check(canReplay(),"Stale negative replay cache");
+        key(T);page(Page.REPLAY);
+        check(viewer.best && viewer.recording().matches(other.best(200)),"Loaded the wrong window's replay");
+        key(ESCAPE);key(M);key(ENTER);page(Page.PLAY);
+        CircuitBook outside=new CircuitBook(home);
+        Circuit winner=outside.start(mode);
+        for(int i=0;i<Catalog.COUNTS[mode];i++)winner.finishLeg(DuelChecks.clear(mode,i,0));
+        check(circuit.previous==null && outside.submit(winner),"Could not seed other circuit");
+        for(int i=0;i<Catalog.COUNTS[mode];i++){
+            game=DuelChecks.clear(mode,i,i==0?2.5:0);
+            frame();
+            if(i+1<Catalog.COUNTS[mode]){page(Page.RESULTS);key(ENTER);page(Page.PLAY);}
+        }
+        page(Page.CIRCUIT);
+        check(!circuit.record && circuits.best(mode).total()==winner.result().total(),"Lost external best");
+        key(ESCAPE);page(Page.COURSES);
     }
 
     @Override public void render() {
@@ -1252,6 +1365,8 @@ public final class PlayerJourney extends Cutline {
             duelTour();
             circuitTour();
             sharedRaces();
+            inputTimeline();
+            concurrentFinishes();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
@@ -1277,6 +1392,7 @@ public final class PlayerJourney extends Cutline {
                 Files.deleteIfExists(profile.resolve("times/race-"+(m*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(Tape.path(profile,103));
+            Files.deleteIfExists(Tape.path(profile,200));
             Files.deleteIfExists(profile.resolve("replays"));
             Path races=profile.resolve("races");
             if(Files.isDirectory(races)) {
@@ -1286,8 +1402,10 @@ public final class PlayerJourney extends Cutline {
                 Files.deleteIfExists(races);
             }
             Files.deleteIfExists(profile.resolve("circuits/circuit-1.bin"));
+            Files.deleteIfExists(profile.resolve("circuits/circuit-2.bin"));
             Files.deleteIfExists(profile.resolve("circuits"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
+            Files.deleteIfExists(profile.resolve(ScoreLock.FILE));
             Files.deleteIfExists(profile);
         }
     }
