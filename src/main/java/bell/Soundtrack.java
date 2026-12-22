@@ -55,14 +55,14 @@ public final class Soundtrack implements Disposable {
     }
 
     public void menu(){ loop("cutline"); }
-    public void stage(int mode,int level) {
-        String id=switch(mode) {
+    static String stageMusic(int mode,int level) {
+        return switch(mode) {
             case 1 -> level<3?"snowfall":"avalanche";
             case 2 -> level<3?"wake":"redline";
             default -> level<2?"chase":level<4?"middle":"fury";
         };
-        loop(id);
     }
+    public void stage(int mode,int level) { loop(stageMusic(mode,level)); }
     public void browse(int mode) { loop(mode==1?"snowfall":mode==2?"wake":"menu"); }
 
     private void loop(String id) {

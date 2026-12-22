@@ -100,7 +100,7 @@ public final class Hud {
         boolean compare=opponent!=null && opponent.trace().splits.size()>=n;
         double delta=compare?split.time()-opponent.trace().splits.get(n-1).time():0;
         String text=compare ? Catalog.diff(delta):Catalog.time(split.time());
-        int color=compare?(delta<=0?MINT:0xff7855):accent;
+        int color=compare?deltaColor(delta):accent;
         c.slash(x-50,y+96,219,32,6,BLACK,.86f);
         c.label("#"+Catalog.number(n),x+1,y+112,15,color);
         c.text(MONO,text,x+50,y+112,14,WHITE,LEFT,113);

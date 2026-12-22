@@ -3,6 +3,7 @@ package bell;
 import bell.game.Commands;
 import bell.game.Run;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.GL20;
@@ -14,6 +15,7 @@ import com.badlogic.gdx.utils.BufferUtils;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.lang.reflect.Proxy;
 import java.lang.management.BufferPoolMXBean;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
@@ -31,6 +33,8 @@ import static org.lwjgl.glfw.GLFW.*;
  * expires. --quick also accelerates a timed run. --fps 8 limits rendering, never
  * the 120 Hz physics. --csv PATH writes one new audit file. Creating the file
  * named by --stop PATH ends the run gracefully at the next display sample.
+ * --varied rotates graphics presets, camera and HUD options, then exercises
+ * the replay, split sheet, practice controls and a focus change after each run.
  *
  * Draw timings include glFinish but exclude rate limiting and level preparation.
  * Memory columns are snapshots, with cumulative JVM garbage collection counters.
@@ -40,13 +44,14 @@ public final class Endurance extends Cutline {
     private static final class Settings {
         long duration;
         int fps=8;
-        boolean quick;
+        boolean quick,varied;
         Path csv,stop;
 
         Settings(String[] args) {
             for(int i=0;i<args.length;i++) {
                 String key=args[i];
                 if(key.equals("--quick")) { quick=true; continue; }
+                if(key.equals("--varied")) { varied=true; continue; }
                 if(++i==args.length) throw new IllegalArgumentException("Missing value for "+key);
                 switch(key){
                     case "--fps" -> fps=Integer.parseInt(args[i]);
@@ -87,7 +92,7 @@ public final class Endurance extends Cutline {
     }
     private static final String HEADER="wall_s,lap,world,course,status,sim_s,draws,mean_draw_ms,max_draw_ms,"
             +"load_ms,retry_ms,heap_bytes,direct_bytes,gdx_unsafe_bytes,gc_count,gc_ms,"
-            +"meshes,textures,shaders,framebuffers,gl_error";
+            +"meshes,textures,shaders,framebuffers,gl_error,quality,review_frames";
     private final Settings settings;
     private final PrintWriter log;
     private final Map<Integer,Resources> baseline=new HashMap<>();
@@ -95,6 +100,8 @@ public final class Endurance extends Cutline {
     private final long period;
     private long window,begin,nextFrame,drawSum,drawMax,loadTime,retryTime;
     private int lap=1,completed,draws,glError,world,course;
+    private int virtualKey=-1,reviewFrames;
+    private Input virtualInput;
     private boolean finished;
     private double simulated;
     private Resources initial;
@@ -118,6 +125,17 @@ public final class Endurance extends Cutline {
             throw new IllegalStateException("Expected an invisible window");
         initial=Resources.sample();
         super.create();
+        if(settings.varied) {
+            Input nativeInput=Gdx.input;
+            virtualInput=(Input)Proxy.newProxyInstance(Input.class.getClassLoader(),new Class<?>[]{Input.class},
+                    (proxy,method,args)->switch(method.getName()) {
+                        case "getX","getY" -> 0;
+                        case "isKeyPressed","isKeyJustPressed" -> (Integer)args[0]==virtualKey;
+                        case "isButtonPressed","isButtonJustPressed" -> false;
+                        case "setCursorCatched","setCursorPosition" -> throw new AssertionError("Native input");
+                        default -> method.invoke(nativeInput,args);
+                    });
+        }
         System.out.printf(Locale.ROOT,"Endurance %dx%d, %d fps cap, %s, %s%n",
                 Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),settings.fps,
                 settings.quick?"accelerated":"real time",Gdx.gl.glGetString(GL20.GL_RENDERER));
@@ -176,7 +194,7 @@ public final class Endurance extends Cutline {
         int tick=game.bell!=null?game.bell.ticks:game.other.ticks;
         if(tick%stride!=0&&!game.ended())return;
         simulated=game.time();
-        tab=mode==Session.BELL&&tick==2*stride;
+        tab=(settings.varied || mode==Session.BELL)&&tick==2*stride;
         frame(1f/settings.fps);
         tab=false;
         if(tick==stride&&!game.ended()){
@@ -190,8 +208,61 @@ public final class Endurance extends Cutline {
         }
     }
 
+    /** Keep transport and input work separate from the pure drawing times. */
+    private void key(int code,Page expected){
+        waitForSample();
+        virtualKey=code;
+        try { super.render(); }
+        finally { virtualKey=-1; }
+        Gdx.gl.glFinish();
+        reviewFrames++;
+        glError=Gdx.gl.glGetError();
+        if(glError!=GL20.GL_NO_ERROR || page!=expected)
+            throw new AssertionError("Review key "+code+" on "+page+", GL "+glError);
+    }
+
+    private void review(){
+        Session actual=game;
+        int key=actual.key();
+        double saved=scores.time(key);
+        selectCampaign(world);
+        key(Input.Keys.V,Page.REPLAY);
+        if(viewer.session().key()!=key)throw new AssertionError("Wrong recording");
+        key(Input.Keys.END,Page.REPLAY);
+        key(Input.Keys.TAB,Page.REPLAY);
+        if(!viewer.valid() || !viewer.session().ended())throw new AssertionError("Broken guide");
+        key(Input.Keys.A,Page.REPLAY);
+        double start=viewer.time();
+        key(Input.Keys.B,Page.PRACTICE);
+        if(!waitingForPractice() || Math.abs(practiceStart()-start)>.009)
+            throw new AssertionError("Wrong practice point");
+        Commands walk=new Commands();
+        walk.forward=1;
+        advance(.05,walk);
+        if(waitingForPractice())throw new AssertionError("Practice frozen");
+        focus(false);focus(true);
+        double at=activeRun().time();
+        key(Input.Keys.TAB,Page.PRACTICE);
+        if(!waitingForPractice() || activeRun().time()!=at)
+            throw new AssertionError("Practice advanced after focus loss");
+        key(Input.Keys.R,Page.PRACTICE);
+        if(activeRun().time()!=practiceStart())throw new AssertionError("Restart missed checkpoint");
+        key(Input.Keys.ESCAPE,Page.REPLAY);
+        if(!viewer.paused() || viewer.time()!=start)throw new AssertionError("Viewer moved");
+        key(Input.Keys.ESCAPE,Page.COURSES);
+        if(game!=actual || viewer!=null || scores.time(key)!=saved)
+            throw new AssertionError("Playback mutated the active attempt");
+    }
+
     private void runCourse(){
         options.zh=(lap+course)%2==0;
+        if(settings.varied) {
+            options.quality=(lap+world+course)%3;
+            options.fov=switch((lap+course)%3){case 0 -> 55;case 1 -> 71;default -> 95;};
+            options.motion=switch((lap+world)%3){case 0 -> 0;case 1 -> 65;default -> 100;};
+            options.ghost=(lap+world)%4!=0;
+            options.guide=(lap+course)%3!=0;
+        }
         mode=world;
         screen(Page.HOME,world);
         frame(0);
@@ -213,13 +284,14 @@ public final class Endurance extends Cutline {
         frame(1f/settings.fps);
         launch(true);
         frame(0);
+        if(settings.varied)review();
     }
 
     private double elapsed(){return (System.nanoTime()-begin)*1e-9;}
 
     private void report(String status){
         Resources r=Resources.sample();
-        int key=world*100+course;
+        int key=options.quality*1000+world*100+course;
         Resources old=status.equals("clear")?baseline.putIfAbsent(key,r):null;
         boolean changed=old!=null&&!old.equals(r);
         if(log!=null){
@@ -231,11 +303,12 @@ public final class Endurance extends Cutline {
                 collections+=Math.max(0,gc.getCollectionCount());
                 pause+=Math.max(0,gc.getCollectionTime());
             }
-            log.printf(Locale.ROOT,"%.3f,%d,%s,%d,%s,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",
+            log.printf(Locale.ROOT,"%.3f,%d,%s,%d,%s,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",
                     elapsed(),lap,Catalog.NAMES[world],course+1,changed?"resource_change":status,simulated,
                     draws,drawSum*1e-6/Math.max(1,draws),drawMax*1e-6,loadTime*1e-6,retryTime*1e-6,
                     ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed(),direct,
-                    BufferUtils.getAllocatedBytesUnsafe(),collections,pause,r.meshes,r.textures,r.shaders,r.targets,glError);
+                    BufferUtils.getAllocatedBytesUnsafe(),collections,pause,r.meshes,r.textures,r.shaders,r.targets,
+                    glError,options.quality,reviewFrames);
             if(log.checkError())throw new IllegalStateException("Cannot write endurance CSV");
         }
         if(changed)throw new AssertionError("GL allocation changed on "+key+" from "+old+" to "+r);
@@ -250,9 +323,11 @@ public final class Endurance extends Cutline {
 
     @Override public void render(){
         if(finished)return;
-        draws=glError=0;
+        draws=glError=reviewFrames=0;
         drawSum=drawMax=loadTime=retryTime=0;
         simulated=0;
+        Input nativeInput=Gdx.input;
+        if(settings.varied)Gdx.input=virtualInput;
         try { runCourse(); }
         catch(Stop stop){report(stop.getMessage());exit(stop.getMessage());return;}
         catch(RuntimeException|Error failure){
@@ -260,6 +335,7 @@ public final class Endurance extends Cutline {
             catch(RuntimeException loggingFailure){failure.addSuppressed(loggingFailure);}
             throw failure;
         }
+        finally {Gdx.input=nativeInput;}
         report("clear");
         completed++;
         if(++course<Catalog.COUNTS[world])return;

@@ -224,7 +224,7 @@ public final class Menu {
             c.text(LABEL,a.circuit.record?t("NEW CIRCUIT RECORD","刷新全程纪录"):
                     t("BEST    ","全程最佳    ")+time(old.total()),97,498,24,a.circuit.record?MINT:WHITE,LEFT,405);
             if(old!=null)c.text(MONO,diff(result.total()-old.total())+"s",661,498,18,
-                    result.total()<=old.total()?MINT:RED,RIGHT,186);
+                    deltaColor(result.total()-old.total()),RIGHT,186);
             c.text(LABEL,t("RETRIES   ","重试次数   ")+result.retries(),99,549,18,MUTED,LEFT,400);
         } else {
             c.text(LABEL,t("Run all six courses in order. Every attempt counts.","依次跑完六关。即使重试，已经用掉的时间也会保留。"),96,497,20,WHITE,LEFT,615);
@@ -419,22 +419,27 @@ public final class Menu {
         double old=a.previous==null?0:a.previous.time();
         if(a.record) c.text(LABEL,t("NEW PERSONAL BEST","刷新个人纪录"),96,452,26,MINT,LEFT,369);
         else c.text(LABEL,t("BEST","个人纪录")+"   "+(old>0?time(old):"--:--.---"),96,452,23,WHITE,LEFT,390);
-        if(won&&old>0)c.text(MONO,diff(s.time()-old)+"s",708,452,22,s.time()<old?MINT:RED,RIGHT,224);
+        if(won&&old>0)c.text(MONO,diff(s.time()-old)+"s",708,452,22,deltaColor(s.time()-old),RIGHT,224);
         c.text(LABEL,t("S TARGET","S 目标")+"   "+time(s.target()),96,513,22,MUTED,LEFT,475);
         c.text(LABEL,t("ROUTE","路线复盘"),889,84,31,WHITE,LEFT,215);
         if(a.canReplay()) watchButton(1115,60,199,t("T   REPLAY","T   本局回放"));
         c.text(MONO,Math.round(s.player.travel)+" M",1495,87,20,theme,RIGHT,282);
         maps.draw(s,a.opponent()==null?null:a.opponent().trace(),892,144,593,386,false,true);
         c.text(LABEL,stats(s),889,582,21,WHITE,LEFT,615);
+        if(a.opponent()!=null){
+            String legend=a.racingRival()?t("RIVAL","对手路线"):a.benchmark!=null?
+                    t("S ROUTE","示范路线"):t("PREVIOUS BEST","之前的最佳路线");
+            c.line(894,627,939,627,3,WHITE,1);
+            c.text(LABEL,t("THIS RUN","本次路线"),955,627,17,WHITE,LEFT,164);
+            c.line(1130,627,1175,627,5,CourseChart.REFERENCE,1);
+            c.text(LABEL,legend,1191,627,17,CourseChart.REFERENCE,LEFT,294);
+        }
         if(a.benchmark!=null) {
             double rival=a.benchmark.time();
-            String legend=a.racingRival()?t("WHITE   THIS RUN      GREY   RIVAL","白线  本次路线     灰线  对手路线"):
-                    t("WHITE   THIS RUN      GREY   S ROUTE","白线  本次路线     灰线  示范路线");
-            c.text(LABEL,legend,890,627,17,MUTED,LEFT,606);
             String label=a.racingRival()?t("RIVAL   ","对手用时   "):t("S ROUTE   ","示范用时   ");
             c.text(LABEL,label+time(rival),890,670,21,accent,LEFT,336);
-            if(won)c.text(MONO,diff(s.time()-rival)+"s",1490,670,20,s.time()<=rival?MINT:RED,RIGHT,241);
-        } else if (old>0)c.text(LABEL,t("WHITE   THIS RUN      GREY   BEST GHOST","白线  本次路线     灰线  之前的最佳路线"),890,627,17,MUTED,LEFT,606);
+            if(won)c.text(MONO,diff(s.time()-rival)+"s",1490,670,20,deltaColor(s.time()-rival),RIGHT,241);
+        }
         String exit=a.circuit==null?t("COURSE SELECT","选择关卡"):t("END CIRCUIT","结束连跑，返回选关");
         if(won) {
             option(0,last?t("WORLDS","返回世界"):t("NEXT COURSE","下一关"),91,620,490,a.choice==0);

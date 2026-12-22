@@ -73,6 +73,22 @@ tasks.register('verifyControls', JavaExec) {
 }
 tasks.named('verifyGraphics') { dependsOn verifyControls }
 
+tasks.register('verifyEndurance', JavaExec) {
+    group = 'verification'
+    description = 'Cycle the 18 courses, rendering presets, replays and practice in a hidden, silent window.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'bell.Endurance'
+    minHeapSize = '48m'
+    maxHeapSize = '256m'
+    args '--varied', '--fps', providers.gradleProperty('enduranceFps').orElse('8').get()
+    if (providers.gradleProperty('enduranceMinutes').isPresent())
+        args '--minutes', providers.gradleProperty('enduranceMinutes').get()
+    if (providers.gradleProperty('enduranceCsv').isPresent())
+        args '--csv', providers.gradleProperty('enduranceCsv').get()
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+}
+
 tasks.register('captureReel', JavaExec) {
     group = 'media'
     description = 'Record actual runs into a silent 60 fps movie and audio cue sheet using FFmpeg.'
@@ -81,5 +97,7 @@ tasks.register('captureReel', JavaExec) {
     mainClass = 'bell.Showreel'
     args providers.gradleProperty('reelDir').orElse('build/reel').get(),
             providers.gradleProperty('reelWidth').orElse('1920').get()
+    if (providers.gradleProperty('reelCourse').isPresent())
+        args providers.gradleProperty('reelCourse').get()
     if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
 }

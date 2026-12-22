@@ -4,7 +4,6 @@ import bell.breakline.Breakline;
 import bell.game.Run;
 import bell.game.Stage;
 import bell.whiteout.Whiteout;
-import java.util.Locale;
 
 /** Stable IDs are also used for stage records. */
 public final class Catalog {
@@ -60,6 +59,9 @@ public final class Catalog {
     }
 
     public static String diff(double seconds) {
-        return (seconds < 0 ? "-" : "+") + String.format(Locale.ROOT, "%.3f", Math.abs(seconds));
+        if(!Double.isFinite(seconds))return "--";
+        long ms=Math.round(Math.abs(seconds)*1000);
+        if(ms==0)return "0.000";
+        return (seconds<0?"-":"+")+ms/1000+"."+(ms%1000<100?"0":"")+number((int)(ms%1000));
     }
 }

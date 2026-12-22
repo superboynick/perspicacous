@@ -36,19 +36,9 @@ final class ReplaySplits {
             Row row=data.rows.get(i);
             routes[i]=row.section(route);
             durations[i]=Catalog.time(row.duration());
-            segments[i]=diff(row.segmentDelta());
-            totals[i]=compare?diff(row.totalDelta()):Catalog.time(row.until());
+            segments[i]=Catalog.diff(row.segmentDelta());
+            totals[i]=compare?Catalog.diff(row.totalDelta()):Catalog.time(row.until());
         }
-    }
-
-    private static String diff(double d){
-        if(!Double.isFinite(d))return "--";
-        return abs(d)<.0005?"0.000":Catalog.diff(d);
-    }
-
-    private static int tint(double delta) {
-        if(!Double.isFinite(delta) || abs(delta)<.0005)return MUTED;
-        return delta>0?0xff836f:MINT;
     }
 
     double point(float x,float y){
@@ -115,8 +105,8 @@ final class ReplaySplits {
                 c.rect(964,cy-3,70*bar,6,ink);
             }
             c.text(MONO,durations[i],1183,cy,17,WHITE,RIGHT,142);
-            if(compare)c.text(MONO,segments[i],1344,cy,17,tint(row.segmentDelta()),RIGHT,151);
-            c.text(MONO,totals[i],1507,cy,17,compare?tint(row.totalDelta()):accent,RIGHT,151);
+            if(compare)c.text(MONO,segments[i],1344,cy,17,deltaColor(row.segmentDelta()),RIGHT,151);
+            c.text(MONO,totals[i],1507,cy,17,compare?deltaColor(row.totalDelta()):accent,RIGHT,151);
         }
         c.rect(68,657,1464,54,BLACK,.97f);
         c.text(LABEL,a.t("CLICK A LEG   Jump to its start.   B   Practice from there.",

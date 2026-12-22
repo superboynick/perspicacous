@@ -93,6 +93,10 @@ public final class SplitChecks {
     }
 
     public static void run(){
+        check(Catalog.diff(-.00049).equals("0.000") && Catalog.diff(0).equals("0.000")
+                && Catalog.diff(-.0005).equals("-0.001") && Catalog.diff(9.9999).equals("+10.000")
+                && Catalog.diff(-16.07).equals("-16.070") && Catalog.diff(Double.NaN).equals("--"),
+                "Millisecond precision or sign");
         int count=0;
         for(int m=0;m<Catalog.MODES;m++)for(int i=0;i<Catalog.COUNTS[m];i++)
             count+=compare(GuideRuns.get(m,i));

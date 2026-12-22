@@ -2,6 +2,7 @@ package bell;
 
 import bell.game.Cue;
 import bell.game.Run;
+import bell.render.CameraOffset;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -41,7 +42,7 @@ public final class Showreel extends Cutline {
         shot(BELL,4,0,504),
         shot(BELL,2,420,736),
         shot(BELL,5,1376,1876),
-        shot(BELL,3,816,1176),
+        shot(BELL,3,2012,2372),
         chapter(PORT),
         shot(PORT,2,1420,1920),
         shot(PORT,5,544,1244),
@@ -54,6 +55,10 @@ public final class Showreel extends Cutline {
     };
 
     private final Path movie, sheet;
+    private static final int READY_FRAMES=90,RESULT_FRAMES=150;
+    private final Clip trial;
+    private final int totalFrames;
+    private final CameraOffset eye=new CameraOffset();
     private final StringBuilder score=new StringBuilder();
     private final HashMap<Integer,Tape> tapes=new HashMap<>();
     private final int w,h;
@@ -68,7 +73,7 @@ public final class Showreel extends Cutline {
     private ReelCards cards;
     private boolean complete;
 
-    private Showreel(Path folder,int width) {
+    private Showreel(Path folder,int width,String course) {
         super(folder.resolve("profile"),new Options(),true);
         movie=folder.resolve("cutline.mp4");
         sheet=folder.resolve("cutline.tsv");
@@ -76,6 +81,19 @@ public final class Showreel extends Cutline {
         draft=w<1440;
         options.quality=draft?1:2;
         options.zh=true;
+        if(course==null){
+            trial=null;
+            totalFrames=4080;
+        }else{
+            if(!course.matches("[1-3]-[1-6]"))
+                throw new IllegalArgumentException("Use world-course, for example 2-5");
+            int m=course.charAt(0)-'1',i=course.charAt(2)-'1';
+            Tape guide=GuideRuns.get(m,i);
+            if(guide==null)throw new IllegalArgumentException("Unavailable demonstration "+course);
+            tapes.put(guide.key(),guide);
+            trial=shot(m,i,0,guide.ticks());
+            totalFrames=READY_FRAMES+(guide.ticks()+1)/2+RESULT_FRAMES;
+        }
     }
 
     public static void main(String[] args)throws IOException {
@@ -84,7 +102,7 @@ public final class Showreel extends Cutline {
         int width=args.length>1?Integer.parseInt(args[1]):1920;
         if(width<736 || width%32!=0 || width>3840)
             throw new IllegalArgumentException("Use a width from 736 through 3840, divisible by 32.");
-        Showreel reel=new Showreel(folder,width);
+        Showreel reel=new Showreel(folder,width,args.length>2?args[2]:null);
         if(Files.exists(reel.movie)||Files.exists(reel.sheet))
             throw new IOException("Use a fresh output directory for each take.");
         var config=Launcher.configuration(reel,true,true);
@@ -124,7 +142,10 @@ public final class Showreel extends Cutline {
     }
 
     private void open(Clip cut){
-        if(frame==0)sound("beat","avalanche",.81f,24*60./175);
+        if(trial!=null){
+            sound("beat",Soundtrack.stageMusic(cut.world,cut.course),.80f,0);
+            sound("fx","ready",.65f,0);
+        }else if(frame==0)sound("beat","avalanche",.81f,24*60./175);
         if(cut.course<0) {
             if(cut.world==SNOW) sound("fx","ready",.64f,0);
             if(cut.world==BELL){
@@ -152,6 +173,7 @@ public final class Showreel extends Cutline {
         age=clock=(float)game.time();
         page=Page.PLAY;
         renderer.seek(game,options);
+        eye.reset();
         hud.reset();
         while(tick<cut.start){
             step(false);
@@ -161,7 +183,9 @@ public final class Showreel extends Cutline {
     }
 
     private void step(boolean audible) {
+        eye.beforeTick(game.player);
         if(!take.step())throw new AssertionError("Invalid input tape");
+        eye.sample(game.player,0);
         tick++;
         for(Cue cue:game.events){
             if(audible) {
@@ -186,16 +210,34 @@ public final class Showreel extends Cutline {
     @Override protected void display(float dt){
         age+=dt;
         clock+=dt;
-        renderer.draw(game,options,null,dt,null,output);
+        renderer.draw(game,options,null,dt,eye,output);
         output.begin();
         canvas.begin();
-        hud.draw(this,renderer.camera,dt);
+        if(page==Page.RESULTS)menu.draw(this);
+        else hud.draw(this,renderer.camera,dt);
         canvas.end();
         output.end();
     }
 
-    @Override public void render() {
-        if(complete)return;
+    /** Run a whole guide in order, followed by the game's normal result
+     * screen. Only the new capture directory can receive a score file. */
+    private void drawTrial(){
+        if(frame==0)open(trial);
+        if(frame>=READY_FRAMES){
+            if(!take.finished()){
+                step(true);
+                if(!take.finished())step(true);
+            }else if(page==Page.PLAY){
+                if(!take.valid() || tick!=trial.end || game.state()!=Run.State.CLEARED)
+                    throw new AssertionError("Guide failed before the finish");
+                finish();
+            }
+        }
+        display(1f/60f);
+        output.begin();
+    }
+
+    private void drawEdit(){
         Clip cut=EDIT[clip];
         if(at==0){
             System.out.println("Take "+(clip+1)+" at frame "+frame);
@@ -213,19 +255,26 @@ public final class Showreel extends Cutline {
             output.begin();
             if(slow)cards.halfSpeed();
         }
+    }
+
+    @Override public void render() {
+        if(complete)return;
+        if(trial==null)drawEdit();
+        else drawTrial();
         try {
             writeFrame();
             output.end();
             frame++;
-            if(++at==cut.frames()){
-                if(cut.course>=0 && tick!=cut.end)throw new AssertionError("Misaligned cut");
+            if(trial==null && ++at==EDIT[clip].frames()){
+                if(EDIT[clip].course>=0 && tick!=EDIT[clip].end)throw new AssertionError("Misaligned cut");
                 clip++;
                 at=0;
             }
-            if(clip==EDIT.length){
+            if(trial==null?clip==EDIT.length:frame==totalFrames){
                 stream.close();
                 if(encoder.waitFor()!=0)throw new IOException("FFmpeg failed");
-                if(frame!=4080)throw new AssertionError("Check edit lengths");
+                if(frame!=totalFrames || trial!=null && page!=Page.RESULTS)
+                    throw new AssertionError("Check edit lengths");
                 sound("end","-",0,0);
                 Files.writeString(sheet,score);
                 System.out.println("Captured "+frame+" frames to "+movie);

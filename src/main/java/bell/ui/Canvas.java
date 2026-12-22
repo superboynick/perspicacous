@@ -18,20 +18,32 @@ public final class Canvas implements Disposable {
     public enum Face { TITLE, LABEL, MONO, HAN, HEADLINE }
     public static final int LEFT=0, MID=1, RIGHT=2;
 
+    static int deltaColor(double seconds){
+        if(!Double.isFinite(seconds) || abs(seconds)<.0005)return MUTED;
+        return seconds>0?0xff836f:MINT;
+    }
+
     private final SpriteBatch batch = new SpriteBatch(4096);
     private final GlyphLayout layout = new GlyphLayout();
     private final float[] vertices=new float[20];
     private final Matrix4 projection=new Matrix4();
+    // HUD glyphs and solid shapes can share a draw call even when interleaved.
+    private final PixmapPacker atlas=new PixmapPacker(2048,2048,Pixmap.Format.RGBA8888,3,false);
     private final Texture white, speckle;
+    private final float whiteU,whiteV;
     private final Texture[] art=new Texture[3];
     private final BitmapFont[] fonts=new BitmapFont[Face.values().length];
     private float scale;
     public float left,right,top,bottom,span,height;
 
     public Canvas() {
-        Pixmap pixel=new Pixmap(1,1,Pixmap.Format.RGBA8888);
+        atlas.setTransparentColor(new Color(1,1,1,0));
+        Pixmap pixel=new Pixmap(4,4,Pixmap.Format.RGBA8888);
         pixel.setColor(1,1,1,1); pixel.fill();
-        white=new Texture(pixel);
+        // Sample a constant white centre so even thin lines avoid nearby glyphs.
+        var solid=atlas.pack(pixel);
+        whiteU=(solid.getX()+2f)/atlas.getPageWidth();
+        whiteV=(solid.getY()+2f)/atlas.getPageHeight();
         pixel.dispose();
         Pixmap dots=new Pixmap(256,256,Pixmap.Format.RGBA8888);
         Random random=new Random(60291);
@@ -48,18 +60,20 @@ public final class Canvas implements Disposable {
         StringBuilder ascii=new StringBuilder();
         for(int i=32;i<127;i++) ascii.append((char)i);
         String latin=ascii+"·×°";
-        fonts[0]=font("Anton-Regular",174,latin);
-        fonts[1]=font("BarlowCondensed-BoldItalic",78,latin);
-        fonts[2]=font("SpaceMono-Bold",102,latin);
-        fonts[3]=font("NotoSansSC",64,Gdx.files.internal("fonts/glyphs.txt").readString("UTF-8"));
-        fonts[4]=font("NotoSansSC",144," 暂停操作指南设置退出游戏？过关失手");
+        fonts[0]=font("Anton-Regular",174,latin,null);
+        fonts[1]=font("BarlowCondensed-BoldItalic",78,latin,atlas);
+        fonts[2]=font("SpaceMono-Bold",102,latin,atlas);
+        fonts[3]=font("NotoSansSC",64,Gdx.files.internal("fonts/glyphs.txt").readString("UTF-8"),atlas);
+        fonts[4]=font("NotoSansSC",144," 暂停操作指南设置退出游戏？过关失手",null);
+        white=solid.page.getTexture();
         resize();
     }
 
-    private BitmapFont font(String id,int size,String chars) {
+    private BitmapFont font(String id,int size,String chars,PixmapPacker packer) {
         FreeTypeFontGenerator generator=new FreeTypeFontGenerator(Gdx.files.internal("fonts/"+id+".ttf"));
         FreeTypeFontGenerator.FreeTypeFontParameter p=new FreeTypeFontGenerator.FreeTypeFontParameter();
         p.characters=chars;
+        p.packer=packer;
         p.size=size;
         p.kerning=!id.equals("NotoSansSC");
         p.magFilter=Texture.TextureFilter.Linear;
@@ -105,6 +119,10 @@ public final class Canvas implements Disposable {
         vertices[i]=x; vertices[i+1]=900-y; vertices[i+2]=color; vertices[i+3]=u; vertices[i+4]=v;
     }
 
+    private void solid(int i,float x,float y,float color) {
+        vertex(i,x,y,color,whiteU,whiteV);
+    }
+
     private void color(int c,float alpha) {
         batch.setColor((c>>16&255)/255f,(c>>8&255)/255f,(c&255)/255f,alpha);
     }
@@ -112,7 +130,7 @@ public final class Canvas implements Disposable {
     public void rect(float x,float y,float w,float h,int c) { rect(x,y,w,h,c,1); }
     public void rect(float x,float y,float w,float h,int c,float alpha) {
         if (w<=0 || h<=0 || alpha<=0) return;
-        color(c,alpha); batch.draw(white,x,900-y-h,w,h);
+        color(c,alpha); batch.draw(white,x,900-y-h,w,h,whiteU,whiteV,whiteU,whiteV);
     }
     public void fill(int c,float alpha) { rect(left,top,span,height,c,alpha); }
 
@@ -122,8 +140,8 @@ public final class Canvas implements Disposable {
 
     public void quad(float a,float b,float c,float d,float e,float f,float g,float h,int rgb,float alpha) {
         float col=packed(rgb,alpha);
-        vertex(0,a,b,col,0,0);vertex(5,c,d,col,1,0);
-        vertex(10,e,f,col,1,1);vertex(15,g,h,col,0,1);
+        solid(0,a,b,col);solid(5,c,d,col);
+        solid(10,e,f,col);solid(15,g,h,col);
         batch.draw(white,vertices,0,20);
     }
 
@@ -164,8 +182,8 @@ public final class Canvas implements Disposable {
 
     public void gradient(float x,float y,float w,float h,int color,float start,float end,boolean vertical){
         float a=packed(color,start),b=packed(color,end);
-        vertex(0,x,y,a,0,0);vertex(5,x+w,y,vertical?a:b,1,0);
-        vertex(10,x+w,y+h,b,1,1);vertex(15,x,y+h,vertical?b:a,0,1);
+        solid(0,x,y,a);solid(5,x+w,y,vertical?a:b);
+        solid(10,x+w,y+h,b);solid(15,x,y+h,vertical?b:a);
         batch.draw(white,vertices,0,20);
     }
 
@@ -239,8 +257,11 @@ public final class Canvas implements Disposable {
     public void right(String s,float x,float y,float size,int c) { text(Face.LABEL,s,x,y,size,c,RIGHT,0); }
 
     @Override public void dispose() {
-        batch.dispose(); white.dispose(); speckle.dispose();
+        batch.dispose(); speckle.dispose();
         for(BitmapFont font:fonts)font.dispose();
+        // Shared fonts do not own textures. Release each atlas page exactly once.
+        for(var page:atlas.getPages())page.getTexture().dispose();
+        atlas.dispose();
         for(Texture t:art)t.dispose();
     }
 }
