@@ -18,13 +18,14 @@ import static java.lang.Math.*;
 public final class Menu {
     private final Canvas c;
     private final RouteMap maps;
+    private final DuelBoard board;
     private Cutline a;
     private boolean zh;
     private int accent;
     private record Hit(int id,float x,float y,float w,float h,float skew) {}
     private final List<Hit> targets=new ArrayList<>();
 
-    public Menu(Canvas canvas){c=canvas;maps=new RouteMap(canvas);}
+    public Menu(Canvas canvas){c=canvas;maps=new RouteMap(canvas);board=new DuelBoard(c,maps);}
     public void clear(){targets.clear();}
     private void target(int id,float x,float y,float w,float h){
         targets.add(new Hit(id,x,y,w,h,0));
@@ -46,12 +47,13 @@ public final class Menu {
             case HOME -> home();
             case COURSES -> courses();
             case CIRCUIT -> circuit();
+            case DUEL -> duel();
             case PAUSE -> pause();
             case HELP -> help();
             case SETTINGS -> settings();
             case KEYS -> keyboard();
             case RESULTS -> results();
-            case QUIT, END_CIRCUIT -> quit();
+            case QUIT, END_CIRCUIT, END_DUEL -> quit();
             default -> { }
         }
     }
@@ -125,6 +127,10 @@ public final class Menu {
         nav(PREVIOUS,"<",218,20,48,true);
         c.text(MONO,"0"+(a.mode+1)+"  /  03",351,42,15,WHITE,MID,152);
         nav(NEXT,">",437,20,48,true);
+        boolean duelHot=a.hover==TWO_PLAYERS;
+        c.slash(675,20,250,44,8,duelHot?WHITE:accent,1);
+        c.text(LABEL,t("J    LOCAL DUEL","J    同机对决")+"    /    "+number(a.level+1),804,42,20,BLACK,MID,223);
+        target(TWO_PLAYERS,675,20,258,44);
         nav(MANUAL,t("[F1]  CONTROLS","[F1]  操作"),1122,20,154,true);
         nav(OPTIONS,t("SETTINGS","设置"),1292,20,123,true);
         nav(LANGUAGE,t("中文","ENGLISH"),1433,20,104,true);
@@ -256,6 +262,12 @@ public final class Menu {
         if(a.canReplay())watchButton(1074,750,376,t("T  REPLAY LAST COURSE","T   观看最后一关"));
     }
 
+    private void duel(){
+        board.draw(a);
+        option(0,board.action(),96,649,530,a.choice==0);
+        option(1,t("COURSE SELECT","返回选关"),84,726,530,a.choice==1);
+    }
+
     private void pause(){
         c.fill(BLACK,.53f);
         c.quad(c.left,c.top,708,c.top,553,c.bottom,c.left,c.bottom,BLACK,.96f);
@@ -265,6 +277,7 @@ public final class Menu {
         String[] labels=zh?new String[]{"继续",retry,"操作说明","设置","选关"}
                 :new String[]{"RESUME",retry,"CONTROLS","SETTINGS","COURSE SELECT"};
         if(a.circuit!=null)labels[4]=t("END CIRCUIT","结束连跑，返回选关");
+        if(a.duel!=null)labels[4]=t("END LOCAL DUEL","结束对决，返回选关");
         for(int i=0;i<labels.length;i++)option(i,labels[i],106-i*10,333+i*75,425,a.choice==i);
         c.mono(time(a.circuit==null?a.game.time():a.circuit.elapsed(a.game)),84,771,26,WHITE);
         c.label(a.circuit==null?t("CLOCK STOPPED","计时暂停"):t("CIRCUIT PAUSED","全程计时暂停"),87,817,17,MUTED);
@@ -486,10 +499,15 @@ public final class Menu {
         c.grain(0x8895c1,.063f);
         logo(667,247,56);
         boolean ending=a.page==Page.END_CIRCUIT;
-        c.text(TITLE,ending?t("END THIS CIRCUIT?","结束本次连跑？"):t("LEAVE THE GAME?","退出游戏？"),800,422,80,WHITE,MID,1234);
+        boolean duel=a.page==Page.END_DUEL;
+        String heading=duel?t("END THIS DUEL?","结束本场对决？"):
+                ending?t("END THIS CIRCUIT?","结束本次连跑？"):t("LEAVE THE GAME?","退出游戏？");
+        c.text(TITLE,heading,800,422,80,WHITE,MID,1234);
+        if(duel)c.text(LABEL,t("Both routes and the match score will be cleared.",
+                "两位玩家的本场路线和胜场都将清除。"),800,513,zh?22:26,accent,MID,1234);
         if(ending)c.text(LABEL,t("You keep your course records but lose this circuit's progress.",
                 "已获得的单关纪录会保留。本次连跑进度将会丢失。"),800,513,zh?22:26,accent,MID,1234);
         option(0,t("STAY","返回"),433,585,334,a.choice==0);
-        option(1,ending?t("END CIRCUIT","结束连跑"):t("QUIT","退出游戏"),815,585,334,a.choice==1);
+        option(1,duel?t("END DUEL","结束对决"):ending?t("END CIRCUIT","结束连跑"):t("QUIT","退出游戏"),815,585,334,a.choice==1);
     }
 }

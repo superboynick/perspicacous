@@ -21,24 +21,27 @@ import static java.lang.Math.*;
 /** Desktop screens, clock and input. Course logic never reads wall time. */
 public class Cutline extends ApplicationAdapter {
     public enum Page {
-        HOME, COURSES, CIRCUIT, PLAY, PRACTICE, PAUSE, SETTINGS, KEYS, HELP, RESULTS, REPLAY, END_CIRCUIT, QUIT;
+        HOME, COURSES, CIRCUIT, DUEL, PLAY, PRACTICE, PAUSE, SETTINGS, KEYS, HELP,
+        RESULTS, REPLAY, END_CIRCUIT, END_DUEL, QUIT;
         public boolean controlsRunner(){return this==PLAY || this==PRACTICE;}
     }
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
-    public static final int WATCH=107, MARATHON=108, DEMO=109;
+    public static final int WATCH=107, MARATHON=108, DEMO=109, TWO_PLAYERS=110;
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
     public final CircuitBook circuits;
     public Circuit circuit;
+    public Duel duel;
     public Session game;
     public Page page=Page.HOME;
     public RecordBook.Best previous, benchmark;
     /** A guide can be the opponent without becoming a personal record. */
     public RecordBook.Best opponent(){
         if(page==Page.PRACTICE)return practiceGhost;
+        if(duel!=null)return duel.opponent();
         return benchmark==null?previous:benchmark;
     }
     public boolean record, focused=true, settingsSaved=true;
@@ -187,7 +190,7 @@ public class Cutline extends ApplicationAdapter {
             if(pressed(L)) language();
             if(page==Page.REPLAY) {
                 updateReplay(seconds);
-            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.SETTINGS && page!=Page.KEYS) {
+            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.END_DUEL && page!=Page.SETTINGS && page!=Page.KEYS) {
                 if(page==Page.HELP) back();
                 else showChild(Page.HELP);
             } else if(page.controlsRunner()) {
@@ -288,7 +291,8 @@ public class Cutline extends ApplicationAdapter {
             canvas.centre(notice,x+335,y+21,20,Canvas.GOLD);
         }
         canvas.end();
-        boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.KEYS||page==Page.HELP||page==Page.RESULTS||page==Page.END_CIRCUIT||
+        boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.KEYS||page==Page.HELP||page==Page.RESULTS||
+                page==Page.END_CIRCUIT||page==Page.END_DUEL||page==Page.DUEL||
                 (page==Page.REPLAY&&viewer.paused()) || practiceDone();
         sound.volume(dt,soft,focused);
     }
@@ -300,18 +304,25 @@ public class Cutline extends ApplicationAdapter {
     private void start(int newMode,int course,boolean retry,boolean challenge){
         mode=newMode;
         level=course;
-        if(!retry && (options.newProfile || options.lastMode!=mode || options.lastCourse!=course)) {
-            options.lastMode=mode;
-            options.lastCourse=course;
-            changed();
-        }
-        last[mode]=course;
         game=Catalog.start(mode,course);
-        recorder=new Tape.Recorder();
         lastTape=null;
-        previous=scores.best(game.key());
-        if(!challenge || rival!=null && rival.tape().key()!=game.key())rival=null;
-        benchmark=rival!=null?rival.best():challenge?GuideRuns.best(mode,level):null;
+        if(duel!=null) {
+            duel.begin();
+            recorder=null;
+            previous=benchmark=null;
+            rival=null;
+        }else{
+            if(!retry && (options.newProfile || options.lastMode!=mode || options.lastCourse!=course)) {
+                options.lastMode=mode;
+                options.lastCourse=course;
+                changed();
+            }
+            last[mode]=course;
+            recorder=new Tape.Recorder();
+            previous=scores.best(game.key());
+            if(!challenge || rival!=null && rival.tape().key()!=game.key())rival=null;
+            benchmark=rival!=null?rival.best():challenge?GuideRuns.best(mode,level):null;
+        }
         record=false;
         noticeTime=0;
         accumulator=0;
@@ -320,12 +331,18 @@ public class Cutline extends ApplicationAdapter {
         sound.stage(mode,course);
         sound.ui(retry?"restart":"ready");
         screen(Page.PLAY,0);
+        if(duel!=null && !retry) controls.blockHeld();
         if(challenge && benchmark==null)
             notify(t("Guide unavailable. Running solo.","示范路线不可用，已切换到普通挑战"));
         newFrame=true;
     }
 
     public void finish() {
+        if(duel!=null){
+            duel.finish(game);
+            screen(Page.DUEL,0);
+            return;
+        }
         record=scores.record(game);
         lastTape=recorder==null?null:recorder.finish(game);
         recorder=null;
@@ -350,6 +367,18 @@ public class Cutline extends ApplicationAdapter {
     private void startCircuit(){
         circuit=circuits.start(mode);
         start(mode,0,false);
+    }
+
+    private void openDuel(){
+        circuit=null;
+        duel=new Duel(mode,level);
+        game=null;
+        previous=benchmark=null;
+        rival=null;
+        lastTape=null;
+        record=false;
+        noticeTime=0;
+        screen(Page.DUEL,0);
     }
 
     private void retry(){
@@ -534,7 +563,7 @@ public class Cutline extends ApplicationAdapter {
     }
 
     protected void screen(Page next,int selected){
-        if((page==Page.RESULTS || page==Page.CIRCUIT) && (next==Page.HOME || next==Page.COURSES))
+        if((page==Page.RESULTS || page==Page.CIRCUIT || duel!=null) && (next==Page.HOME || next==Page.COURSES))
             sound.stopEffects();
         if(page.controlsRunner() || next.controlsRunner()) {
             controls.resetActions(next.controlsRunner() && !page.controlsRunner());
@@ -543,7 +572,11 @@ public class Cutline extends ApplicationAdapter {
             captureMouse(next.controlsRunner());
         }
         page=next;choice=selected;hover=-1;age=0;
-        if(next==Page.COURSES || next==Page.HOME){benchmark=null;rival=null;}
+        if(next==Page.COURSES || next==Page.HOME){
+            benchmark=null;
+            rival=null;
+            if(duel!=null){duel=null;game=null;}
+        }
         tab=false;scroll=0;draggedSlider=-1;
         lastX=Gdx.input.getX();lastY=Gdx.input.getY();
         if(menu!=null) menu.clear();
@@ -612,6 +645,8 @@ public class Cutline extends ApplicationAdapter {
 
     private void leaveCourse(){
         if(circuit!=null && !circuit.complete()) showChild(Page.END_CIRCUIT);
+        else if(duel!=null && duel.phase()!=Duel.Phase.COMPLETE && duel.phase()!=Duel.Phase.READY)
+            showChild(Page.END_DUEL);
         else courses(level);
     }
 
@@ -624,6 +659,7 @@ public class Cutline extends ApplicationAdapter {
         switch(page) {
             case COURSES -> screen(Page.HOME,mode);
             case CIRCUIT -> courses(level);
+            case DUEL -> leaveCourse();
             case PAUSE -> resumeGame();
             case KEYS -> {
                 if(confirmDefaults){cancelCapture();return;}
@@ -631,7 +667,7 @@ public class Cutline extends ApplicationAdapter {
                 noticeTime=0;
                 screen(Page.SETTINGS,settingsChoice);
             }
-            case HELP, SETTINGS, END_CIRCUIT -> {
+            case HELP, SETTINGS, END_CIRCUIT, END_DUEL -> {
                 mode=helpOrigin;
                 if(dirty)save();
                 screen(parent,parentChoice);
@@ -651,7 +687,7 @@ public class Cutline extends ApplicationAdapter {
             case SETTINGS -> SETTINGS_COUNT+1;
             case KEYS -> KeyLayout.COUNT+1;
             case RESULTS -> game.state()==Run.State.CLEARED ? 3:2;
-            case QUIT,CIRCUIT,END_CIRCUIT -> 2;
+            case QUIT,CIRCUIT,END_CIRCUIT,DUEL,END_DUEL -> 2;
             default -> 1;
         };
     }
@@ -689,8 +725,9 @@ public class Cutline extends ApplicationAdapter {
         if(settling)resultAge+=dt;
         int x=Gdx.input.getX(),y=Gdx.input.getY();
         float mx=canvas.mouseX(x),my=canvas.mouseY(y);
-        boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
-        if(pressed(ESCAPE)||pressed(BACKSPACE)||(!settling && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT))){
+        boolean handoff=page==Page.DUEL && duel.phase()!=Duel.Phase.READY;
+        boolean click=(!handoff || age>=.20f) && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        if(pressed(ESCAPE)||pressed(BACKSPACE)||(!settling && !handoff && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT))){
             sound.ui("ui");back();return;
         }
         // A pointer drag belongs to the slider where the press began. Its
@@ -706,6 +743,8 @@ public class Cutline extends ApplicationAdapter {
         pointAtMenu(x,y,mx,my,click,dt);
         if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay(false);return;}
         if(pressed(V)&&page==Page.COURSES){replay(true);return;}
+        if(pressed(J)&&page==Page.COURSES){openDuel();return;}
+        if(page==Page.DUEL && duel.phase()==Duel.Phase.LOST && pressed(options.keys.menuRetry())){retry();return;}
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
         if(page==Page.SETTINGS && pressed(K)){showKeys();return;}
         if(pressed(M)&&page==Page.COURSES) {screen(Page.CIRCUIT,0);return;}
@@ -719,8 +758,9 @@ public class Cutline extends ApplicationAdapter {
                 return;
             }
         }
-        int vertical=(pressed(DOWN)||!settling&&pressed(S)?1:0)-(pressed(UP)||!settling&&pressed(W)?1:0);
-        int horizontal=(pressed(RIGHT)||!settling&&pressed(D)?1:0)-(pressed(LEFT)||!settling&&pressed(A)?1:0);
+        boolean letters=!settling && (!handoff || age>=.20f);
+        int vertical=(pressed(DOWN)||letters&&pressed(S)?1:0)-(pressed(UP)||letters&&pressed(W)?1:0);
+        int horizontal=(pressed(RIGHT)||letters&&pressed(D)?1:0)-(pressed(LEFT)||letters&&pressed(A)?1:0);
         if(page==Page.SETTINGS&&choice<5) {
             if(horizontal!=0) settingsRepeat=System.nanoTime()+325_000_000L;
             else if((controls.down(LEFT)||controls.down(RIGHT))&&System.nanoTime()>settingsRepeat){
@@ -749,7 +789,7 @@ public class Cutline extends ApplicationAdapter {
                 }
                 else adjust(hover,mx<815?-1:1);
             } else activate(hover);
-        } else if(pressed(ENTER)||(!settling&&pressed(SPACE))||pressed(NUMPAD_ENTER))activate(choice);
+        } else if(pressed(ENTER)||(!settling&&!handoff&&pressed(SPACE))||pressed(NUMPAD_ENTER))activate(choice);
     }
 
     private static boolean downMouse(){return Gdx.input.isButtonPressed(Input.Buttons.LEFT);}
@@ -759,6 +799,7 @@ public class Cutline extends ApplicationAdapter {
         if(id==BACK) {back();return;}
         if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}
         if(id==MARATHON){screen(Page.CIRCUIT,0);return;}
+        if(id==TWO_PLAYERS){openDuel();return;}
         if(id==LANGUAGE) {language();return;}
         if(id==LEAVE) {screen(Page.QUIT,0);return;}
         if(id==OPTIONS) {showChild(Page.SETTINGS);return;}
@@ -771,6 +812,10 @@ public class Cutline extends ApplicationAdapter {
         switch(page) {
             case HOME -> selectCampaign(id);
             case COURSES -> start(mode,id,false);
+            case DUEL -> {
+                if(id==0) start(mode,level,duel.phase()==Duel.Phase.LOST);
+                else leaveCourse();
+            }
             case CIRCUIT -> {
                 boolean done=circuit!=null && circuit.complete();
                 if(id==(done?1:0)) startCircuit();
@@ -793,7 +838,7 @@ public class Cutline extends ApplicationAdapter {
                 } else if(id==1) retry();
                 else leaveCourse();
             }
-            case END_CIRCUIT -> { if(id==1) courses(level); else back(); }
+            case END_CIRCUIT, END_DUEL -> { if(id==1) courses(level); else back(); }
             case SETTINGS -> { if(id==KEYBOARD)showKeys();else adjust(id,1); }
             case KEYS -> {
                 noticeTime=0;

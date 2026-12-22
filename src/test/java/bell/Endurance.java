@@ -34,7 +34,7 @@ import static org.lwjgl.glfw.GLFW.*;
  * the 120 Hz physics. --csv PATH writes one new audit file. Creating the file
  * named by --stop PATH ends the run gracefully at the next display sample.
  * --varied rotates graphics presets, camera and HUD options, then exercises
- * the replay, split sheet, practice controls and a focus change after each run.
+ * the replay, split sheet, practice controls, a focus change and a local duel.
  *
  * Draw timings include glFinish but exclude rate limiting and level preparation.
  * Memory columns are snapshots, with cumulative JVM garbage collection counters.
@@ -254,6 +254,31 @@ public final class Endurance extends Cutline {
             throw new AssertionError("Playback mutated the active attempt");
     }
 
+    /** Play the handoff against the route from the main run, then leave the
+     * results. The second route is simulated offscreen at full physics rate. */
+    private void reviewDuel(Session cleared){
+        double saved=scores.time(cleared.key());
+        key(Input.Keys.J,Page.DUEL);
+        key(Input.Keys.ENTER,Page.PLAY);
+        if(opponent()!=null)throw new AssertionError("First player inherited a route");
+        game=cleared;
+        finish();
+        key(-1,Page.DUEL);
+        key(Input.Keys.ENTER,Page.PLAY);
+        key(Input.Keys.TAB,Page.PLAY);
+        if(duel.player()!=1 || opponent()==null || opponent().trace()!=cleared.trace || game.time()!=0)
+            throw new AssertionError("Bad handoff");
+        double extra=(lap+world+course)%2==0 ? 0 : .125;
+        game=DuelChecks.clear(world,course,extra);
+        finish();
+        key(-1,Page.DUEL);
+        if(duel.winner()!=(extra==0?-1:0) || duel.gap()!=extra)
+            throw new AssertionError("Wrong local result");
+        key(Input.Keys.ESCAPE,Page.COURSES);
+        if(duel!=null || scores.time(cleared.key())!=saved)
+            throw new AssertionError("Local result leaked");
+    }
+
     private void runCourse(){
         options.zh=(lap+course)%2==0;
         if(settings.varied) {
@@ -272,6 +297,7 @@ public final class Endurance extends Cutline {
         frame(0);
         DemoRuns.visit(world,course,this::visit);
         if(game.state()!=Run.State.CLEARED)throw new AssertionError("Pilot did not clear course");
+        Session cleared=game;
         finish();
         frame(0);
         if(page!=Page.RESULTS||!scores.writable)throw new AssertionError("Missing results or record");
@@ -284,7 +310,10 @@ public final class Endurance extends Cutline {
         frame(1f/settings.fps);
         launch(true);
         frame(0);
-        if(settings.varied)review();
+        if(settings.varied){
+            review();
+            reviewDuel(cleared);
+        }
     }
 
     private double elapsed(){return (System.nanoTime()-begin)*1e-9;}

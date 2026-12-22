@@ -278,6 +278,7 @@ public final class GameChecks {
         PortHintChecks.run();
         TapeChecks.verify();
         CircuitChecks.run();
+        DuelChecks.run();
         ResponseChecks.run();
         InputEdgeChecks.run();
         KeyLayoutChecks.run();

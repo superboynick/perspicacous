@@ -68,6 +68,11 @@ final class Controls {
     void lostFocus() {
         clearPending();
         refocusing=true;
+        blockHeld();
+    }
+
+    // A new player must not inherit movement or fire from the previous turn.
+    void blockHeld() {
         if(Gdx.input!=null) for(int key=0;key<blocked.length;key++) blocked[key]=Gdx.input.isKeyPressed(key);
     }
 
