@@ -10,10 +10,10 @@ Extract the whole folder and double-click **CUTLINE.exe**. Java is included. Kee
 
 For a local duel, highlight a course and press **J**, then Enter. Pass the keyboard to P2 after P1 finishes. Enter starts the chase. A rematch swaps the order.
 
-回放时按住 **Tab** 查看路线和分段差。点击一段暂停在起点，**B** 单独计时练习，**R** 回到练习点，**Esc** 返回录像。
+回放时按 **I** 看操作，按 `[` 和 `]` 跳到前后一次动作，逗号和句号可前后单步。按住 **Tab** 查看路线和分段差。点击一段或用上下键和回车定位到起点，松开 **Tab** 后按 **B** 单独计时练习。按 **R** 回到练习点，**Esc** 返回录像。试试[六个竞速小练习](https://github.com/superboynick/perspicacous/blob/61ae786893da01dd25e455c76007dcd82a5564d2/docs/DRILLS.md)。
 
-In a replay, hold **Tab** and click a row to visit a split. Use **B** to time that leg, **R** to try again, and **Esc** to return to the replay.
+In a replay, press **I** to see inputs, then use `[` and `]` to move between actions. Hold **Tab** and click a row to visit a split. Use **B** to time that leg, **R** to try again, and **Esc** to return to the replay.
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/a772330191ec27e4d75c5988534217e6984eeb86) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/61ae786893da01dd25e455c76007dcd82a5564d2) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
