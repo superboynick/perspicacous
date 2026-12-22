@@ -94,13 +94,79 @@ public final class ResponseChecks {
         check(worst<.00004,Catalog.NAMES[mode]+" "+fps+" Hz drift "+worst);
     }
 
+    /** At 240 Hz each dash tick spans two frames. A clamp at both ends
+     * previously made the 34 m/s hook alternate 80 and 203 mm steps. */
+    private static void fast(int mode,int fps,boolean hook) {
+        Session s=Catalog.start(mode,0);
+        Runner p=s.player;
+        Commands c=new Commands();
+        c.grapple=hook;
+        c.dash=!hook;
+        CameraOffset offset=new CameraOffset();
+        int prior=0;
+        double x=p.x,z=p.z,worst=0;
+        for(int frame=1;frame*Run.HZ/fps<18;frame++){
+            int due=frame*Run.HZ/fps;
+            while(prior<due){
+                offset.beforeTick(p);
+                s.step(c);
+                prior++;
+            }
+            offset.sample(p,((frame*Run.HZ)%fps)/(double)fps);
+            double nx=p.x+offset.x,nz=p.z+offset.z;
+            if(due>0)check(p.speed>25 && nz<s.trace.points.get(0).z(),"Dash onset");
+            if(frame>1 && due>=4){
+                double step=Math.hypot(nx-x,nz-z);
+                worst=Math.max(worst,Math.abs(step-p.speed/fps));
+            }
+            x=nx;z=nz;
+        }
+        check(worst<.00004,Catalog.NAMES[mode]+" "+fps+" Hz fast drift "+worst);
+    }
+
+    private static void stops(){
+        Session s=Catalog.start(Session.BELL,0);
+        Commands c=new Commands();
+        c.forward=-1;
+        c.dash=true;
+        CameraOffset offset=new CameraOffset();
+        Runner p=s.player;
+        float wall=(s.bell.maze.depth-1)*bell.game.Maze.CELL;
+        for(int tick=0;tick<50;tick++){
+            offset.beforeTick(p);
+            s.step(c);
+            for(int i=0;i<=12;i++){
+                offset.sample(p,i/12.);
+                check(p.z+offset.z<wall-.27f,"Camera entered rear wall");
+                if(p.vz==0)check(offset.z<=0,"Extrapolated a blocked axis");
+            }
+        }
+        check(p.vz==0 && p.z>wall-.37f,"Missed the wall");
+        s=Catalog.start(Session.PORT,0);
+        p=s.player;
+        float spawn=p.z;
+        c.forward=1;
+        c.dash=true;
+        s.step(c);
+        check(Math.abs(p.z-spawn)>.1 && Math.abs(p.z-spawn)<.4,"Short reset setup");
+        offset.beforeTick(p);
+        c.transform=true;
+        s.step(c);
+        offset.sample(p,0);
+        check(p.z==spawn && offset.x==0 && offset.y==0 && offset.z==0,"Interpolated a reset");
+    }
+
     private static void bounds() {
         Runner p=new Runner(0,0);
         CameraOffset offset=new CameraOffset();
         offset.beforeTick(p);
         p.x=.2f; p.z=.2f; p.vx=p.vz=24;
+        offset.sample(p,0);
+        double rear=Math.hypot(offset.x,offset.z);
+        check(rear<=.210001 && offset.x<0 && offset.z<0,"High speed lag bound");
         offset.sample(p,1);
         check(Math.hypot(offset.x,offset.z)<=.080001 && offset.x>.05f,"Dash prediction bound");
+        check(Math.abs(rear+Math.hypot(offset.x,offset.z)-Math.hypot(p.x,p.z))<1e-6,"Lost dash travel");
         p.vx=0;
         offset.sample(p,1);
         check(offset.x==0 && offset.z>0,"Wall clipping");
@@ -114,8 +180,10 @@ public final class ResponseChecks {
         offset.beforeTick(p);
         p.y=.17f;
         p.vy=19;
-        offset.sample(p,.95);
-        check(offset.y==.04f,"Jump cap");
+        offset.sample(p,0);
+        check(Math.abs(offset.y+.13f)<1e-6f,"Jump interpolation");
+        offset.sample(p,1);
+        check(Math.abs(offset.y-.04f)<1e-6f,"Jump cap");
         p.low=true;
         offset.sample(p,.95);
         check(offset.y==0,"Beam clearance");
@@ -132,9 +200,14 @@ public final class ResponseChecks {
                 if(m==Session.PORT)dash(m,early,true,false);
             }
             dash(m,4,false,true);
-            for(int fps:new int[]{30,60,120,144,165,240,360})running(m,fps);
+            for(int fps:new int[]{30,60,120,144,165,240,360}) {
+                running(m,fps);
+                fast(m,fps,false);
+                if(m==Session.BELL)fast(m,fps,true);
+            }
         }
         bounds();
+        stops();
         System.out.println("Verified dash windows, buffered replays and camera offsets at seven frame rates.");
     }
 
