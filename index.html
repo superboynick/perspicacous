@@ -45,13 +45,14 @@ button:disabled{opacity:.45;cursor:default;pointer-events:none}
 svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round;fill:none;flex-shrink:0}
 svg.defs{display:none}
 header,.tools,.track,.group,.stamp,footer,.shortcuts,.righthead{display:flex;align-items:center;gap:var(--s2)}
-header{padding:var(--s5) 0;justify-content:space-between;gap:var(--s4);flex-wrap:wrap}
-.stamp{gap:var(--s4)}
+header{display:grid;grid-template-columns:1fr auto;grid-template-areas:"brand lang" "tools tools";padding:var(--s5) 0;gap:var(--s3)}
+.stamp{grid-area:brand;gap:var(--s4)}
+#lang{grid-area:lang;border:1px solid var(--border);padding-inline:var(--s2);min-width:48px;white-space:nowrap}
 h1{display:flex;align-items:center;line-height:1;font-family:var(--face);font-weight:400;transform:skew(-9deg);margin-left:var(--s1)}
 h1::before{content:"";width:.54em;height:.85em;margin-right:.10em;background:linear-gradient(90deg,var(--accent) 0 25%,transparent 25% 37%,var(--accent) 37% 62%,transparent 62% 74%,var(--accent) 74% 100%)}
 .stamp span{font-size:var(--fs-sm);font-weight:600;letter-spacing:.13em;color:var(--c-300);white-space:nowrap}
-.tools{flex:1;justify-content:flex-end}
-.tools button{border:1px solid var(--border);white-space:nowrap}
+.tools{grid-area:tools;justify-content:flex-end}
+.tools button{flex:1;border:1px solid var(--border);white-space:nowrap;scroll-margin-top:140px}
 .tools button[aria-pressed=true]{color:var(--bg);border-color:var(--accent);background-color:var(--accent)}
 .tools button[aria-pressed=true]:hover{background:var(--accent-hover)}
 .tools svg{width:18px}
@@ -101,6 +102,7 @@ video{background:var(--bg);display:block;width:100%;height:auto;aspect-ratio:16/
 #chapters{display:flex;gap:var(--s2);flex-wrap:wrap}
 #chapters button{background:var(--surface);padding:0 var(--s2);font-weight:600}
 #chapters button span{color:var(--accent);font-weight:700}
+#chapters button[aria-current=step]{box-shadow:inset 0 -2px var(--accent);background-color:var(--accent-soft)}
 #chapters button:hover{background:var(--c-800)}
 .righthead{justify-content:space-between;margin-bottom:var(--s4);color:var(--text-muted)}
 .righthead h2{font-size:var(--fs-base)}
@@ -120,6 +122,8 @@ video{background:var(--bg);display:block;width:100%;height:auto;aspect-ratio:16/
 .choice[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .choice[aria-pressed=true]::before{opacity:1}
 .choice[aria-pressed=true] i{color:var(--accent)}
+html[lang=en] .choice strong{font:400 var(--fs-h2)/1 var(--face);letter-spacing:.015em;text-transform:uppercase}
+html[lang=en] .choice::after{background:linear-gradient(101deg,var(--surface) 21%,transparent 55%)}
 #app.multi .layout{grid-template-columns:minmax(0,1fr)}
 #app.multi .expand{display:flex}
 #app.multi aside,.expand{display:none}
@@ -127,19 +131,24 @@ video{background:var(--bg);display:block;width:100%;height:auto;aspect-ratio:16/
 footer{flex-wrap:wrap;margin-top:var(--s6);padding:var(--s5) 0 var(--s7);border-top:1px solid var(--border);justify-content:space-between;color:var(--c-400);font-size:var(--fs-sm);gap:var(--s3)}
 .shortcuts{gap:var(--s4);flex-wrap:wrap}
 kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-200)}
-@media(max-width:439px){
+@media(max-width:519px){
   .tools button{padding:0 var(--s1)}
   .tools svg{display:none}
+  html[lang=en] .headline{gap:var(--s2)}
+  html[lang=en] .headline h2{font-size:clamp(16px,4.95vw,20px)}
+  .headline output:empty{display:none}
 }
 @media(max-width:359px){
   .page{padding-inline:var(--s3)}
+  .stamp{gap:var(--s2)}
+  .stamp span{letter-spacing:.06em}
+  .tools{gap:var(--s1)}
+  .tools button{font-size:12px}
+  .tools button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
   .timer{font-size:12px}
   #rates{min-width:40px}
 }
 @media(max-width:639px){
-  header{gap:var(--s3)}
-  .tools{justify-content:stretch}
-  .tools button{flex:1}
   #player.compare .stream{display:grid;grid-template-columns:minmax(0,1fr) 76px;align-items:center}
   #player.compare video{max-height:clamp(104px,calc((100dvh - 248px)/3),50vw)}
   #player.compare:fullscreen video{max-height:clamp(76px,calc((100dvh - 124px)/3),50vw)}
@@ -168,6 +177,17 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
   .headline output{font-size:var(--fs-h2)}
   #details{font-size:var(--fs-base)}
 }
+@media(min-width:640px) and (max-width:759px){
+  html[lang=en] .choice strong{font-size:22px}
+}
+@media(min-width:640px) and (max-width:1023px){
+  .compare .expand .sub{display:none}
+  .compare .expand{padding-inline:var(--s2)}
+}
+@media(min-width:900px){
+  header{grid-template-columns:1fr auto auto;grid-template-areas:"brand tools lang"}
+  .tools button{flex:auto}
+}
 @media(min-width:1024px){
   .page{padding:0 40px}
   header{padding:var(--s6) 0}
@@ -191,6 +211,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-reel" viewBox="0 0 24 24"><path d="M2 9h20v12H2zM2 9l-1-4 19-4 1 4zM6 4l3 3m3-4 3 3"/><path fill="currentColor" d="M10 13v4l4-2z"/></symbol>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M5 12h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M8 15h8"/></symbol>
+  <symbol id="i-maze" viewBox="0 0 24 24"><path d="M8 3H3v18h12M13 3h8v18M8 3v9h8V8h-3M8 17h8v4"/></symbol>
   <symbol id="i-many" viewBox="0 0 24 24"><path d="M2 4h20v16H2z M8.5 4v16M15.5 4v16"/></symbol>
   <symbol id="i-one" viewBox="0 0 24 24"><path d="M3 20l17-17m-10 0h10v10M3 7v14h14"/></symbol>
   <symbol id="i-go" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4l13 8-13 8z"/></symbol>
@@ -205,12 +226,14 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
 </svg>
 <main class="page" id="app">
   <header>
-    <div class="stamp"><h1>CUTLINE</h1><span>实机放映室</span></div>
+    <div class="stamp"><h1>CUTLINE</h1><span id="brand">实机放映室</span></div>
     <nav class="tools" aria-label="播放模式">
-      <button id="reel" aria-pressed="false"><svg aria-hidden="true"><use href="#i-reel"/></svg>68 秒剪辑</button>
-      <button id="moves" aria-pressed="false"><svg aria-hidden="true"><use href="#i-keys"/></svg>双键开局</button>
+      <button id="reel" aria-pressed="false"><svg aria-hidden="true"><use href="#i-reel"/></svg><span>68 秒剪辑</span></button>
+      <button id="moves" aria-pressed="false"><svg aria-hidden="true"><use href="#i-keys"/></svg><span>双键开局</span></button>
+      <button id="workshop" aria-pressed="false"><svg aria-hidden="true"><use href="#i-maze"/></svg><span>迷宫工坊</span></button>
       <button id="compare" aria-pressed="false"><svg aria-hidden="true"><use href="#i-many"/></svg><span>三路同看</span></button>
     </nav>
+    <button id="lang" title="English (L)" lang="en" aria-label="English (L)">EN</button>
   </header>
   <div class="layout">
     <section id="deck" aria-label="比赛录像">
@@ -245,30 +268,44 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
     </aside>
   </div>
   <footer>
-    <p>游戏实机录制 · 自动示范输入 · 60 fps</p>
-    <div class="shortcuts"><span><kbd>空格</kbd>播放 / 暂停</span><span><kbd>← →</kbd>前后 2 秒</span><span><kbd>, .</kbd>逐帧</span><span><kbd>1 2 3</kbd>切换世界</span></div>
+    <p id="caption">游戏实机录制 · 自动示范输入 · 60 fps</p>
+    <div class="shortcuts"></div>
   </footer>
-  <noscript>请直接打开文件夹中的 Whiteout.mp4、Last-Bell.mp4、Breakline.mp4、First-Moves.mp4 或 CUTLINE.mp4 播放。</noscript>
+  <noscript>请直接打开文件夹中的影片。Open a video from this folder. Whiteout.mp4 · Last-Bell.mp4 · Breakline.mp4 · First-Moves.mp4 · Workshop.mp4 · CUTLINE.mp4</noscript>
 </main>
 <script>
 'use strict';
+// Chapter positions are exact frames in the exported 60 fps movies.
 const tracks = [
-  {file:'Last-Bell', title:'终钟', route:'日蚀钟楼', frames:1991, time:'29.175',
-   note:'先借封印牵引上屋檐，在日蚀下化魔反追。破掉八枚封印后，冲回中庭的金钟。',
-   jumps:[[1,'钩索起步'],[6.6,'化魔反击'],[27.4,'冲向钟门']]},
-  {file:'Whiteout', title:'雪盲', route:'极点失联', frames:1402, time:'19.367',
-   note:'冲过横木，投出武器，接住无人机掉落的装备。留一发电弧，同时击落两架。',
-   jumps:[[1,'喷射起步'],[3.1,'空中夺械'],[16.7,'电弧双击']]},
-  {file:'Breakline', title:'断层', route:'风眼尽头', frames:2164, time:'32.058',
-   note:'绕港连穿十五道计时门，贴上黄墙，在蓝轨末端跳离。借两道风口冲上环形高架。',
-   jumps:[[7.9,'贴墙转弯'],[20.8,'高速上轨'],[22.7,'风口连跳']]},
-  {file:'CUTLINE', title:'实机剪辑', route:'三座世界', frames:4080,
-   note:'68 秒看完三种玩法。三处慢镜头标有 0.5×，完整挑战均按原速录制。',
-   jumps:[[0,'雪林夺械'],[19,'山城追逐'],[35,'高架跑酷'],[52,'雪地撤离']]},
-  {file:'First-Moves', title:'双键开局', route:'第一关', frames:2100,
-   note:'开局不动鼠标，跟着下方亮起的键操作。断层看到 2/6，按住 W，把空格换成 D。到 3/6 先松 D，再松 W。',
-   jumps:[[0,'终钟 · F + G'],[8,'雪盲 · W + G'],[18,'断层 · W + 空格'],[24.6,'换键过弯']]}
+  {file:'Last-Bell', title:['终钟','Last Bell'], route:['日蚀钟楼','Black Sun'], tag:['迷宫追猎','Maze chase'], frames:1991, time:'29.175',
+   note:['先借封印牵引上屋檐，在日蚀下化魔反追。破掉八枚封印后，冲回中庭的金钟。',
+         'Grapple a seal to reach the eaves. Transform during the eclipse and chase the hunters. Break all eight seals and sprint back to the golden bell.'],
+   jumps:[[60,'钩索起步','First grapple'],[396,'化魔反击','Transform'],[1644,'冲向钟门','Final sprint']]},
+  {file:'Whiteout', title:['雪盲','Whiteout'], route:['极点失联','Zero Signal'], tag:['雪林夺械','Disarm'], frames:1402, time:'19.367',
+   note:['冲过横木，投出武器，接住无人机掉落的装备。留一发电弧，同时击落两架。',
+         'Vault the log, throw your weapon and catch the next one as it drops from a drone. Save one arc shot to take down two targets.'],
+   jumps:[[60,'喷射起步','Launch'],[186,'空中夺械','Midair catch'],[1002,'电弧双击','Double hit']]},
+  {file:'Breakline', title:['断层','Breakline'], route:['风眼尽头','Eye of the Gale'], tag:['高架跑酷','Parkour'], frames:2164, time:'32.058',
+   note:['绕港连穿十五道计时门，贴上黄墙，在蓝轨末端跳离。借两道风口冲上环形高架。',
+         'Race through fifteen gates around the harbor. Run along the yellow wall and jump off the blue rail. Ride two updrafts to the high loop.'],
+   jumps:[[474,'贴墙转弯','Wall run'],[1248,'高速上轨','Rail ride'],[1362,'风口连跳','Wind lifts']]},
+  {file:'CUTLINE', title:['实机剪辑','Gameplay reel'], route:['三座世界','Three worlds'], frames:4080,
+   note:['68 秒看完三种玩法。三处慢镜头标有 0.5×，完整挑战均按原速录制。',
+         'All three worlds in 68 seconds. The three slow-motion shots are marked 0.5×. Watch the full runs at normal speed in the world selector.'],
+   jumps:[[0,'雪林夺械','Snowfield'],[1140,'山城追逐','The chase'],[2100,'高架跑酷','Harbor run'],[3120,'雪地撤离','Extraction']]},
+  {file:'First-Moves', title:['双键开局','First Moves'], route:['第一关','Course 01'], frames:2100,
+   note:['开局不动鼠标，跟着下方亮起的键操作。断层看到 2/6，按住 W，把空格换成 D。到 3/6 先松 D，再松 W。',
+         'Leave the mouse still and follow the highlighted keys. In Breakline, hold W and switch from Space to D at 2/6. Release D, then W at 3/6.'],
+   jumps:[[0,'终钟 · F + G','Last Bell · F + G'],[480,'雪盲 · W + G','Whiteout · W + G'],[1080,'断层 · W + 空格','Breakline · W + Space'],[1476,'换键过弯','Turn']]},
+  {file:'Workshop', title:['迷宫工坊','Maze Workshop'], route:['改图与试跑','Edit & race'], frames:2400,
+   note:['工坊里按 Tab 对比路线，Z 撤销改动。钥匙孔按住 Shift + F，通关后按 X 导出。复盘天际线时按四次 ] 找到第四钩，按逗号退一步。按 B 接手，用 W + G 续跑。回编辑器按 V 看高手全程。',
+         'Tab compares routes. Z undoes an edit. Hold Shift + F in Keyhole and export with X. In the Skyline replay, press ] four times, then comma once. Take over with B and hold W + G. Back in the editor, V shows the full run.'],
+   jumps:[[0,'改一格','Edit a tile'],[360,'钥匙孔','Keyhole'],[1100,'找第四钩','Hook 4'],[1656,'B 接手','Take over'],[1992,'零开火','No shots']]}
 ];
+const groupJumps=[[90,'同步起跑','Race start'],[420,'第一次化魔','Transform'],[1002,'雪地双击','Double hit'],[1362,'港口风跳','Wind lifts']];
+const extras=['reel','moves','workshop'];
+let english=false, notice=['',''], currentChapter=null;
+const tr=(zh,en)=>english?en:zh;
 const $ = s => document.getElementById(s);
 const app=$('app'), player=$('player'), line=$('line');
 const videos=[], choices=[...document.querySelectorAll('.choice')];
@@ -284,14 +321,18 @@ function icon(key,name,value){
   el.querySelector('use').setAttribute('href','#i-'+name);
   title(el,value);
 }
-function message(value=''){
+function message(zh='',en=''){
+  notice=[zh,en];
+  const value=tr(zh,en);
   $('msg').hidden=!value;
   $('msg').textContent=value;
 }
 function failed(i){
   if(active().includes(i)){
     pause();
-    message('无法载入 '+tracks[i].file+'.mp4。请完整解压文件夹，或直接用播放器打开影片。');
+    const file=tracks[i].file+'.mp4';
+    message('无法载入 '+file+'。请完整解压文件夹，或直接用播放器打开影片。',
+            'Could not load '+file+'. Extract the entire archive or open the film in your video player.');
   }
 }
 tracks.forEach((t,i)=>{
@@ -299,8 +340,7 @@ tracks.forEach((t,i)=>{
   wrap.className='stream';
   const focus=document.createElement('button');
   focus.className='expand';
-  focus.innerHTML='<span>'+t.title+'<span class="sub"> · '+t.route+'</span></span><b>'+(t.time||'')+'</b><svg aria-hidden="true"><use href="#i-one"/></svg>';
-  title(focus,'单独观看'+t.title);
+  focus.innerHTML='<span></span><b>'+(t.time||'')+'</b><svg aria-hidden="true"><use href="#i-one"/></svg>';
   focus.addEventListener('click',()=>show(i,false,true));
   const view=document.createElement('button');
   view.className='view';
@@ -333,8 +373,8 @@ function refreshAudio(){
   const possible=active().filter(i=>!videos[i].ended&&videos[i].currentTime<lengths[i]-.002);
   const audio=possible.includes(selected)?selected:possible[0];
   videos.forEach((v,i)=>{v.muted=muted||i!==audio});
-  const on=group&&audio!==undefined?' · '+tracks[audio].title:'';
-  icon('mute',muted?'silent':'volume',(muted?'打开声音':'静音')+on);
+  const on=group&&audio!==undefined?' · '+tr(...tracks[audio].title):'';
+  icon('mute',muted?'silent':'volume',(muted?tr('打开声音','Unmute'):tr('静音','Mute'))+on);
 }
 function updateLine(){
   const i=main(),t=Math.min(lengths[i],videos[i].currentTime||0);
@@ -346,12 +386,22 @@ function updateLine(){
   player.classList.toggle('fresh',!t||t>=lengths[i]-.002);
   $('end').textContent=clock(lengths[i]);
   line.setAttribute('aria-valuetext',clock(t)+' / '+clock(lengths[i]));
+  const frame=Math.floor(t*60+.0001);
+  const jumps=group?groupJumps:tracks[i].jumps;
+  let j=jumps.length-1;
+  while(j>=0&&frame<jumps[j][0])j--;
+  const next=$('chapters').children[j]||null;
+  if(next!==currentChapter){
+    if(currentChapter)currentChapter.removeAttribute('aria-current');
+    if(next)next.setAttribute('aria-current','step');
+    currentChapter=next;
+  }
 }
 function repaint(){
   player.classList.toggle('playing',running);
-  const text=running?'暂停':'播放';
+  const text=running?tr('暂停','Pause'):tr('播放','Play');
   icon('play',running?'stop':'go',text);
-  document.querySelectorAll('.view').forEach((b,i)=>title(b,text+(group?'三路录像':tracks[i].title)));
+  document.querySelectorAll('.view').forEach((b,i)=>title(b,text+tr('',' ')+(group?tr('三路录像','all runs'):tr(...tracks[i].title))));
   refreshAudio();
   updateLine();
 }
@@ -371,7 +421,7 @@ function pause(){
   cancelAnimationFrame(animation);
   videos.forEach(v=>{v.pause();if(v.playbackRate!==rate)v.playbackRate=rate});
   if(align)jump(videos[main()].currentTime);
-  if($('msg').textContent==='正在同步画面…')message();
+  if(notice[0]==='正在同步画面…')message();
   repaint();
 }
 function tick(stamp){
@@ -412,7 +462,7 @@ function play(){
       const busy=active().some(i=>videos[i].seeking||videos[i].readyState<3&&!videos[i].ended);
       const wait=performance.now()-start;
       if(!busy||wait>=4000){message();begin(token);return}
-      if(wait>720&&$('msg').hidden)message('正在同步画面…');
+      if(wait>720&&$('msg').hidden)message('正在同步画面…','Synchronizing runs…');
       animation=requestAnimationFrame(ready);
     }
     ready();
@@ -428,7 +478,8 @@ function begin(token){
       if(token!==change)return;
       if(movie.error){failed(i);return}
       pause();
-      message('播放已中断，请再试一次。也可在文件夹里直接打开 '+tracks[i].file+'.mp4。');
+      message('播放已中断，请再试一次。也可在文件夹里直接打开 '+tracks[i].file+'.mp4。',
+              'Playback was interrupted. Try again or open '+tracks[i].file+'.mp4 from the extracted folder.');
     });
   }
   animation=requestAnimationFrame(tick);
@@ -441,23 +492,27 @@ function seek(t,start=running){
 }
 function sceneName(i){
   const t=tracks[i];
-  return t.title+' · '+t.route;
+  return tr(...t.title)+' · '+tr(...t.route);
 }
 function describe(){
   const data=tracks[selected];
+  $('compare').querySelector('span').textContent=group?tr('返回单路','One view'):tr('三路同看','Compare');
   $('idx').textContent=group?'1–3':selected>=3?data.frames/60+'s':'0'+(1+selected);
-  $('name').textContent=group?'三路同步':sceneName(selected);
-  $('rank').innerHTML=group||!data.time?'':'<small>S 级</small>00:'+data.time;
-  $('details').textContent=group?'三条录像同时起跑，先完成的画面停在结算页。点击片名放大，继续看同一刻。':data.note;
+  $('name').textContent=group?tr('三路同步','Side by side'):sceneName(selected);
+  $('rank').innerHTML=group||!data.time?'':'<small>'+tr('S 级','S rank')+'</small>00:'+data.time;
+  $('details').textContent=group?tr('三条录像同时起跑，先完成的画面停在结算页。点击片名放大，继续看同一刻。',
+    'The runs start together. Each stops on its results screen. Select a title to watch that run at the same point in time.'):tr(...data.note);
   const nav=$('chapters');
+  const focused=[...nav.children].indexOf(document.activeElement);
   nav.replaceChildren();
-  const jumps=group?[[1.5,'同步起跑'],[7,'第一次化魔'],[16.7,'雪地双击'],[22.7,'港口风跳']]:data.jumps;
-  for(const [seconds,label] of jumps){
+  const jumps=group?groupJumps:data.jumps;
+  for(const [frame,zh,en] of jumps){
     const link=document.createElement('button');
-    link.innerHTML='<span>'+clock(seconds)+'</span>'+label;
-    link.addEventListener('click',()=>seek(seconds,true));
+    link.innerHTML='<span>'+clock(frame/60)+'</span>'+tr(zh,en);
+    link.addEventListener('click',()=>seek(frame?(frame+.05)/60:0,true));
     nav.append(link);
   }
+  if(focused>=0&&nav.children[focused])nav.children[focused].focus({preventScroll:true});
 }
 function show(i,multi=false,keep=false){
   const before=videos[main()].currentTime;
@@ -476,9 +531,7 @@ function show(i,multi=false,keep=false){
   });
   choices.forEach((el,k)=>el.setAttribute('aria-pressed',String(!multi&&k===i)));
   $('compare').setAttribute('aria-pressed',String(multi));
-  $('compare').querySelector('span').textContent=multi?'返回单路':'三路同看';
-  $('reel').setAttribute('aria-pressed',String(i===3));
-  $('moves').setAttribute('aria-pressed',String(i===4));
+  extras.forEach((key,k)=>$(key).setAttribute('aria-pressed',String(i===k+3)));
   describe();
   if(multi&&at===0)for(const n of active())videos[n].currentTime=0;
   jump(at);
@@ -489,8 +542,7 @@ function show(i,multi=false,keep=false){
 }
 choices.forEach((b,i)=>b.addEventListener('click',()=>show(i)));
 $('compare').addEventListener('click',()=>show(lastWorld,!group,true));
-$('reel').addEventListener('click',()=>show(selected===3?lastWorld:3));
-$('moves').addEventListener('click',()=>show(selected===4?lastWorld:4));
+extras.forEach((key,k)=>$(key).addEventListener('click',()=>show(selected===k+3?lastWorld:k+3)));
 $('play').addEventListener('click',toggle);
 $('mute').addEventListener('click',()=>{muted=!muted;refreshAudio()});
 $('restart').addEventListener('click',()=>seek(0,true));
@@ -506,10 +558,11 @@ $('next').addEventListener('click',()=>step(1));
 const speeds=[1,0.5,2];
 function rateLabel(){
   $('rates').textContent=rate+'×';
-  title($('rates'),'当前 '+rate+' 倍速，点击切换至 '+speeds[(speeds.indexOf(rate)+1)%3]+' 倍速');
+  const next=speeds[(speeds.indexOf(rate)+1)%speeds.length];
+  title($('rates'),tr('当前 '+rate+' 倍速，点击切换至 '+next+' 倍速','Playing at '+rate+'×. Switch to '+next+'×'));
 }
 $('rates').addEventListener('click',()=>{
-  rate=speeds[(speeds.indexOf(rate)+1)%3];
+  rate=speeds[(speeds.indexOf(rate)+1)%speeds.length];
   videos.forEach(v=>v.playbackRate=rate);
   rateLabel();
 });
@@ -535,12 +588,53 @@ window.addEventListener('blur',finishDrag);
 function screen(){
   if(!document.fullscreenEnabled)return;
   const action=document.fullscreenElement?document.exitFullscreen():player.requestFullscreen();
-  action.catch(()=>message('此浏览器无法全屏，请使用浏览器的全屏命令。'));
+  action.catch(()=>message('此浏览器无法全屏，请使用浏览器的全屏命令。','Please enter full screen from the browser menu.'));
 }
 $('full').hidden=!document.fullscreenEnabled;
 $('full').addEventListener('click',screen);
-document.addEventListener('fullscreenchange',()=>{
-  icon('full',document.fullscreenElement?'min':'max',document.fullscreenElement?'退出全屏':'全屏');
+function screenLabel(){
+  icon('full',document.fullscreenElement?'min':'max',document.fullscreenElement?tr('退出全屏','Exit full screen'):tr('全屏','Full screen'));
+}
+document.addEventListener('fullscreenchange',screenLabel);
+function labels(){
+  document.documentElement.lang=tr('zh-CN','en');
+  document.title='CUTLINE · '+tr('实机放映室','Replay room');
+  $('brand').textContent=tr('实机放映室','REPLAY ROOM');
+  $('lang').textContent=tr('EN','中文');
+  $('lang').lang=tr('en','zh-CN');
+  title($('lang'),tr('English (L)','中文 (L)'));
+  document.querySelector('.tools').setAttribute('aria-label',tr('播放模式','Viewing mode'));
+  $('reel').querySelector('span').textContent=tr('68 秒剪辑','68s reel');
+  $('moves').querySelector('span').textContent=tr('双键开局','Openers');
+  $('workshop').querySelector('span').textContent=tr('迷宫工坊','Workshop');
+  $('deck').setAttribute('aria-label',tr('比赛录像','Replay player'));
+  $('line').setAttribute('aria-label',tr('播放进度','Playback position'));
+  $('chapters').setAttribute('aria-label',tr('从关键动作开始播放','Play from a chapter'));
+  title($('restart'),tr('从头播放','Play from the start'));
+  title($('back'),tr('前一帧 ( , )','Previous frame ( , )'));
+  title($('next'),tr('后一帧 ( . )','Next frame ( . )'));
+  $('pick').textContent=tr('选择世界','Worlds');
+  document.querySelector('.righthead span').textContent=tr('第六关 · 完整挑战','Course 06 · Full runs');
+  choices.forEach((el,i)=>{
+    const t=tracks[i], name=tr(...t.title);
+    el.querySelector('strong').innerHTML='<i>0'+(i+1)+'</i> '+name;
+    el.querySelector('em').textContent=tr(...t.tag);
+    const focus=videos[i].closest('.stream').querySelector('.expand');
+    focus.querySelector('span').innerHTML=name+'<span class="sub"> · '+tr(...t.route)+'</span>';
+    title(focus,tr('单独观看','Watch ')+name);
+  });
+  $('caption').textContent=tr('游戏实机录制 · 自动示范输入 · 60 fps','Game capture · Automated inputs · 60 fps');
+  const keys=[[tr('空格','Space'),'播放 / 暂停','Play / pause'],['← →','前后 2 秒','Seek 2s'],[', .','逐帧','Step'],['1 2 3','切换世界','World'],['L','切换语言','Language']];
+  document.querySelector('.shortcuts').innerHTML=keys.map(([key,zh,en])=>'<span><kbd>'+key+'</kbd>'+tr(zh,en)+'</span>').join('');
+  rateLabel();
+  screenLabel();
+  message(...notice);
+}
+$('lang').addEventListener('click',()=>{
+  english=!english;
+  labels();
+  describe();
+  repaint();
 });
 let tabbing=false;
 window.addEventListener('pointerdown',()=>{tabbing=false});
@@ -561,10 +655,12 @@ window.addEventListener('keydown',e=>{
     show(Number(e.key)-1,false,group);
   }else if(e.key.toLowerCase()==='f'&&!e.repeat)screen();
   else if(e.key.toLowerCase()==='m'&&!e.repeat)$('mute').click();
+  else if(e.key.toLowerCase()==='l'&&!e.repeat)$('lang').click();
   else if(e.key==='Escape'&&group&&!document.fullscreenElement)show(lastWorld,false,true);
 });
-rateLabel();
-show(location.hash==='#moves'?4:1);
+labels();
+const entry=extras.indexOf(location.hash.slice(1));
+show(entry<0?1:entry+3);
 </script>
 </body>
 </html>
