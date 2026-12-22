@@ -1,0 +1,23 @@
+;FFMETADATA1
+title=CUTLINE | 键盘首通 / Keys Only
+artist=CUTLINE
+[CHAPTER]
+TIMEBASE=1/60
+START=0
+END=1740
+title=雪盲 · 五投五接 / Whiteout · Five catches
+[CHAPTER]
+TIMEBASE=1/60
+START=1740
+END=3060
+title=断层 · 三键完赛 / Breakline · Three keys
+[CHAPTER]
+TIMEBASE=1/60
+START=3060
+END=5280
+title=终钟 · 化魔越墙 / Last Bell · Over the wall
+[CHAPTER]
+TIMEBASE=1/60
+START=5280
+END=6000
+title=雪盲 · 8.808 秒 / Whiteout · S rank

@@ -13,7 +13,18 @@
 
 已经紧贴黄箱时，按 S 后退一步，留出一小段距离再按 W 助跑。开局投掷没有触发时，先松开两键，按 R 等计时归零后重新按住。
 
-想压时间再看 `2-1-fast.ctape`。这条线 13.975 秒，最后使用左方向键转身。两份录像都使用模拟键盘，五投五接，全程没有受击。
+## 同一组地标，四种节奏
+
+四份录像都使用模拟键盘，五投五接，全程没有受击。第一关 S 级目标是 12 秒。
+
+| 录像 | 成绩 | 试跑建议 |
+| --- | ---: | --- |
+| [2-1-easy](2-1-easy.ctape) | 16.567 秒 | 每次松开 W，停稳再转向。 |
+| [2-1-fast](2-1-fast.ctape) | 13.975 秒 | 缩短观察时间。最后用左方向键转向绿门。 |
+| [2-1-s](2-1-s.ctape) | 8.808 秒 | 对准后立即按 W + G。第四投在翻箱中途接回。最后一投只点 G，在击落前按 Q 掉头。 |
+| [2-1-chain](2-1-chain.ctape) | 7.942 秒 | 从第 157 步的第二投起，到第 648 步，W 一直按住。跑动中用右方向键转两次，省下 104 个物理步。 |
+
+**仔细看最后一投。** 8.808 秒版在第 909 步投枪，第 945 步按 Q。第 961 步无人机被击中。此时你正朝绿门跑，第 1,018 步会接回新枪。最后一投飞行时已经可以准备撤离。
 
 ## 只练其中一投
 
@@ -30,6 +41,8 @@ Pick **2 → 1**. The 16.567-second route uses **W**, **G**, **left**, **right**
 5. Vault the box and stop on landing. Turn right to line up the drone under the cable car. Tap G.
 6. At **5/5**, press Q, turn a little to the right and run through the green gate.
 
-If you stop against the box, step back with S to get a running start. Try `2-1-fast.ctape` to see the finish without Q. Both reference runs use simulated keys and land all five catches without damage.
+If you stop against the box, step back with S to get a running start. Try `2-1-fast.ctape` to see the finish without Q. All four reference runs use simulated keys and land all five catches without damage.
+
+For the **8.808 s** line, press W and G together as soon as each of the first four drones lines up. Catch the fourth tool while vaulting. Throw the fifth one with G and press Q before it lands. For **7.942 s**, keep W held through both turns between the second throw and the yellow box. That saves another 104 simulation steps.
 
 **Practice a single throw.** Drop `2-1-easy.ctape` on the game menu. Press **I**, **End**, **R**. Press `]` once for the first throw, twice for the second and so on. Tap comma to step back one tick. Take over with **B**. Use **W + G** for the first throw and just **G** for each of the other four. **R** retries and **Esc** returns to replay.
