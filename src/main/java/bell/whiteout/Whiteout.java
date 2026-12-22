@@ -55,6 +55,25 @@ public final class Whiteout extends Alternative {
     public int total() { return swarm.drones.size(); }
     public int tool() { return magnet.mode; }
 
+    /** In Lift Pass, give up the straight run at the log before a pine hides the left scout. */
+    public String secondThrow(boolean zh,String forward,String hurl) {
+        if (index!=0 || disabled!=1 || swarm.drones.get(0).alive() || magnet.mode!=Magnet.SPARK ||
+                magnet.takedowns!=1 || magnet.throwsMade!=1 || magnet.shots!=0 || movement.jets!=0 ||
+                movement.leaps!=0 || player.low || abs(player.x-valley.startX)>1 ||
+                abs(player.pitch)>.14f || player.yaw>.12f) return null;
+        String keys=forward+" + "+hurl;
+        if (movement.vaults==0) {
+            if (player.vz>=0 || abs(player.yaw)>.12f) return null;
+            return zh ? "上横木就松开 "+keys+"，向左瞄准" : "Release "+keys+" on the log, then aim left";
+        }
+        Drone left=swarm.drones.get(1);
+        if (magnet.toss<=0 && magnet.sight(true)==left)
+            return zh ? "金色双箭头    再按 "+hurl+" 投掷" : "Gold arrows    Press "+hurl+" again to throw";
+        if (player.yaw<atan2(left.x-player.x,player.z-left.z) || player.grounded && !magnet.visible(left))
+            return null;
+        return zh ? "松开 "+keys+"，向左瞄准无人机" : "Release "+keys+" and aim at the left drone";
+    }
+
     // The rescue arch spans the X axis. A skinny pine can hide its centre
     // even when a shoulder still has a clear line into the opening.
     private boolean gateVisible() {

@@ -34,13 +34,17 @@
 
 ## 雪盲 · 一次投枪，接回新武器
 
-`2 → 1` 进入缆车口。按住 **W 和 G**，看武器沿金色轨迹飞出去。击落第一架无人机后，青色轨迹会带回一把满弹的闪锥。保持前进，角色会自己翻过地上的横木。落地后松手。
+`2 → 1` 进入缆车口。按住 **W 和 G**，看武器沿金色轨迹飞出去。击落第一架无人机后，青色轨迹会带回一把满弹的闪锥。保持前进，角色会自己翻过地上的横木。
 
 ![雪盲接回一把满弹闪锥，正前方的横木上有两道白箭头](images/start-snow.jpg)
 
 这段不用按 `E` 或空格。按键同时落下时，击落、接枪、翻越和落地分别发生在 **0.342、0.550、0.900 和 1.225 秒**。想单独看换枪，重开后原地点一下 `G` 即可。
 
-**Whiteout.** Hold W and G. The gold arc shows your throw. The cyan arc brings back a new weapon. Keep running to vault the log automatically and release on landing.
+**接第二枪。** 刚翻上横木就松开 **W 和 G**。停步后往左转约 45°，不用抬头。键盘可以按住左方向键约 0.3 秒。准星两侧一出现金色双箭头，再点一下 **G**。这条线可以连续夺下两把武器。若一直向前跑，树会挡住第二架无人机，按 **R** 即可重试。
+
+![第二架在左前方，金色箭头说明投掷能瞄到它](images/second-throw.jpg)
+
+**Whiteout.** Hold W and G. The gold arc shows your throw. The cyan arc brings back a new weapon. Release both as you vault the log. Stop, turn about 45° left and tap G when you see two gold arrows. Keeping the original pitch works. With the keyboard, try a 0.3-second tap on the left arrow.
 
 ## 断层 · 看见数字再换键
 

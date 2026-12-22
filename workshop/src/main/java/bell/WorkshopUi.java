@@ -1,7 +1,9 @@
 package bell;
 
+import bell.game.Aim;
 import bell.game.Run;
 import bell.ui.Canvas;
+import bell.ui.Hud;
 import bell.workshop.Draft;
 import bell.workshop.RoutePlan;
 import bell.workshop.Challenges;
@@ -11,6 +13,7 @@ import java.util.List;
 
 import static bell.Catalog.*;
 import static bell.Cutline.Page.*;
+import static bell.KeyLayout.Action.*;
 import static bell.Workshop.*;
 import static bell.WorkshopRace.Mode.*;
 import static bell.ui.Canvas.*;
@@ -18,7 +21,7 @@ import static bell.ui.Canvas.Face.*;
 import static java.lang.Math.*;
 
 /** Layout, drawing and hit rectangles share the campaign's 1600 x 900 design space. */
-final class WorkshopUi {
+final class WorkshopUi implements Hud.Advice {
     static final int VIEW_X=1143, VIEW_Y=125, VIEW_W=424, VIEW_H=239;
     private static final int SLATE=0x242739, INK=0x151623, CORAL=0xff6543, GRAY=0x444858;
     private static final String[] NAMES={"Twin courts","Pine alleys","Market grid","Furnace ring","Terraces","Pinwheel"};
@@ -246,6 +249,92 @@ final class WorkshopUi {
         if(hot)c.rect(x,y+h-4,w,4,GOLD);
     }
 
+    @Override public String opening(){
+        var goal=a.race.goal;
+        if(goal==null || goal.id<0)return null;
+        KeyLayout keys=a.options.keys;
+        var p=a.game.player;
+        if(goal.id!=1 && (abs(p.yaw)>.02f || abs(p.pitch)>.02f))
+            return keys.label(RETRY)+t("    Reset your aim to try the opening move","    回到开局视角，试试双键起步");
+        return switch(goal.id){
+            case 0 -> t("Hold ","按住 ")+keys.label(DASH)+" + "+keys.label(PRIMARY)
+                    +t("    Face forward, no movement keys","    保持朝向，不按方向键");
+            case 1 -> firstSeal()+keys.label(SECONDARY)
+                    +t("  Hook    ","  钩索    ")+keys.label(TURN_AROUND)+t("  Turn around","  掉头");
+            default -> keys.label(RUN_FORWARD)+t("  Run    ","  前进    ")+keys.label(SECONDARY)
+                    +t("  Hook both rings    ","  钩两枚高环    ")+keys.label(SPECIAL)
+                    +t("  Transform after two seals","  两枚封印后化魔");
+        };
+    }
+
+    private String firstSeal(){
+        boolean left=a.maps.goals.have(2), right=a.maps.goals.have(4);
+        if(left==right)return t("Aim left or right    ","向左或向右瞄准    ");
+        return left?t("Right seal first    ","先拿右边封印    "):t("Left seal first    ","先拿左边封印    ");
+    }
+
+    @Override public boolean watching(){return a.race.mode==WorkshopRace.Mode.DEMO;}
+
+    @Override public boolean showWalkingRoute(){
+        if(watching())return false;
+        var goal=a.race.goal;
+        if(goal==null || goal.id<0)return true;
+        if(a.game.state()==Run.State.READY)return false;
+        if(goal.id==0)return !goal.onlyDashAndFire;
+        if(goal.id!=2)return true;
+        // Skyline's on-foot detours go around the two aerial shortcuts and the breakable gates.
+        // Resume normal navigation if the runner misses a ring or takes a side lane.
+        Run run=a.game.bell;
+        var p=run.player;
+        if(abs(p.x-run.maze.start.x())>=2 || abs(p.yaw)>.45f)return true;
+        return p.grounded && p.pull<=0 && run.aim(true)==null && !p.powered() && p.charge<1;
+    }
+
+    @Override public Aim.Hint allowed(Aim.Hint action){
+        var goal=a.race.goal;
+        if(goal==null)return action;
+        // A hook forfeits Keyhole. Firing forfeits Skyline.
+        if(goal.id==0)return switch(action){
+            case BREAK, BREAK_OR_HOOK -> Aim.Hint.BREAK;
+            default -> Aim.Hint.NONE;
+        };
+        if(goal.id==2)return switch(action){
+            case BREAK -> Aim.Hint.NONE;
+            case BREAK_OR_HOOK -> Aim.Hint.HOOK;
+            default -> action;
+        };
+        return action;
+    }
+
+    private record KeyCap(int bit,KeyLayout.Action action,int ink){}
+    private static final KeyCap[] CAPS={
+            new KeyCap(WorkshopReview.FORWARD,RUN_FORWARD,ICE),new KeyCap(WorkshopReview.LEFT,STRAFE_LEFT,ICE),
+            new KeyCap(WorkshopReview.BACK,RUN_BACK,ICE),new KeyCap(WorkshopReview.RIGHT,STRAFE_RIGHT,ICE),
+            new KeyCap(WorkshopReview.JUMP,JUMP,ICE),new KeyCap(WorkshopReview.FIRE,PRIMARY,GOLD),
+            new KeyCap(WorkshopReview.HOOK,SECONDARY,GOLD),new KeyCap(WorkshopReview.POWER,SPECIAL,CORAL),
+            new KeyCap(WorkshopReview.DASH,DASH,MINT),new KeyCap(WorkshopReview.SLIDE,SLIDE,MINT),
+            new KeyCap(WorkshopReview.TURN,TURN_AROUND,PLUM)
+    };
+
+    private void demoInputs(){
+        float y=c.top+108;
+        c.slash(c.right-231,y,220,32,7,BLACK,.92f);
+        c.text(LABEL,tag(a.race.source),c.right-211,y+16,16,GOLD,LEFT,93);
+        c.text(MONO,"#"+a.game.bell.ticks,c.right-26,y+16,15,WHITE,RIGHT,84);
+        int position=0;
+        // Pack from the right edge, keeping movement to the left of action keys.
+        for(int i=CAPS.length-1;i>=0;i--){
+            KeyCap cap=CAPS[i];
+            if(!a.race.recent(cap.bit))continue;
+            boolean held=(a.race.demoKeys&cap.bit)!=0;
+            float x=c.right-74-(position%5)*63,v=y+38+(position/5)*36;
+            c.rect(x-2,v-2,62,35,BLACK);
+            c.rect(x,v,58,31,held?cap.ink:SLATE);
+            c.text(MONO,a.options.keys.label(cap.action),x+29,v+15,15,held?BLACK:cap.ink,MID,52);
+            position++;
+        }
+    }
+
     void inRace(){
         boolean demo=a.race.mode==WorkshopRace.Mode.DEMO;
         boolean ready=a.game.state()==Run.State.READY;
@@ -257,6 +346,7 @@ final class WorkshopUi {
             c.rect(c.right-304,c.top+69,304,24,BLACK);
             c.text(LABEL,KeyLayout.name(a.menuRetry())+t("  Replay     Esc  Pause","  重播     Esc  暂停"),
                     c.right-31,c.top+82,14,WHITE,RIGHT,269);
+            if(!a.tab)demoInputs();
         }
         if(a.opponent()==null){
             c.slash(c.left-18,c.top+85,239,33,8,BLACK,1);
@@ -278,7 +368,7 @@ final class WorkshopUi {
             c.slash(c.right-312,c.top+108,302,35,7,BLACK,.88f);
             c.text(LABEL,task,c.right-28,c.top+125,17,missed?CORAL:GOLD,RIGHT,262);
         }
-        float foot=c.bottom-(ready?238:99);
+        float foot=c.bottom-(ready && !demo?238:99);
         if(demo){
             c.slash(530,foot,544,54,11,BLACK,.98f);
             c.text(LABEL,t("Space  Pause     I  Inputs     G  Race     Backspace  Edit",

@@ -33,6 +33,11 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 17
 }
 
+tasks.named('jar') {
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+}
+
 tasks.named('run') {
     if (System.getProperty('os.name').startsWith('Mac')) {
         jvmArgs '-XstartOnFirstThread'

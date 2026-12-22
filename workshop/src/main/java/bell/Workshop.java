@@ -734,7 +734,7 @@ public class Workshop extends Cutline {
             renderer.draw(game,options,race.ghost(),passed,race.camera);
             canvas.begin();
             if(page==Page.PLAY){
-                hud.draw(this,renderer.camera,passed);
+                hud.draw(this,renderer.camera,passed,ui);
                 ui.inRace();
             }
             ui.dialog();

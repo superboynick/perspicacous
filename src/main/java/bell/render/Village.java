@@ -17,6 +17,7 @@ public final class Village {
     private final Palette p;
     private final Maze map;
     private final InkMesh m;
+    private final StreetDrapes.Wall[] drapes;
     private final Random random;
     private final boolean snow, night, industrial;
     private final int[] dx = {0,1,0,-1}, dz = {1,0,-1,0};
@@ -25,6 +26,7 @@ public final class Village {
         this.stage=stage;
         this.p=Palette.of(stage);
         this.map=map;
+        drapes=StreetDrapes.layout(stage,map);
         m=mesh;
         snow=stage==Stage.SNOW;
         night=stage==Stage.MARKET || stage==Stage.ECLIPSE;
@@ -132,7 +134,7 @@ public final class Village {
             m.mat(PLAIN);
             for(int i=0;i<4;i++) if(map.at(x+dx[i],z+dz[i])!='#') {
                 m.push(); m.rotateY(i*90); m.translate(0,0,2);
-                front(height,(x*31+z*13+i*41+stage.ordinal()*11)%11);
+                front(height,(x*31+z*13+i*41+stage.ordinal()*11)%11,x,z,i);
                 m.pop();
             }
             if (!garden) {
@@ -149,7 +151,7 @@ public final class Village {
     }
 
     // Local +Z points out of the house, into the street.
-    private void front(float h,int kind) {
+    private void front(float h,int kind,int col,int row,int side) {
         boolean windows=kind==0||kind==2||kind==5||kind==9||night&&kind==8;
         boolean door=kind==1||kind==6;
         boolean flag=kind==4||kind==7||kind==10;
@@ -201,7 +203,11 @@ public final class Village {
             m.quad(-2,h+.547f,-.38f, 2,h+.547f,-.38f, 2,h+.089f,.75f,-2,h+.089f,.75f,0xe1f5ff);
             m.box(0,h+.054f,.749f,4.02f,.1f,.095f,0xb8d9ef);
         }
-        if (flag) banner(kind==4?-.83f:.42f,h-.69f,.245f,kind==7);
+        if (flag) {
+            if (drapes!=null && StreetDrapes.contains(drapes,col,row,side))
+                StreetDrapes.draw(m,h,col<map.width/2);
+            else banner(kind==4?-.83f:.42f,h-.69f,.245f,kind==7);
+        }
         if (door || kind==5 || night&&kind%2==0) lantern(1.23f,3.05f,.54f,.83f);
         if (kind==2 || kind==8) {
             // Paper ward over the post, with illegible ink strokes.

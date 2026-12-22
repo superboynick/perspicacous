@@ -26,6 +26,8 @@ final class WorkshopRace implements AutoCloseable {
     private final EnumMap<Source,MapReplay> routes=new EnumMap<>(Source.class);
     private final DashBuffer buffer=new DashBuffer();
     private final Commands simulated=new Commands();
+    private final int[] litUntil=new int[Integer.numberOfTrailingZeros(WorkshopReview.TURN)+1];
+    int demoKeys;
     private double accumulator;
     private double lead;
     private MapReplay active;
@@ -116,6 +118,8 @@ final class WorkshopRace implements AutoCloseable {
         if(kind!=Mode.SOLO && (slot.index!=route.slot() || !slot.source().equals(route.source())))
             throw new IllegalStateException("The guide belongs to a different layout");
         mode=kind;
+        demoKeys=0;
+        java.util.Arrays.fill(litUntil,0);
         active=route;
         completed=null;
         waiting=kind==Mode.DRILL;
@@ -169,7 +173,13 @@ final class WorkshopRace implements AutoCloseable {
         accumulator+=used*Run.HZ;
         while(accumulator>=1 && !game.ended()){
             Commands in=demo?simulated:keys.input;
-            if(demo)active.apply(game.bell,in);
+            if(demo){
+                active.apply(game.bell,in);
+                demoKeys=WorkshopReview.mask(in);
+                // Remember a one-tick tap long enough to see it at an ordinary display rate.
+                for(int bits=demoKeys;bits!=0;bits&=bits-1)
+                    litUntil[Integer.numberOfTrailingZeros(bits)]=game.bell.ticks+1+Run.HZ/10;
+            }
             else buffer.before(game,in);
             if(recorder!=null)recorder.capture(game.bell,in);
             if(goal!=null && (game.state()==Run.State.RACING || in.active()))goal.capture(in);
@@ -183,6 +193,8 @@ final class WorkshopRace implements AutoCloseable {
         }
         camera.sample(game.player,Math.min(1,accumulator));
     }
+
+    boolean recent(int bit){return game.bell.ticks<litUntil[Integer.numberOfTrailingZeros(bit)];}
 
     void complete(WorkshopMaps.Slot slot){
         if((mode==Mode.SOLO || mode==Mode.CHASE) && game.state()==Run.State.CLEARED){

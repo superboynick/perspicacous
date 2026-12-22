@@ -4,9 +4,11 @@
 
 **[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[离线实机对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[操作说明 / Controls](docs/PLAY.txt)
 
-先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，等左上角出现零计时，保持开局朝向，按住 **W + G** 投枪、接枪、翻过横木。按 **L** 切换中英文。
+先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，等左上角出现零计时，保持开局朝向，按住 **W + G** 投枪、接枪。翻上横木时松开两键，向左瞄准，看到金色双箭头再点 **G**。按 **L** 切换中英文。
 
-Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** to play Whiteout. Wait for the clock, leave the mouse still and hold **W + G** to throw, catch and vault. **F1** shows the controls.
+**想直接试化魔反追，选 1 → 2「雪竹回廊」。** 拿两枚青色封印，按 **E** 化魔。接下来的 **5.5 秒**内可以顶着攻击冲过去，把追猎者撞碎。按住 **Tab** 看迷宫，收齐剩下的封印，冲进金色钟门。
+
+Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** for Whiteout. Wait for the clock and hold **W + G** to throw, catch and vault. Release on the log, aim left and tap **G** on the gold arrows. For a chase, choose **1 → 2**, break two seals and press **E** to turn on the hunters. **F1** shows the controls.
 
 [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
 

@@ -91,6 +91,33 @@ public final class WhiteoutChecks {
         check(g.count()==0 && count(g,Cue.Kind.IMPACT)==1,"shot passed through overhead timber");
     }
 
+    private static void secondThrow() {
+        Whiteout g=new Whiteout(0);
+        Commands c=new Commands();
+        c.forward=1;
+        c.grapple=true;
+        ticks(g,c,75);
+        check(g.secondThrow(true,"UP","K").contains("UP + K"),"rebound movement and throw");
+        ticks(g,c,72);
+        c.clear();
+        check(g.secondThrow(false,"W","G").contains("left drone"),"second target after vault");
+        for(int i=0;i<36;i++) {
+            g.player.look(-2.75f/Run.HZ,0);
+            g.advance(c);
+        }
+        check(g.secondThrow(false,"UP","K").contains("Press K"),"second target in throw cone");
+        c.grapple=true;
+        g.advance(c);
+        check(g.secondThrow(false,"W","G")==null,"second throw ends the prompt");
+        ticks(g,c,105);
+        check(g.count()==2 && g.magnet.catches==2 && g.swarm.hitsTaken==0,"second throw and catch");
+        g=new Whiteout(0);
+        c.forward=1;
+        c.grapple=true;
+        ticks(g,c,210);
+        check(g.secondThrow(true,"W","G")==null,"no prompt through cover");
+    }
+
     private static void feedback() {
         CombatSight sight=new CombatSight();
         Whiteout g=new Whiteout(0);
@@ -415,6 +442,7 @@ public final class WhiteoutChecks {
     public static void verify() {
         clockAndDanger();
         combat();
+        secondThrow();
         feedback();
         threats();
         timber();

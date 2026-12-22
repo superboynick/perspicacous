@@ -366,8 +366,11 @@ public class Cutline extends ApplicationAdapter {
         renderer.prepare(game,options);
         sound.stage(mode,course);
         sound.ui(retry?"restart":"ready");
-        screen(Page.PLAY,0,retry && (page==Page.PLAY || pressed(options.keys.menuRetry())));
-        if(duel!=null && !retry) controls.blockHeld();
+        // Starting from a menu or replay should not inherit a held navigation
+        // key as movement or a shot. A live retry keeps the runner's controls.
+        boolean carry=retry && (page==Page.PLAY || pressed(options.keys.menuRetry()));
+        screen(Page.PLAY,0,carry);
+        if(!carry)controls.blockHeld();
         if(challenge && benchmark==null)
             notify(t("Guide unavailable. Running solo.","示范路线不可用，已切换到普通挑战"));
         newFrame=true;

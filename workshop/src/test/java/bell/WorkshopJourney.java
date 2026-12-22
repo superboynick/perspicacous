@@ -1,5 +1,7 @@
 package bell;
 
+import bell.game.Aim;
+import bell.game.Commands;
 import bell.game.Run;
 import bell.workshop.DraftStore;
 import bell.workshop.Challenges;
@@ -342,8 +344,43 @@ public final class WorkshopJourney extends Workshop {
                 "Fork order "+right+" in "+game.bell.ticks);
     }
 
+    private void openingAdvice(int id){
+        verify(game.state()==Run.State.READY && race.goal.id==id && !ui.showWalkingRoute(),
+                "Fresh challenge without detour arrows");
+        String suggestion=ui.opening();
+        Aim.Hint choice=ui.allowed(Aim.Hint.BREAK_OR_HOOK);
+        boolean zh=options.zh;
+        save("opening-"+(id+1));
+        if(id==0){
+            verify(choice==Aim.Hint.BREAK && ui.allowed(Aim.Hint.HOOK)==Aim.Hint.NONE &&
+                    suggestion.contains("SHIFT + F"),"Only dash and fire");
+            options.keys.bind(KeyLayout.Action.DASH,SPACE);
+            options.keys.bind(KeyLayout.Action.PRIMARY,NUMPAD_ENTER);
+            options.zh=false;
+            step();
+            verify(ui.opening().contains("SPACE + NUMEN"),"Rebound dash and fire");
+            save("opening-rebound");
+            float yaw=game.player.yaw;
+            game.player.yaw=.5f;
+            verify(ui.opening().startsWith("R "),"Restore opening aim");
+            game.player.yaw=yaw;
+        }else if(id==1){
+            verify(choice==Aim.Hint.BREAK_OR_HOOK && suggestion.contains("Q"),"Both orders");
+        }else{
+            verify(choice==Aim.Hint.HOOK && ui.allowed(Aim.Hint.BREAK)==Aim.Hint.NONE &&
+                    suggestion.contains("G") && suggestion.contains("E"),"No shots");
+            options.keys.bind(KeyLayout.Action.SPECIAL,NUMPAD_0);
+            verify(ui.opening().contains("NUM0"),"Rebound demon");
+        }
+        options.keys.reset();
+        options.zh=zh;
+        step();
+        verify(game.bell.ticks==0,"Opening hint did not start the clock");
+    }
+
     private void earn(int id){
         key(G);
+        openingAdvice(id);
         if(id==0){
             hold(15,W,SHIFT_LEFT,F);down.clear();
             verify(page==Page.RESULTS && !maps.goals.complete(id),"Movement disallowed");
@@ -352,10 +389,15 @@ public final class WorkshopJourney extends Workshop {
         }else if(id==1){
             fork(true);
             verify(!maps.goals.complete(id) && maps.goals.have(4),"Still need the second order");
-            key(R);fork(false);
+            key(R);
+            verify(ui.opening().contains(options.zh?"左边":"Left"),"Show the missing seal order");
+            fork(false);
         }else{
             hold(5,W,G);hold(35,W);hold(5,W,G);hold(65,W);
             hold(6,W,G);hold(10,W);hold(6,W,G);hold(28,W);
+            verify(game.bell.open() && game.player.charge==1 && !ui.showWalkingRoute(),
+                    "Exit and demon ready together without a detour");
+            save("charged-exit");
             hold(5,W,E,SHIFT_LEFT);hold(18,W);hold(5,W,SHIFT_LEFT);
             hold(18,W);hold(5,W,SHIFT_LEFT);hold(18,W);
             down.clear();
@@ -402,7 +444,22 @@ public final class WorkshopJourney extends Workshop {
                 key(ESCAPE);verify(page==Page.REPLAY,"Drill result");
             }
             key(ESCAPE);key(V);
-            for(int j=0;page==Page.PLAY && j<80;j++)step(.10);
+            verify(ui.watching() && race.demoKeys==0 && !ui.showWalkingRoute(),"Watch without movement prompts");
+            Commands sample=new Commands();
+            int last=0;
+            for(int j=0;page==Page.PLAY && j<80;j++){
+                step(.10);
+                int tick=game.bell.ticks,recent=0;
+                for(int t=Math.max(0,tick-Run.HZ/10+1);t<=tick;t++){
+                    race.route.read(t,sample);
+                    recent|=WorkshopReview.mask(sample);
+                }
+                verify(race.demoKeys==WorkshopReview.mask(sample),"Demo shows the latest recorded controls");
+                for(int bit=1;bit<=WorkshopReview.TURN;bit*=2)
+                    verify(race.recent(bit)==((recent&bit)!=0),"One-tick demonstration key at "+tick);
+                if(i==2 && last<321 && tick>=321)save("demo-demon");
+                last=tick;
+            }
             verify(page==Page.RESULTS && game.bell.ticks==race.route.ticks() &&
                     slot.best()==null && race.completed==null,"Expert ending");
             verify(!maps.goals.complete(i),"An automatic demonstration earned a mark");

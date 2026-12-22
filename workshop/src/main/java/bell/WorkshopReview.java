@@ -38,7 +38,7 @@ final class WorkshopReview {
         rewind();
     }
 
-    private static int mask(Commands c) {
+    static int mask(Commands c) {
         return (c.forward>0?FORWARD:0) | (c.strafe<0?LEFT:0) | (c.forward<0?BACK:0)
                 | (c.strafe>0?RIGHT:0) | (c.fire?FIRE:0) | (c.grapple||c.heldRight?HOOK:0)
                 | (c.dash||c.heldShift?DASH:0) | (c.transform?POWER:0)
