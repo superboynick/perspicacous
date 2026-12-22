@@ -129,7 +129,7 @@ public final class Hud {
         c.text(LABEL,t("GOAL","目标"),522,y+24,17,BLACK,MID,53);
         c.text(LABEL,Catalog.objective(game.mode,zh),831,y+23,20,WHITE,MID,515);
         String keys=switch(game.mode){
-            case BELL -> t("WASD  Run    LMB  Strike    RMB  Hook    SHIFT  Dash","WASD  跑动    左键  击破    右键  钩索    Shift  冲刺");
+            case BELL -> t("WASD  Run    RMB  Hook 22 m    LMB  Strike 11 m","WASD  跑动    右键  钩索 22 米    左键  击破 11 米");
             case SNOW -> t("WASD  Run    LMB  Fire    RMB  Throw    E  Catch","WASD  跑动    左键  开火    右键  投掷    E  磁吸");
             default -> panel.hint();
         };
@@ -228,7 +228,14 @@ public final class Hud {
         c.fill(BLACK,.61f);
         c.rect(460,102,680,700,BLACK,.96f);
         map.draw(game,a.previous==null?null:a.previous.trace(),493,132,614,589,true,true);
-        c.text(LABEL,t("YOU    /    SEALS    /    BELL    /    HUNTERS","位置    /    封印    /    钟门    /    追猎者"),800,746,20,WHITE,MID,620);
+        c.tri(549,734,540,754,558,754,WHITE,1);
+        c.label(t("YOU","位置"),570,746,18,WHITE);
+        c.diamond(677,746,9,MINT,1);
+        c.label(t("SEALS","封印"),698,746,18,WHITE);
+        c.circle(822,746,9,3,GOLD,1);
+        c.label(t("BELL","钟门"),844,746,18,WHITE);
+        c.diamond(968,746,9,RED,1);
+        c.label(t("ENEMIES","敌人"),990,746,18,WHITE);
         c.centre(t("TAB   Release to close    ·    Clock is live","松开 Tab 关闭    ·    计时继续"),800,778,16,GOLD);
     }
 

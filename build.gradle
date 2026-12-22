@@ -62,3 +62,13 @@ tasks.register('verifyGraphics', JavaExec) {
     mainClass = 'bell.VisualChecks'
     if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
 }
+
+tasks.register('verifyControls', JavaExec) {
+    group = 'verification'
+    description = 'Check menu clicks, fast key taps and lost focus using local simulated input.'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'bell.PlayerJourney'
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+}
+tasks.named('verifyGraphics') { dependsOn verifyControls }

@@ -1,0 +1,50 @@
+CUTLINE     /     WINDOWS x64
+
+简体中文
+
+请先解压整个文件夹，再双击 CUTLINE.exe。保留旁边的 app 和 runtime 文件夹。
+程序已附带 Java。游戏离线运行，个人纪录和设置保存在用户目录下的 .cutline 文件夹。
+
+主菜单按 1、2 或 3 选世界，再按 1 到 6 选关。也可以用鼠标或方向键和回车。
+第一次推荐按 2 再按 1，从雪盲的缆车口出发。先观察地形，行动才开始计时。
+
+    1  终钟        击破所有青色封印，冲过金色钟门。近处可开火，远处可用钩索。
+                  右键钩向封印或金环，蓄满后按 E 化魔。按住 Tab 展开地图。
+    2  雪盲        击落所有红色无人机，从亮绿灯的救援门撤离。
+                  左键开火，右键掷出武器夺械，E 磁吸掉落的装备。空手可近距离释放磁力。
+    3  断层        依次穿过计时门。按住空格可在黄边自动跳跃，E 回到上一道门。
+                  滑轨或跑墙时可按空格跳出。红色领航机标志着 S 级的速度。
+
+    WASD 移动    鼠标或方向键转向    Shift 冲刺    空格跳跃    按住 C 或 Ctrl 滑铲
+    Q 掉头      R 立即重跑          Esc 暂停       F1 操作说明    F11 全屏
+    L 切换语言   O 主菜单设置         F3 帧率        F 和 G 也能代替鼠标左右键
+
+画面有卡顿时可先把渲染精度调低。可以在设置里关闭镜头动感、路线引导和最佳幽灵。
+游戏内可以随时按 Esc 暂停。移动画面让你不舒服时，请停下来休息。
+
+
+ENGLISH
+
+Extract the whole folder and launch CUTLINE.exe. Keep app and runtime beside the
+executable. Java is included. Your settings and records stay in %USERPROFILE%\.cutline.
+
+Choose a world with 1, 2 or 3. Then press 1 through 6 to launch a course.
+Try 2 then 1 for Lift Pass. Look around before moving. Your first action starts the clock.
+
+    1  LAST BELL    Break the cyan seals, then reach the gold bell. Fire up close or
+                    grapple with RMB. E transforms you at full charge. Hold Tab for a map.
+    2  WHITEOUT     Down every drone and cross the green rescue gate. Fire with LMB,
+                    throw a tool with RMB and retrieve a drop with E. The empty glove
+                    can pulse at close range. Jump beside striped pines to kick off.
+    3  BREAKLINE    Cross the numbered gates in order. Hold Space to jump at yellow
+                    edges. E sends you to the previous gate. Race the red drone for S.
+
+    WASD run         Mouse or arrows look       Space jump          Shift dash
+    C or Ctrl slide  Q turn around              R retry             Esc pause
+    F1 controls      L language                 O home settings     F11 fullscreen
+    F3 frame rate    F / G can replace the left and right mouse buttons.
+
+Turn down render scale if the game stutters. Camera motion, navigation hints and
+personal-best ghosts can all be turned off. Pause and take a break if you feel unwell.
+
+Third-party notices are included in notices and runtime/legal.

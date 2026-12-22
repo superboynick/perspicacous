@@ -59,7 +59,7 @@ public final class Menu {
     private void logo(float x,float y,float size){
         float u=size/45;
         for(int i=0;i<3;i++)
-            c.slash(x+i*13*u,y-size*.45f,8*u,size*.9f,14*u,i==2?WHITE:RED,1);
+            c.slash(x+i*13*u,y-size*.45f,8*u,size*.9f,14*u,ACCENTS[i],1);
         c.title("CUTLINE",x+58*u,y,size,WHITE);
     }
 
@@ -195,7 +195,6 @@ public final class Menu {
         }
         c.text(LABEL,t("Move or act to start the clock. Looking around is free.",
                 "移动或使用技能才会起表，可以先观察路线。"),78,835,zh?18:21,MUTED,LEFT,744);
-        target(0,46,34,120,44);
     }
 
     private static String[][] controls(int mode, boolean zh) {
@@ -212,14 +211,14 @@ public final class Menu {
             {"Q  /  TAB",zh?"掉头，按住 Tab 查看地图":"Turn around / Hold TAB for the map"},
             {"R  /  ESC",end}};
         if (mode==1)return new String[][]{
-            {"WASD",move},{"MOUSE",look},{"SPACE",jump},{"SHIFT",zh?"喷射冲刺，靠近条纹松树时借力弹跃":"Jet forward or kick off a striped pine"},
+            {"WASD",move},{"MOUSE",look},{"SPACE / C",jump},{"SHIFT",zh?"喷射冲刺，靠近条纹松树时借力弹跃":"Jet forward or kick off a striped pine"},
             {"LMB  /  F",zh?"开火，空手可近距离释放磁力":"Fire or pulse with the empty glove"},
             {"RMB  /  G",zh?"投掷整把武器，命中后夺取下一把":"Throw a weapon to steal another"},
             {"E",zh?"吸取掉落的装备":"Pull a dropped tool into your hand"},
             {"Q",turn},{"R  /  ESC",end}};
         return new String[][]{
-            {"WASD",move},{"MOUSE",look},{"SPACE",zh?"跳跃，长按可在黄边自动起跳":"Jump. Hold to leap at yellow edges"},
-            {"SHIFT",zh?"消耗半格能量突进":"Burst using half a charge"},
+            {"WASD",move},{"MOUSE",look},{"SPACE / LMB",zh?"跳跃，长按可在黄边自动起跳":"Jump. Hold to leap at yellow edges"},
+            {"SHIFT / RMB",zh?"消耗半格能量突进":"Burst using half a charge"},
             {"C  /  CTRL",zh?"滑过低矮的扫描门":"Slide beneath low scanners"},
             {"W",zh?"正对磁轨或跑墙加速，空格跳出":"Ride a rail or wall. SPACE to detach"},
             {"E",zh?"返回上一个计时门，时间继续":"Recover at the last gate. Clock keeps running"},

@@ -1,0 +1,426 @@
+package bell;
+
+import bell.game.Commands;
+import bell.game.Run;
+import bell.whiteout.Whiteout;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.graphics.GL20;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Set;
+
+import static com.badlogic.gdx.Input.Keys.*;
+
+/**
+ * Hidden desktop integration test. Feed the normal render loop virtual input
+ * within this process, without moving the pointer or sending OS events.
+ * Optional arguments are window width and height.
+ */
+public final class PlayerJourney extends Cutline {
+    private final Set<Integer> held=new HashSet<>(), pressed=new HashSet<>();
+    private int x,y,button=-1,buttonEdge=-1,frames;
+    private boolean captured,complete;
+    private double elapsed=1.0/60.0;
+    private float forward;
+    private boolean right;
+
+    private PlayerJourney(Path profile) {
+        super(profile,new Options(),true);
+        options.zh=true;
+        options.quality=0;
+    }
+
+    private Input virtualInput(Input original) {
+        return (Input)Proxy.newProxyInstance(Input.class.getClassLoader(),new Class<?>[]{Input.class},
+                (proxy,method,args)->switch(method.getName()) {
+                    case "getX" -> x;
+                    case "getY" -> y;
+                    case "isKeyPressed" -> held.contains((Integer)args[0]);
+                    case "isKeyJustPressed" -> pressed.contains((Integer)args[0]);
+                    case "isButtonPressed" -> button==(Integer)args[0];
+                    case "isButtonJustPressed" -> buttonEdge==(Integer)args[0];
+                    case "setCursorCatched","setCursorPosition" -> throw new AssertionError("Native pointer request");
+                    default -> method.invoke(original,args);
+                });
+    }
+
+    @Override protected void captureMouse(boolean on) { captured=on; }
+
+    // Simulate exact frame boundaries even when rendering much faster on a GPU.
+    @Override public void advance(double seconds, Commands input) {
+        forward=input.forward;
+        right=input.heldRight;
+        super.advance(elapsed,input);
+    }
+
+    private void check(boolean condition,String description) {
+        if(!condition) throw new AssertionError(description+" at frame "+frames+
+                " on "+page+" mode="+mode+" course="+level+" choice="+choice+" hover="+hover);
+    }
+
+    private void page(Page expected) { check(page==expected,"Expected "+expected); }
+
+    private void frame() {
+        frames++;
+        super.render();
+        check(captured==(page==Page.PLAY),"Pointer ownership");
+        check(Gdx.gl.glGetError()==GL20.GL_NO_ERROR,"OpenGL error");
+        pressed.clear();
+        buttonEdge=-1;
+    }
+
+    private void key(int code) {
+        held.add(code);
+        pressed.add(code);
+        frame();
+        held.remove(code);
+    }
+
+    private void pointer(float u,float v) {
+        float scale=Gdx.graphics.getWidth()/canvas.span;
+        x=Math.round((u-canvas.left)*scale);
+        y=Math.round((v-canvas.top)*scale);
+    }
+
+    private void press(float u,float v,int id) {
+        pointer(u,v);
+        check(menu.hit(canvas.mouseX(x),canvas.mouseY(y))==id,"Wrong hit at "+u+","+v);
+        buttonEdge=button=Input.Buttons.LEFT;
+        frame();
+    }
+
+    private void release() { button=-1; frame(); }
+
+    private void click(float u,float v,int id) { press(u,v,id);release(); }
+
+    private void menuTour() {
+        frame();
+        page(Page.HOME);
+        check(mode==Session.SNOW && choice==mode,"New profile default");
+        click(1364,58,LANGUAGE);
+        check(!options.zh,"Language click");
+        key(L);
+        check(options.zh,"Language key");
+        click(1050,56,MANUAL);
+        page(Page.HELP);
+        click(525,55,PREVIOUS);
+        check(mode==Session.BELL,"Previous help page");
+        click(835,55,NEXT);
+        key(RIGHT);
+        check(mode==Session.PORT,"Next help page");
+        pointer(104,56);
+        frame();
+        check(hover==BACK && menu.hit(169,56)==BACK,"Help back hover");
+        click(104,56,BACK);
+        page(Page.HOME);
+        check(mode==Session.SNOW && choice==mode,"Restored world");
+        click(1496,56,LEAVE);
+        page(Page.QUIT);
+        click(600,612,0);
+        page(Page.HOME);
+        key(ESCAPE);
+        page(Page.QUIT);
+        key(BACKSPACE);
+        page(Page.HOME);
+        for(int m=0;m<Catalog.MODES;m++){
+            pointer(330+477*m,451);
+            frame();
+            check(hover==m && mode==m,"World hover");
+            click(330+477*m,451,m);
+            page(Page.COURSES);
+            check(mode==m,"World selected");
+            click(461,42,NEXT);
+            check(mode==(m+1)%3,"World cycle");
+            click(241,42,PREVIOUS);
+            check(mode==m,"World restored");
+            click(1194,43,MANUAL);
+            page(Page.HELP);
+            key(ESCAPE);
+            page(Page.COURSES);
+            for(int i=0;i<Catalog.COUNTS[m];i++) {
+                pointer(287,402+62*i);
+                frame();
+                check(choice==i && level==i,"Course hover");
+            }
+            Gdx.input.getInputProcessor().scrolled(0,1);
+            frame();
+            check(choice==0,"Scroll wrap");
+            click(104,41,BACK);
+            page(Page.HOME);
+        }
+        key(LEFT);
+        key(ENTER);
+        page(Page.COURSES);
+        key(ESCAPE);
+    }
+
+    private void settings() {
+        click(1211,55,OPTIONS);
+        page(Page.SETTINGS);
+        int originalFov=options.fov;
+        press(1060,154,0);
+        pointer(1300,207);
+        frame();
+        check(choice==0 && options.sensitivity>=290 && options.fov==originalFov,"Slider crossed rows");
+        pointer(-1000,260);
+        frame();
+        check(options.sensitivity==15,"Drag left of window");
+        pointer(2600,314);
+        frame();
+        check(options.sensitivity==300,"Drag right of window");
+        release();
+        press(930,154,0);
+        pointer(2600,207);
+        release();
+        check(options.sensitivity==300 && choice==0 && options.fov==originalFov,"Drag released between frames");
+        pointer(1055,207);
+        frame();
+        check(options.fov==originalFov,"Release left a drag active");
+        press(1055,260,2);
+        focus(false);
+        pointer(1200,313); frame();
+        focus(true); frame();
+        check(options.motion==50 && options.music==65,"Focus loss changed another slider");
+        release();
+        click(1055,207,1);
+        check(options.fov==75,"FOV midpoint");
+        key(LEFT);
+        check(options.fov==74,"FOV key");
+        click(1315,313,3);
+        check(options.music==100,"Volume endpoint");
+        click(795,366,4);
+        check(options.effects==0,"Effects endpoint");
+        click(1300,154+53*8,8);
+        check(!options.guide,"Guide toggle");
+        key(RIGHT);
+        check(options.guide,"Guide key");
+        key(F3);
+        check(options.showFps,"HUD toggle");
+        key(F3);
+        key(ESCAPE);
+        page(Page.HOME);
+        Options disk=new Options();
+        disk.load(home);
+        check(!disk.newProfile && disk.fov==74 && disk.motion==50 && disk.sensitivity==300
+                && disk.effects==0 && disk.music==100,"Persisted sliders");
+    }
+
+    private void inputs() {
+        key(NUM_1);
+        page(Page.COURSES);
+        press(300,401,0);
+        frame();
+        check(game.time()==0 && game.bell.shots==0,"Held course click fired");
+        release();
+        key(TAB);
+        check(tab && game.time()==0,"Map started the clock");
+        frame();
+        check(!tab,"Map stuck open");
+        key(F1);
+        page(Page.HELP);
+        key(RIGHT);
+        key(F1);
+        page(Page.PAUSE);
+        check(mode==Session.BELL,"Help changed an active run");
+        click(180,587,3);
+        page(Page.SETTINGS);
+        click(101,50,BACK);
+        page(Page.PAUSE);
+        check(choice==3,"Forgot pause selection");
+        click(172,508,2);
+        page(Page.HELP);
+        key(ESCAPE);
+        page(Page.PAUSE);
+        check(choice==2,"Help lost pause selection");
+        press(220,362,0);
+        frame();
+        check(game.time()==0 && game.bell.shots==0,"Resume click fired");
+        // A genuine release and re-press may both arrive in one frame. The
+        // new edge must pass even when the button is down in both polls.
+        buttonEdge=Input.Buttons.LEFT;
+        frame();
+        check(game.bell.shots==1,"Fresh left press after resuming lost");
+        release();
+        key(R);
+        key(P);
+        page(Page.PAUSE);
+        buttonEdge=button=Input.Buttons.RIGHT;
+        frame(); frame();
+        check(!right && game.bell.grapples==0 && game.time()==0,"Right click resumed and grappled");
+        buttonEdge=Input.Buttons.RIGHT;
+        frame();
+        check(game.bell.grapples==1,"Fresh right press after resuming lost");
+        release();
+        key(R);
+        elapsed=1.0/240;
+        key(F);
+        check(game.time()==0,"Sub-tick advanced too early");
+        frame();
+        check(game.bell.shots==1,"Short F press lost");
+        key(R);
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame(); release();
+        check(game.bell.shots==1,"Short left click lost");
+        key(R);
+        elapsed=.25;
+        pressed.add(F);
+        frame();
+        check(game.bell.shots==1,"Short press repeated in catch-up steps");
+        key(R);
+        key(F);
+        check(game.bell.shots>=2,"Sustained fire lost");
+        key(R);
+        elapsed=1.0/240;
+        key(SPACE);
+        key(P);
+        key(P);
+        frame(); frame();
+        check(game.bell.jumps==0 && game.time()==0,"Buffered jump leaked through pause");
+        elapsed=1.0/60;
+        key(R);
+        key(G);
+        check(game.bell.grapples==1,"Initial seal not reachable with G");
+    }
+
+    private void focusLoss() {
+        key(R);
+        held.add(W);held.add(LEFT);
+        frame();
+        check(forward==1,"Move did not start");
+        double stopped=game.time();
+        float yaw=game.player.yaw;
+        focus(false);
+        frame();
+        page(Page.PAUSE);
+        frame();
+        focus(true);
+        frame();
+        check(game.time()==stopped,"Clock ran while unfocused");
+        key(P);
+        frame();
+        check(forward==0 && game.player.yaw==yaw,"Held movement leaked across focus");
+        held.clear();
+        frame();
+        key(W);
+        check(forward==1,"Movement did not re-arm");
+        held.add(RIGHT);
+        focus(false);
+        focus(true);
+        pressed.add(ESCAPE);
+        frame();
+        page(Page.PAUSE);
+        key(ESCAPE);
+        yaw=game.player.yaw;
+        frame();
+        check(yaw==game.player.yaw,"Held steering leaked across rapid focus change");
+        held.clear();
+        key(ESCAPE);
+        click(179,663,4);
+        page(Page.COURSES);
+        key(ESCAPE);
+        page(Page.HOME);
+    }
+
+    private void clearCourse() {
+        page(Page.PLAY);
+        game=DemoRuns.visit(mode,level,s->s.events.clear());
+        frame();
+        page(Page.RESULTS);
+        check(game.state()==Run.State.CLEARED && scores.best(game.key())!=null,"No result saved");
+    }
+
+    private void results() {
+        key(NUM_2);
+        key(NUM_1);
+        page(Page.PLAY);
+        key(F);
+        check(((Whiteout)game.other).count()==1,"First shot missed the initial drone");
+        key(R);
+        key(W);
+        elapsed=.25;
+        for(int i=0;i<50 && page==Page.PLAY;i++) frame();
+        elapsed=1.0/60;
+        page(Page.RESULTS);
+        check(game.state()==Run.State.LOST && scores.finished()==0,"Loss saved as a win");
+        click(281,646,0);
+        check(game.time()==0,"Retry click fired");
+        clearCourse();
+        key(DOWN);
+        for(int i=0;i<3;i++) {
+            key(F1);
+            page(Page.HELP);
+            key(RIGHT);
+            key(F1);
+            page(Page.RESULTS);
+            check(mode==Session.SNOW && choice==1,"Help changed result selection");
+        }
+        key(R);
+        check(previous!=null && game.time()==0,"No previous best on retry");
+        clearCourse();
+        check(!record,"Tie replaced record");
+        key(ENTER);
+        page(Page.PLAY);
+        check(level==1 && game.time()==0,"Next course");
+        clearCourse();
+        click(220,802,2);
+        page(Page.COURSES);
+        key(ESCAPE);
+        key(NUM_3);
+        key(NUM_6);
+        check(mode==Session.PORT && level==5,"Direct stage shortcut");
+        key(F);
+        check(!game.player.grounded && game.player.vy>0,"Breakline F jump");
+        key(R);
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame();release();
+        check(!game.player.grounded && game.player.vy>0,"Breakline mouse jump");
+        key(R);
+        clearCourse();
+        key(ENTER);
+        page(Page.HOME);
+        check(mode==Session.PORT && scores.finished()==3,"Final stage did not return home");
+    }
+
+    @Override public void render() {
+        if(complete) return;
+        Input nativeInput=Gdx.input;
+        Gdx.input=virtualInput(nativeInput);
+        try {
+            menuTour();
+            settings();
+            inputs();
+            focusLoss();
+            results();
+            complete=true;
+            System.out.printf("Player journey passed at %dx%d in %d frames.%n",
+                    Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
+        } finally {
+            Gdx.input=nativeInput;
+            Gdx.app.exit();
+        }
+    }
+
+    public static void main(String[] args) throws IOException {
+        Path directory=Files.createDirectories(Path.of(".work","userjourney"));
+        Path profile=Files.createTempDirectory(directory,"profile-");
+        try {
+            PlayerJourney run=new PlayerJourney(profile);
+            var config=Launcher.configuration(run,true,true);
+            config.setWindowedMode(args.length>0?Integer.parseInt(args[0]):1440,
+                    args.length>1?Integer.parseInt(args[1]):810);
+            new Lwjgl3Application(run,config);
+            if(!run.complete)throw new AssertionError("Player journey exited early");
+        } finally {
+            for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<Catalog.COUNTS[m];i++)
+                Files.deleteIfExists(profile.resolve("times/race-"+(m*100+i)+".bin"));
+            Files.deleteIfExists(profile.resolve("times"));
+            Files.deleteIfExists(profile.resolve("settings.properties"));
+            Files.deleteIfExists(profile);
+        }
+    }
+}

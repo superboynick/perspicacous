@@ -10,7 +10,7 @@ import com.badlogic.gdx.graphics.GL20;
 import java.nio.file.Path;
 import java.util.Arrays;
 import static com.badlogic.gdx.Input.Keys.*;
-import static bell.Controls.*;
+import static bell.Controls.pressed;
 import static java.lang.Math.*;
 
 /** Desktop screens, clock and input. Course logic never reads wall time. */
@@ -40,7 +40,8 @@ public class Cutline extends ApplicationAdapter {
     private final int[] last=new int[Catalog.MODES];
     private final Controls controls=new Controls();
     private Page parent=Page.HOME;
-    private int helpOrigin;
+    private int helpOrigin, parentChoice;
+    private int draggedSlider=-1;
     private long lastTime;
     private int lastX=-1, lastY=-1;
     private double accumulator;
@@ -83,7 +84,12 @@ public class Cutline extends ApplicationAdapter {
 
     public void focus(boolean on) {
         focused=on;
-        if(!on && page==Page.PLAY) pausedByFocus=true;
+        if(!on){
+            if(page==Page.PLAY) pausedByFocus=true;
+            draggedSlider=-1;
+            scroll=0;
+            controls.lostFocus();
+        }
         newFrame=true;
     }
 
@@ -102,11 +108,11 @@ public class Cutline extends ApplicationAdapter {
         newFrame=false;
         lastTime=now;
         float dt=(float)min(.060,seconds);
+        // Don't let a buffered key dismiss the pause on a quick focus change.
         if (pausedByFocus){
             pausedByFocus=false;
             if(page==Page.PLAY) pauseGame();
-        }
-        if (focused) {
+        } else if (focused) {
             if(pressed(F11)) fullscreen();
             if(pressed(F3)) { options.showFps=!options.showFps; changed(); }
             if(pressed(L)) language();
@@ -118,7 +124,7 @@ public class Cutline extends ApplicationAdapter {
                 else if(pressed(R)) start(mode,level,true);
                 else {
                     controls.read(game.player,options,dt);
-                    tab=down(TAB);
+                    tab=controls.down(TAB);
                     advance(seconds,controls.input);
                 }
             } else menuInput();
@@ -209,9 +215,12 @@ public class Cutline extends ApplicationAdapter {
     public void resumeGame(){screen(Page.PLAY,0);newFrame=true;}
 
     protected void screen(Page next,int selected){
-        if(page==Page.PLAY || next==Page.PLAY) captureMouse(next==Page.PLAY);
+        if(page==Page.PLAY || next==Page.PLAY) {
+            controls.resetActions();
+            captureMouse(next==Page.PLAY);
+        }
         page=next;choice=selected;hover=-1;age=0;
-        tab=false;scroll=0;
+        tab=false;scroll=0;draggedSlider=-1;
         lastX=Gdx.input.getX();lastY=Gdx.input.getY();
         if(menu!=null) menu.clear();
         if(page==Page.HOME) sound.menu();
@@ -223,6 +232,7 @@ public class Cutline extends ApplicationAdapter {
     private void showChild(Page child){
         if(page==Page.PLAY) pauseGame();
         parent=page;
+        parentChoice=choice;
         helpOrigin=mode;
         screen(child,0);
     }
@@ -244,7 +254,7 @@ public class Cutline extends ApplicationAdapter {
             case HELP, SETTINGS -> {
                 mode=helpOrigin;
                 if(dirty)save();
-                screen(parent,parent==Page.COURSES?level:parent==Page.HOME?mode:0);
+                screen(parent,parentChoice);
             }
             case RESULTS -> courses(level);
             case QUIT -> screen(Page.HOME,mode);
@@ -277,13 +287,23 @@ public class Cutline extends ApplicationAdapter {
         int x=Gdx.input.getX(),y=Gdx.input.getY();
         float mx=canvas.mouseX(x),my=canvas.mouseY(y);
         boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        if(pressed(ESCAPE)||pressed(BACKSPACE)||Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)){
+            sound.ui("ui");back();return;
+        }
+        // A pointer drag belongs to the slider where the press began. Its
+        // neighbours and the scroll wheel stay inert until the button comes up.
+        if(draggedSlider>=0) {
+            if(!click) {
+                if(x!=lastX) setSlider(draggedSlider,(mx-795)/520f);
+                lastX=x;lastY=y;scroll=0;
+                if(downMouse())return;
+            }
+            draggedSlider=-1;hover=-1;
+        }
         if(x!=lastX||y!=lastY||click) {
             hover=menu.hit(mx,my);
             if (hover>=0&&hover<count()) focusChoice(hover);
             lastX=x;lastY=y;
-        }
-        if(pressed(ESCAPE)||pressed(BACKSPACE)||Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)){
-            sound.ui("ui");back();return;
         }
         if(pressed(R)&&(page==Page.RESULTS||page==Page.PAUSE)) {start(mode,level,true);return;}
         if(page==Page.PAUSE&&pressed(P)){resumeGame();return;}
@@ -299,8 +319,8 @@ public class Cutline extends ApplicationAdapter {
         int horizontal=(pressed(RIGHT)||pressed(D)?1:0)-(pressed(LEFT)||pressed(A)?1:0);
         if(page==Page.SETTINGS&&choice<5) {
             if(horizontal!=0) settingsRepeat=System.nanoTime()+325_000_000L;
-            else if((down(LEFT)||down(RIGHT))&&System.nanoTime()>settingsRepeat){
-                horizontal=down(LEFT)?-1:1; settingsRepeat=System.nanoTime()+56_000_000L;
+            else if((controls.down(LEFT)||controls.down(RIGHT))&&System.nanoTime()>settingsRepeat){
+                horizontal=controls.down(LEFT)?-1:1; settingsRepeat=System.nanoTime()+56_000_000L;
             }
         }
         int move=vertical+scroll;
@@ -314,12 +334,13 @@ public class Cutline extends ApplicationAdapter {
         if(move!=0){ hover=-1;focusChoice(floorMod(choice+move,count())); }
         if(click && hover>=0) {
             if(page==Page.SETTINGS&&hover<SETTINGS_COUNT) {
-                if(hover<5&&mx>=795&&mx<=1315) setSlider(hover,(mx-795)/520f);
+                if(hover<5&&mx>=787&&mx<=1324) {
+                    if(downMouse())draggedSlider=hover;
+                    setSlider(hover,(mx-795)/520f);
+                }
                 else adjust(hover,mx<815?-1:1);
             } else activate(hover);
         } else if(pressed(ENTER)||pressed(SPACE)||pressed(NUMPAD_ENTER))activate(choice);
-        else if(page==Page.SETTINGS&&downMouse()&&choice<5&&hover==choice&&mx>=795&&mx<=1315)
-            setSlider(choice,(mx-795)/520f);
     }
 
     private static boolean downMouse(){return Gdx.input.isButtonPressed(Input.Buttons.LEFT);}

@@ -18,7 +18,7 @@ final class RouteMap {
 
     void draw(Session game,Trace old,float l,float t,float w,float h,boolean live,boolean detail) {
         float minX=0,minZ=0,maxX=game.width(),maxZ=game.depth();
-        if(game.bell==null && game.trace.points.size()>1) {
+        if(game.bell==null && !game.trace.points.isEmpty()) {
             minX=minZ=Float.POSITIVE_INFINITY;
             maxX=maxZ=Float.NEGATIVE_INFINITY;
             for(Trace.Sample point:game.trace.points) {
@@ -28,6 +28,12 @@ final class RouteMap {
             if(old!=null) for(Trace.Sample point:old.points) {
                 minX=min(minX,point.x());maxX=max(maxX,point.x());
                 minZ=min(minZ,point.z());maxZ=max(maxZ,point.z());
+            }
+            // A drone can be hit across the valley while the player is still
+            // beside the start gate. Include every mark that will be drawn.
+            for(Trace.Split split:game.trace.splits){
+                minX=min(minX,split.x());maxX=max(maxX,split.x());
+                minZ=min(minZ,split.z());maxZ=max(maxZ,split.z());
             }
             minX-=5;minZ-=5;maxX+=5;maxZ+=5;
         }

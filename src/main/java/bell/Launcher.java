@@ -4,11 +4,17 @@ import com.badlogic.gdx.backends.lwjgl3.*;
 import com.badlogic.gdx.Graphics;
 
 import java.nio.file.Path;
+import java.io.IOException;
+import java.util.Arrays;
 
 /** Windows, Linux and macOS desktop entry point. */
 public final class Launcher {
     private Launcher() {}
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
+        if (Arrays.asList(args).contains("--check")) {
+            DesktopCheck.verify();
+            return;
+        }
         Path home=Path.of(System.getProperty("user.home"),".cutline");
         Options settings=new Options();
         settings.load(home);
@@ -26,6 +32,8 @@ public final class Launcher {
     public static Lwjgl3ApplicationConfiguration configuration(Cutline app,boolean hidden,boolean silent) {
         Lwjgl3ApplicationConfiguration config=new Lwjgl3ApplicationConfiguration();
         config.setTitle("CUTLINE  /  Three races against time");
+        config.setWindowIcon("icons/mark16.png","icons/mark32.png","icons/mark48.png",
+                "icons/mark64.png","icons/mark128.png","icons/mark256.png");
         config.setWindowSizeLimits(720,405,-1,-1);
         config.setResizable(true);
         config.setInitialVisible(!hidden);
