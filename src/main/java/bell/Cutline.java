@@ -269,7 +269,7 @@ public class Cutline extends ApplicationAdapter {
                 notify(t("Best time saved. Replay unavailable on disk.","纪录已保存，录像写入失败"));
         }
         resultAge=0;
-        if (!scores.writable) notify(t("Record held in memory only","成绩仅保存在本次运行中"));
+        if (record && !scores.writable) notify(t("Record held in memory only","成绩仅保存在本次运行中"));
         if(circuit!=null && game.state()==Run.State.CLEARED && level+1==Catalog.COUNTS[mode]){
             circuit.finishLeg(game);
             if(circuits.submit(circuit) && !circuits.writable)

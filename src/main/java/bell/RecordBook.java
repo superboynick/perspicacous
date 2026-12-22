@@ -8,14 +8,15 @@ import java.util.Map;
 import static java.nio.file.StandardCopyOption.*;
 
 /**
- * One independent, versioned file per level. Write to a sibling temporary file
- * so a partial save is never mistaken for a completed best run.
+ * One independent, versioned file per level. Finish writing a sibling temporary
+ * file before replacing the score, using an atomic move when supported.
  */
 public final class RecordBook {
     private static final int MAGIC = 0x43555431;
     private final Path directory;
     private final Map<Integer, Best> saved = new HashMap<>();
     public record Best(double time, Trace trace) {}
+    /** Result of the latest score write. A later success does not retry earlier saves. */
     public boolean writable = true;
 
     public RecordBook(Path home) {
@@ -46,7 +47,7 @@ public final class RecordBook {
         if (previous!=null && previous.time<=s.time()) return false;
         Best b=new Best(s.time(),s.trace);
         saved.put(key,b);
-        if (!write(key,b)) writable=false;
+        writable=write(key,b);
         return true;
     }
 
@@ -75,12 +76,14 @@ public final class RecordBook {
             }
             try { Files.move(tmp,target,REPLACE_EXISTING,ATOMIC_MOVE); }
             catch (AtomicMoveNotSupportedException ignored) { Files.move(tmp,target,REPLACE_EXISTING); }
+            tmp=null;
             return true;
         } catch (IOException e) {
-            System.err.println("Could not persist " + target.getFileName() + ". " + e.getMessage());
+            System.err.println("Could not persist " + target.getFileName() + ". " + e);
             return false;
         } finally {
-            if(tmp!=null) try { Files.deleteIfExists(tmp); } catch(IOException ignored) { }
+            if(tmp!=null) try { Files.deleteIfExists(tmp); }
+            catch(IOException e) { System.err.println("Could not remove " + tmp.getFileName() + ". " + e); }
         }
     }
 
@@ -119,6 +122,11 @@ public final class RecordBook {
             }
             if(Math.abs(last-seconds)>.1 || in.read()!=-1) return null;
             return new Best(seconds,trace);
-        } catch (IOException ignored) { return null; }
+        } catch (EOFException truncated) {
+            return null; // Incomplete record, like a bad header or trailing data.
+        } catch (IOException e) {
+            System.err.println("Could not read " + path.getFileName() + ". " + e);
+            return null;
+        }
     }
 }
