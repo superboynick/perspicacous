@@ -15,8 +15,9 @@ const text = {
  seek:['按物理步定位','Seek by physics tick'],rate:['播放速度','Playback speed'],sound:['打开声音  M','Unmute  M'],muted:['静音  M','Mute  M'],
  expand:['全屏  F','Full screen  F'],minimize:['退出全屏  F','Exit full screen  F'],
  legs:['分段','Splits'], loop:['循环本段','Loop leg'],exit:['出口','Exit'], leg:['第','Leg '], tip:['练习点','Drill'],study:['慢看动作','Slow replay'],
- drag:['把','Drop'],import:['拖进游戏主菜单，按 V 追逐，按 I 看操作，按 B 接手。','onto the game menu. V races the ghost. I shows inputs. B takes over.'],
+ drag:['把','Drop'],import:['拖进游戏主菜单。回放按 I 看操作、B 接手，或按 V 从头竞速。','onto the game menu. In replay use I for inputs, B to take over or V to race from the start.'],
  pilot:['自动操作 · 60 Hz 输入 · 120 Hz 物理','Simulated inputs · 60 Hz controls · 120 Hz physics'],
+ getGame:['下载游戏 · Windows x64','Download game · Windows x64'],
  unsupported:['未能读取影片。请完整解压，用 Chrome 或 Edge 打开。地图和按键可以单独播放。',
  'Video unavailable. Extract the whole folder and use Chrome or Edge. You can still play the map and key data.'],
  start:['起点','Start'],running:['移动','Moving'],done:['冲线','Finish'],shot:['开火','Fire'],dash:['冲刺','Dash'],jump:['跳跃','Jump'],slide:['滑铲','Slide'],
@@ -111,6 +112,7 @@ function legName(leg) {
 }
 function titles() {
  const cn = lang === 'zh';
+ $('menuPath').textContent = 'CUTLINE.exe · '+tr('同关 ','This course ')+world+' → '+course;
  document.title = 'CUTLINE • '+race[lang]+' • '+t('title');
  $('course').textContent = race[lang];
  $('alt').textContent = race[cn?'en':'zh'];
