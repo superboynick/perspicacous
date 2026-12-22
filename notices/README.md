@@ -4,6 +4,8 @@
 
 The [Windows x64 inventory](windows-x64.sha256) lists the 20 third-party runtime JARs by filename and SHA-256. Each matched the corresponding Maven Central download byte for byte. It covers the two libGDX desktop native archives and the six LWJGL Windows x64 native archives. The Gradle development distribution also resolves native libraries for other operating systems. The Gradle wrapper and the asset production tools are development tools.
 
+The [classroom inventory](classroom.sha256) lists all 56 JARs in the editable offline source package. They matched the published Maven Central files byte for byte. The additional files are LWJGL native modules for other platforms. The classroom copy relies on the student's JDK.
+
 ## Game framework
 
 | Component | Origin and attribution | Bundled text |

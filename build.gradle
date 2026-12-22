@@ -101,3 +101,31 @@ tasks.register('captureReel', JavaExec) {
         args providers.gradleProperty('reelCourse').get()
     if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
 }
+
+// Students recompile the supplied sources. Do not put the game's own JAR on
+// this classpath, or an old build could hide mistakes in an edited class.
+tasks.register('classroomZip', Zip) {
+    group = 'distribution'
+    description = 'Package an editable offline lab for a classroom with JDK 17 or 21.'
+    dependsOn check
+    archiveFileName.set('CUTLINE-Classroom.zip')
+    destinationDirectory.set(layout.buildDirectory.dir('distributions'))
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+    into('CUTLINE-Classroom') {
+        from('tools/classroom') {
+            include 'Lab.cmd', 'lab.sh', 'MazeLab.java', 'START.md'
+            rename 'START.md', 'README.md'
+        }
+        from('src') {
+            into 'src'
+            include 'main/java/**/*.java', 'main/resources/**', 'test/java/**/*.java', 'test/resources/**'
+        }
+        from('notices') { into 'notices' }
+        from('docs') {
+            into 'docs'
+            include 'CLASSROOM.md', 'PLAY.txt'
+        }
+        from(configurations.runtimeClasspath) { into 'lib' }
+    }
+}
