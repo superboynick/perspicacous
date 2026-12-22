@@ -46,6 +46,15 @@ public final class SceneRenderer implements Disposable {
     private float smoothedSpeed, tether, lean, recoil, running, crouch, demon, rush;
     private float lastYaw, lastPitch, swayX, swayY, time;
     private Session active;
+    // x and y are the apparent position when facing north, r is angular size.
+    private static final float[][][] LIGHTS={
+            {{.43f,.32f,.158f},{-.42f,.38f,.096f},{.32f,.39f,.123f},
+             {-.19f,.28f,.145f},{-.52f,.41f,.139f},{.29f,.36f,.166f}},
+            {{.34f,.36f,.098f},{-.42f,.39f,.108f},{.5f,.32f,.113f},
+             {.09f,.46f,.075f},{-.39f,.34f,.109f},{.28f,.33f,.113f}},
+            {{.39f,.40f,.092f},{-.38f,.33f,.111f},{.57f,.36f,.116f},
+             {-.59f,.27f,.134f},{.28f,.35f,.105f},{-.22f,.34f,.101f}}
+    };
 
     public SceneRenderer() {
         screen=new Mesh(true,3,0,VertexAttribute.Position());
@@ -274,13 +283,15 @@ public final class SceneRenderer implements Disposable {
         sky.setUniformf("u_forward",camera.direction);
         sky.setUniformf("u_right",temp.set(camera.direction).crs(camera.up).nor().scl(tan*camera.viewportWidth/camera.viewportHeight));
         sky.setUniformf("u_up",temp.set(camera.up).scl(tan));
-        sky.setUniformf("u_sun",temp.set(.34f,.36f,-1).nor());
+        float[] lamp=LIGHTS[s.mode][s.index];
+        sky.setUniformf("u_sun",temp.set(lamp[0],lamp[1],-1).nor());
+        sky.setUniformf("u_radius",lamp[2]);
         rgb(sky,"u_top",s.palette.sky());
         rgb(sky,"u_horizon",s.palette.horizon());
         rgb(sky,"u_disc",s.palette.sun());
         sky.setUniformf("u_time",time);
         sky.setUniformf("u_style",(float)s.mode);
-        sky.setUniformf("u_eclipse",s.bell!=null&&s.bell.stage==Stage.ECLIPSE?1:0f);
+        sky.setUniformf("u_stage",(float)s.index);
         screen.render(sky,GL_TRIANGLES);
     }
 

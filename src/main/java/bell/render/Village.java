@@ -40,6 +40,8 @@ public final class Village {
         for (int row=0;row<map.depth;row+=5) for (int col=0;col<map.width;col+=5) {
             for (int z=row;z<min(row+5,map.depth);z++) for (int x=col;x<min(col+5,map.width);x++) {
                 m.push();
+                m.mat(PLAIN);
+                m.glow(0);
                 m.translate(center(x),0,center(z));
                 char tile=map.at(x,z);
                 if (tile=='#') block(x,z);
@@ -61,6 +63,7 @@ public final class Village {
         backdrop(flush);
         canopy();
         flush.accept(m);
+        new DistrictArt(m,map,stage).draw(flush);
     }
 
     private void lane(int x,int z) {
@@ -430,16 +433,15 @@ public final class Village {
     }
 
     private void backdrop(Consumer<InkMesh> flush) {
-        float cx=map.width*2f,cz=map.depth*2f;
-        for(int i=0;i<32;i++) {
-            double a=i*PI/16.;
-            float x=cx+(float)sin(a)*(cx+30), z=cz-(float)cos(a)*(cz+30);
-            float h=rng(17,52);
-            m.mat(SKYLINE);
-            m.rod(x,-8,z,x+rng(-10,10),h,z+rng(-11,11),rng(21,37),rng(.39f,11.3f),7,tint(p.roof(),rng(.78f,1.94f)));
+        new Foothills(m,map,stage).draw(flush);
+        // Neighboring shrines stand on the low ridges above the district.
+        for(int i=0;i<4;i++) {
+            float x=(i&1)==0?-12:map.width*4+12;
+            float z=map.depth*4*(i<2?.23f:.8f);
+            m.mat(STONE);
+            m.rod(x,-4,z,x,12,z,11,7.2f,9,p.stone());
             m.mat(PLAIN);
-            if (i%5==1) tower(x,h*.57f,z,3,rng(1.12f,1.65f));
-            if (i%4==3) flush.accept(m);
+            tower(x,12,z,3,rng(.87f,1.08f));
         }
         float ex=map.exit.x(),ez=map.exit.z();
         if (ez>12) ez=-3;

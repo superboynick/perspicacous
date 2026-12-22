@@ -118,6 +118,12 @@ void main() {
     result+=vec3(.86,.66,.27)*muzzle;
     float fog=1.-exp(-pow(dist/u_range,1.68));
     fog*=1.-.4*glow;
+    if (u_style==0. && mat==9.) {
+        // Distant crags retain a few ink planes even through the warm haze.
+        float air=.84-.27*glow+.17*(1.-smoothstep(4.,26.,v_pos.y));
+        result=col;
+        fog=air*(.67+.33*smoothstep(29.,140.,dist));
+    }
     if (u_hand<.5) result=mix(result,u_fog,clamp(fog,0.,.96));
     // Alpha is logarithmic eye distance for the ink contour post-process.
     float depth=u_hand>.5?.038+.14*min(dist,1.):
