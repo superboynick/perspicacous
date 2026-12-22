@@ -1,6 +1,10 @@
 # CUTLINE · 实机放映室
 
-**[下载离线对比包 / Download all films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)**　·　**[看 68 秒实机剪辑 / Watch the reel](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**
+**[下载 Windows 游戏 / Play on Windows x64](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[下载离线对比包 / Download all films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[看 68 秒实机剪辑 / Watch the reel](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)
+
+想自己跑一遍，完整解压游戏包，双击 `CUTLINE.exe`。**按 2 再按 1**，等计时归零，按住 **W + G** 试试雪盲的投枪和接枪。想跑放映室里的三条完整路线，选世界之后按 **6**。想画自己的地图，双击 `Workshop.exe`。
+
+Extract the game and open `CUTLINE.exe`. Press **2** and then **1**, wait for the clock and hold **W + G**. The three full runs use course **6** in each world. Open `Workshop.exe` to draw your own maze.
 
 完整解压后双击 `index.html`。第一次玩可以先看[双键开局](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4)。这条 35 秒的短片用亮起的键帽显示操作，0 秒从终钟开始，8 秒转到雪盲，18 秒进入断层。第一次进关和按 R 重试前先松手，等左上角出现零计时再按组合键。[图文说明](https://github.com/superboynick/perspicacous/blob/main/docs/START.md)里有按键时机。
 
