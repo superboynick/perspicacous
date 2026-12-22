@@ -46,7 +46,7 @@
 
 ## CSA 代码导读
 
-- [Whiteout](../src/main/java/bell/whiteout/Whiteout.java) 继承公共游戏接口。每个物理步依次更新移动、急救、武器、敌机与终点状态。击落时记录时间，结算时可以复盘路线。
+- [Whiteout](../src/main/java/bell/whiteout/Whiteout.java) 继承抽象类 [Alternative](../src/main/java/bell/Alternative.java)。每个物理步依次更新移动、急救、武器、敌机与终点状态。击落时记录时间，结算时可以复盘路线。
 - [Valley](../src/main/java/bell/whiteout/Valley.java) 用对象列表描述有角度的岩壁、圆形树干与不同高度的建筑。把坐标旋转到局部空间后，同一套数据可供碰撞、视线和场景绘制使用。
 - [Downhill](../src/main/java/bell/whiteout/Downhill.java) 每秒推进 120 步。离地后仍有 0.10 秒起跳宽限，提前 0.125 秒按跳会被记住。雪地、蓝冰和空中的转向分别计算。
 - [Magnet](../src/main/java/bell/whiteout/Magnet.java) 与 [Swarm](../src/main/java/bell/whiteout/Swarm.java) 分开管理装备和敌机。投掷物每一小步都检测上一点到当前点之间是否有遮挡。

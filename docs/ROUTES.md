@@ -48,7 +48,7 @@ python tools/maps/check.py --paths 1 6
 以下命令适用于仓库根目录下的 PowerShell 和 JDK 17 或更高版本。
 
 ```powershell
-javac -d .work/routes-classes --release 17 src/main/java/bell/game/*.java src/test/java/bell/RoutePilot.java
+javac -encoding UTF-8 -d .work/routes-classes --release 17 src/main/java/bell/game/*.java src/test/java/bell/RoutePilot.java
 java -cp ".work/routes-classes;src/main/resources" bell.RoutePilot
 ```
 

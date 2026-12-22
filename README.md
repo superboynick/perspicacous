@@ -12,7 +12,7 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 ## 选一个世界
 
-[打开十八关实机图册](docs/COURSES.md)　·　[按物理步查找示范动作](docs/COURSES.md#找到图里的动作)
+[打开十八关实机图册，按物理步查找示范动作](docs/COURSES.md)
 
 | [终钟 · Last Bell](docs/ROUTES.md) | [雪盲 · Whiteout](docs/WHITEOUT.md) | [断层 · Breakline](docs/BREAKLINE.md) |
 | --- | --- | --- |
@@ -52,7 +52,19 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 2. 把生成的 `.ctape` 文件交给同学。对方可以在主界面或选关页把它拖进游戏窗口。全屏时可先按 **F11**。
 3. 先看对方怎么跑，再按 **V** 和对手竞速。每次刷新分段，左上角会显示时间差。按 **R** 可以反复挑战同一个人。
 
-录像保存在 `~/.cutline/races`，仅包含游戏输入、计时和路线校验信息。游戏不会自行上传文件。打开录像时会在本机重演整局，核对分段和终点。这个检查能发现损坏或不兼容的路线，无法证明是谁操作的。导入不改个人纪录。
+按 **X** 导出的挑战放在 `~/.cutline/races`，个人最佳录像放在 `~/.cutline/replays`。录像仅包含游戏输入、计时和路线校验信息。游戏不会自行上传文件。打开录像时会在本机重演整局，核对分段和终点。这个检查能发现损坏或不兼容的路线，无法证明是谁操作的。导入不改个人纪录。
+
+## 离线 Java 课堂包 / Editable Java lab
+
+学校电脑有 JDK 17 或 21 的话，先下载并解压 **[离线 Java 课堂包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)**。包内包含源码和编译要用的库。在解压目录打开终端，用下表中的 Lab 脚本启动。`CUTLINE.exe` 仅随 Windows 免安装版提供。可以跟着[课堂导览](docs/CLASSROOM.md)改一行 Java，观察迷宫里的捷径是否还存在。
+
+| 想试什么 | Windows | macOS / Linux |
+| --- | --- | --- |
+| 并排看破障前后的最短路 | `.\Lab.cmd maze` | `sh lab.sh maze` |
+| 编译并检查 18 关的逻辑 | `.\Lab.cmd test` | `sh lab.sh test` |
+| 从改过的源码启动游戏 | `.\Lab.cmd` | `sh lab.sh` |
+
+The [offline lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) compiles the source with your JDK. Run the commands above inside the extracted lab folder. Tested on Windows x64 with JDK 17 and 21. The macOS and Linux launch commands have not been tested on those systems.
 
 ## Run from source
 
@@ -62,6 +74,7 @@ Use JDK 17 or 21 and a desktop with an OpenGL driver. The Gradle wrapper downloa
 .\gradlew.bat run
 .\gradlew.bat check
 .\gradlew.bat verifyGraphics
+.\gradlew.bat classroomZip
 ```
 
 On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./gradlew run --args="--zh --windowed"`. The launcher also accepts `--en` and `--mute`. The game saves settings and individual course records in `~/.cutline`. No sign-in or server is involved.
@@ -79,11 +92,12 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | Tab | Hold for the course map. The clock keeps running. |
 | R · Esc | Retry or pause. |
 | M | Start a six-course circuit from course select. Confirm with Enter. |
+| J | Set up a local two-player race from course select. Confirm with Enter. |
 | V | Watch an S-rank route from course select. Press V again to race its ghost. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
 | B | Take over from a replay. Retry the same moment with R. Escape returns to the paused recording. |
-| X · O | While reviewing a completed run, export it with X. Press O to open the folder. |
+| X · O | When reviewing your own clear, press X to export, then O to open the folder. |
 
 在设置页按 **K** 可以改 18 项键位。选中动作后按新键，已被占用的键位会自动互换。左右 Shift、Ctrl 通用。鼠标左右键一直可用，菜单和回放保留单独的快捷键。
 
