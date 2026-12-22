@@ -23,6 +23,9 @@ final class Controls {
     private boolean directionLocked;
     private enum FollowUp { NONE, FIRE, THROW }
     private FollowUp followUp=FollowUp.NONE;
+    private boolean aimPending;
+    private float aimYaw,aimPitch,nextYaw,nextPitch;
+    private Runner aimed;
     final Commands input=new Commands();
 
     Controls(KeyLayout keys){this.keys=keys;}
@@ -35,6 +38,7 @@ final class Controls {
         heldForward=heldStrafe=0;
         directionLocked=false;
         followUp=FollowUp.NONE;
+        aimPending=false;
     }
 
     // The mouse button is also used for menus. Only an uninterrupted hold
@@ -125,12 +129,22 @@ final class Controls {
     /** A shot and throw polled together use the weapon's normal priority.
      * If two polls arrive in order before a single tick, reserve the next
      * tick for the second action instead of replacing the first one. */
-    private void weapons(int mode,boolean fire,boolean secondary){
-        if(mode==Session.SNOW && secondary && pendingFire && !input.grapple){
-            followUp=FollowUp.THROW;
-        } else if(mode==Session.SNOW && fire && input.grapple && !pendingFire){
-            followUp=FollowUp.FIRE;
+    private void weapons(Session session,boolean fire,boolean secondary){
+        Runner p=session.player;
+        boolean queued=session.mode==Session.SNOW && (secondary && pendingFire && !input.grapple
+                || fire && input.grapple && !pendingFire);
+        if(queued){
+            if(followUp==FollowUp.NONE){
+                followUp=pendingFire?FollowUp.THROW:FollowUp.FIRE;
+                nextYaw=p.yaw;
+                nextPitch=p.pitch;
+            }
         } else {
+            if(session.mode!=Session.PORT && (fire || secondary) && !pendingFire && !input.grapple){
+                aimPending=true;
+                aimYaw=p.yaw;
+                aimPitch=p.pitch;
+            }
             pendingFire|=fire;
             input.grapple|=secondary;
         }
@@ -172,7 +186,7 @@ final class Controls {
         activeLeft=left&&!waitForRelease;
         heldFire=activeLeft||down(PRIMARY);
         heldSlide=down(SLIDE)||down(SLIDE_ALT);
-        weapons(session.mode,fire,secondary);
+        weapons(session,fire,secondary);
         input.slide=pendingSlide||heldSlide;
         input.jump |= jump;
         input.dash |= dash;
@@ -183,7 +197,30 @@ final class Controls {
         input.heldShift=down(DASH);
     }
 
+    /** A weapon tap can wait across several display polls. Use that poll's
+     * aim for this recorded tick, then keep the latest mouse movement.
+     * A simultaneous quick turn still takes precedence in the simulation. */
+    void beforeTick(Runner p,Commands commands){
+        if(commands!=input || !aimPending)return;
+        if(commands.turn){aimPending=false;return;}
+        if(aimYaw==p.yaw && aimPitch==p.pitch)return;
+        aimed=p;
+        float yaw=p.yaw,pitch=p.pitch;
+        p.yaw=aimYaw;
+        p.pitch=aimPitch;
+        aimYaw=yaw;
+        aimPitch=pitch;
+    }
+
     void consumed(){
+        if(aimed!=null){
+            aimed.yaw=aimYaw;
+            aimed.pitch=aimPitch;
+            aimed=null;
+        }
+        aimPending&=followUp!=FollowUp.NONE;
+        aimYaw=nextYaw;
+        aimPitch=nextPitch;
         directionLocked=pendingSlide=false;
         input.forward=heldForward;
         input.strafe=heldStrafe;

@@ -52,7 +52,7 @@ public final class InputEdgeChecks {
         click=secondary=false;
     }
 
-    private void step(){s.step(input);controls.consumed();}
+    private void step(){controls.beforeTick(s.player,input);s.step(input);controls.consumed();}
 
     private void sideDash(int mode,int fps,boolean mouse){
         start(mode);
@@ -123,6 +123,31 @@ public final class InputEdgeChecks {
         check(s.player.vy>0 && s.player.dash>0,"Separated port jump and dash");
     }
 
+    private void aim(){
+        start(Session.SNOW);
+        click=true;poll(240); // The next frame already aims somewhere else.
+        s.player.look(.4f,-.18f);
+        secondary=true;poll(240);step();
+        Whiteout snow=(Whiteout)s.other;
+        check(snow.count()==1 && s.player.yaw==.4f && s.player.pitch==-.18f,"Late aim changed shot");
+        s.player.look(.3f,.29f);
+        float yaw=s.player.yaw,pitch=s.player.pitch;
+        poll(240);poll(240);
+        controls.beforeTick(s.player,input);
+        check(s.player.yaw==.4f && s.player.pitch==-.18f && input.grapple,"Lost throw aim");
+        s.step(input);controls.consumed();
+        check(snow.tool()==0 && s.player.yaw==yaw && s.player.pitch==pitch,"Throw moved the camera");
+        start(Session.BELL);
+        pressed.add(G);poll(240);
+        s.player.look(-.35f,.08f);poll(240);step();
+        check(s.bell.grapples==1 && s.player.yaw==-.35f,"Late aim changed grapple");
+        start(Session.SNOW);
+        click=true;poll(240);
+        s.player.look(.25f,0);
+        pressed.add(Q);poll(240);step();
+        check(Math.abs(s.player.yaw-.25f+Math.PI)<1e-6,"Pending shot swallowed quick turn");
+    }
+
     private void transitions(){
         for(boolean primary:new boolean[]{false,true}){
             start(Session.SNOW);
@@ -154,6 +179,7 @@ public final class InputEdgeChecks {
             Gdx.input=checks.virtual();
             checks.directions();
             checks.weapons();
+            checks.aim();
             checks.transitions();
         } finally {
             Gdx.input=original;
