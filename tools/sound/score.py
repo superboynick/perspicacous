@@ -1,4 +1,4 @@
-"""The four compositions. All times are in quarter notes unless marked otherwise."""
+"""The loop mixer and LAST BELL compositions. Times are in quarter notes."""
 
 from math import sqrt
 
@@ -15,6 +15,9 @@ from dsp import (
 TRACKS = {
     'menu': (80, 20, -21.5), 'chase': (150, 40, -18.2),
     'middle': (160, 40, -18.2), 'fury': (168, 40, -18.2),
+    'cutline': (108, 24, -20.7),
+    'snowfall': (135, 36, -18.9), 'avalanche': (175, 48, -18.3),
+    'wake': (128, 32, -18.4), 'redline': (180, 48, -18.2),
 }
 
 
@@ -66,18 +69,18 @@ class Score:
         length = max(.12, beats * self.beat)
         self.at(beat, pick(self.rng, note, length, bend), gain, pan, .22, .27)
 
-    def finish(self):
+    def finish(self, tail=1.14, tap_beats=.75, drive=.94, pre_roll=.012):
         is_menu = self.name == 'menu'
         for channel in (0, 1):
             # Late reflections wrap too. The delay voices alternate across the room.
-            impulse = room(self.rng, 2.9 if is_menu else 1.14)
+            impulse = room(self.rng, 2.9 if is_menu else tail)
             space = signal.oaconvolve(self.ambience, impulse)
             space[:len(impulse) - 1] += space[self.n:]
             self.music[:, channel] += space[:self.n]
             echo = shape(self.echo, 360, 4800)
             for tap in range(1, 5):
                 level = .55 ** (tap - 1) * (1 if tap % 2 == channel else .32)
-                offset = frames(self.beat * (.75 if not is_menu else 1.5) * tap)
+                offset = frames(self.beat * (tap_beats if not is_menu else 1.5) * tap)
                 self.music[:, channel] += level * np.roll(echo, offset)
         mix = self.music * self.duck[:, None] + self.pulse
         # Wrap both ends for mastering. Keep the melody clear on small speakers
@@ -87,10 +90,10 @@ class Score:
         mix = .73 * mix + .74 * signal.sosfiltfilt(presence, mix, axis=0)
         mix = mix[RATE:-RATE]
         # A little tape saturation rounds the percussion without hard clipping.
-        mix = np.tanh(mix * (.83 if is_menu else .94))
+        mix = np.tanh(mix * (.83 if is_menu else drive))
         # Put the codec edge just before the first downbeat. Keep it silent for
         # a fraction of a transient to avoid a nonzero DC step at an Ogg seek.
-        mix = np.roll(mix, frames(.012), axis=0)
+        mix = np.roll(mix, frames(pre_roll), axis=0)
         pad = frames(.001)
         mix[:pad] = mix[-pad:] = 0
         for channel in (0, 1):

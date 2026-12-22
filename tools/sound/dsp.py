@@ -5,8 +5,8 @@ from math import pi
 import numpy as np
 from scipy import signal
 
+from audio_io import RATE
 
-RATE = 44_100
 TAU = 2 * pi
 
 

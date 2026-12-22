@@ -9,22 +9,26 @@ from dsp import (
 )
 
 
+def master(rng, x, level, wet):
+    """Calibrate the loudest 50 ms so a long tail doesn't inflate the transient."""
+    if wet:
+        reflection = signal.oaconvolve(x, room(rng, .34))
+        x = np.pad(x, (0, frames(.105)))
+        x += wet * reflection[:len(x)]
+    x = shape(x, 36, 14_500)
+    length = frames(.05)
+    energy = np.cumsum(np.r_[0., x * x])
+    amplitude = np.sqrt(np.max(energy[length:] - energy[:-length]) / length)
+    x = np.tanh(x / amplitude * 10 ** (level / 20) / .72) * .72
+    return trim(x, .0006, .024) * min(1, .64 / peak(x))
+
+
 def cues():
     rng = np.random.default_rng(6199)
     out = {}
 
     def add(name, x, level, wet=.1):
-        # Calibrate the loudest 50 ms, so a long tail doesn't inflate the transient.
-        if wet:
-            reflection = signal.oaconvolve(x, room(rng, .34))
-            x = np.pad(x, (0, frames(.105)))
-            x += wet * reflection[:len(x)]
-        x = shape(x, 36, 14_500)
-        length = frames(.05)
-        energy = np.cumsum(np.r_[0., x * x])
-        amplitude = np.sqrt(np.max(energy[length:] - energy[:-length]) / length)
-        x = np.tanh(x / amplitude * 10 ** (level / 20) / .72) * .72
-        out[name] = trim(x, .0006, .024) * min(1, .64 / peak(x))
+        out[name] = master(rng, x, level, wet)
 
     def scrape(duration, lo, hi, fall=3.5, attack=.001):
         t = clock(duration)

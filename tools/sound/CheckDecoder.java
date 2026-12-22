@@ -12,7 +12,9 @@ public final class CheckDecoder {
     private static final int RATE = 44100;
     private static final Map<String, Integer> LENGTHS = Map.of(
             "menu", 60 * RATE, "chase", 64 * RATE,
-            "middle", 60 * RATE, "fury", 2520000);
+            "middle", 60 * RATE, "fury", 2520000,
+            "cutline", 2352000, "snowfall", 64 * RATE, "avalanche", 2903040,
+            "wake", 60 * RATE, "redline", 64 * RATE);
 
     public static void main(String[] args) throws Exception {
         Path dir = Path.of("src/main/resources/audio");
@@ -29,7 +31,7 @@ public final class CheckDecoder {
                 }
             }
         }
-        if (effects != 30) throw new IllegalStateException("Expected 30 WAVs");
+        if (effects != 72) throw new IllegalStateException("Expected 72 WAVs");
         System.out.println("Decoded " + effects + " mono WAV effects.");
         for (var entry : LENGTHS.entrySet()) {
             Path file = dir.resolve(entry.getKey() + ".ogg");

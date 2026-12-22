@@ -2,87 +2,71 @@
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["numpy==2.2.6", "scipy==1.17.1"]
 # ///
-"""Render or audit the original LAST BELL game audio, without audio playback."""
+"""Render or audit the CUTLINE game collection, without audio playback."""
 
 import argparse
 import json
-import re
 from pathlib import Path
 from subprocess import run
+from tempfile import TemporaryDirectory
 
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import resample_poly
 
+from audio_io import PCM, ffmpeg, measure
+from banks import SNOW, PORT, whiteout, breakline
+from collection import cutline, snowfall, avalanche, wake, redline
 from cues import cues
 from dsp import RATE, frames, peak, rms
+from mix import check_mix
 from score import TRACKS, battle, menu, middle
 
 
 OUTPUT = Path(__file__).resolve().parents[2] / 'src/main/resources/audio'
-PCM = ['-f', 'f32le', '-ar', str(RATE), '-ac', '2']
 EFFECTS = (
     'foot1 foot2 foot3 foot4 jump land slide dash grapple fire hit shatter '
     'seal hurt hunt strike death demon exit win ui confirm restart bell ready boost parry '
     'impact charged locked'
 ).split()
+EFFECTS += ['snow_' + name for name in SNOW] + ['port_' + name for name in PORT]
 
 
 def db(value):
     return 20 * np.log10(max(value, 1e-12))
 
 
-def ffmpeg(args, audio=None):
-    data = None if audio is None else audio.astype('<f4').tobytes()
-    cmd = ['ffmpeg', '-hide_banner', '-nostats', *args]
-    result = run(cmd, input=data, capture_output=True)
-    if result.returncode:
-        raise RuntimeError(result.stderr.decode(errors='replace'))
-    return result
-
-
-def measure(audio):
-    """Integrated loudness in LUFS and intersample true peak in dBTP."""
-    args = [*PCM, '-i', '-', '-af', 'ebur128=peak=true:framelog=quiet', '-f', 'null', '-']
-    report = ffmpeg(args, audio).stderr.decode(errors='replace')
-    loudness = re.search(r'I:\s+(-?[\d.]+) LUFS', report)
-    maximum = re.search(r'Peak:\s+(-?[\d.]+) dBFS', report)
-    if not loudness or not maximum:
-        raise RuntimeError(report)
-    return float(loudness[1]), float(maximum[1])
-
-
-def effects():
-    for name, x in cues().items():
+def effects(directory):
+    for name, x in (cues() | whiteout() | breakline()).items():
         pcm = np.rint(x * 32767).astype(np.int16)
-        wavfile.write(OUTPUT / f'{name}.wav', RATE, pcm)
+        wavfile.write(directory / f'{name}.wav', RATE, pcm)
 
 
-def music(name):
-    if name == 'menu':
-        x = menu()
-    elif name == 'middle':
-        x = middle()
-    else:
-        x = battle(name == 'fury')
+def music(name, directory):
+    scores = {
+        'menu': menu, 'middle': middle, 'chase': lambda: battle(False),
+        'fury': lambda: battle(True), 'cutline': cutline, 'snowfall': snowfall,
+        'avalanche': avalanche, 'wake': wake, 'redline': redline,
+    }
+    x = scores[name]()
     target = TRACKS[name][2]
     integrated, true_peak = measure(x)
     gain = min(target - integrated, -2.55 - true_peak)
     print(f'{name}: source {integrated:.1f} LUFS, {true_peak:.1f} dBTP, gain {gain:+.1f} dB')
-    output = OUTPUT / f'{name}.ogg'
+    output = directory / f'{name}.ogg'
     serial = 731 + list(TRACKS).index(name)
     ffmpeg([*PCM, '-i', '-', '-c:a', 'libvorbis', '-q:a', '4.5', '-fflags',
             '+bitexact', '-flags:a', '+bitexact', '-serial_offset', str(serial),
             '-y', str(output)], x * 10 ** (gain / 20))
 
 
-def check_effects():
-    files = {f.stem for f in OUTPUT.glob('*.wav')}
+def check_effects(directory):
+    files = {f.stem for f in directory.glob('*.wav')}
     if files != set(EFFECTS):
         raise ValueError(f'Unexpected or missing WAV files: {files ^ set(EFFECTS)}')
     peaks = []
     for name in EFFECTS:
-        rate, x = wavfile.read(OUTPUT / f'{name}.wav')
+        rate, x = wavfile.read(directory / f'{name}.wav')
         if rate != RATE or x.dtype != np.int16 or x.ndim != 1:
             raise ValueError(f'{name} must be mono 16-bit PCM at {RATE} Hz')
         x = x / 32768.
@@ -97,8 +81,8 @@ def check_effects():
     print(f'{len(peaks)} effects: mono PCM16, maximum 4x oversampled peak {max(peaks):.2f} dB')
 
 
-def check_music(name):
-    path = OUTPUT / f'{name}.ogg'
+def check_music(name, directory):
+    path = directory / f'{name}.ogg'
     bpm, bars, target = TRACKS[name]
     expected = frames(bars * 4 * 60 / bpm)
     probe = run(['ffprobe', '-v', 'error', '-show_streams', '-of', 'json', str(path)],
@@ -122,54 +106,55 @@ def check_music(name):
     return x
 
 
-def check_mix(song):
-    """Stress simultaneous cues at reference gains, with no distance attenuation."""
-    sounds = {n: wavfile.read(OUTPUT / f'{n}.wav')[1] / 32768. for n in EFFECTS}
-    events = [(0, 'ready', .39), (0, 'dash', .55), (.55, 'charged', .47),
-              (.75, 'hunt', .53), (1.16, 'grapple', .55), (1.65, 'exit', .47),
-              (1.83, 'demon', .54), (4.6, 'win', .60)]
-    # Simultaneous projectile and collision, then a faster transformed burst.
-    for i in range(10):
-        time = i * 22 / 120
-        hit = ('impact', 'hit', 'shatter', 'seal')[i % 4]
-        events.extend(((time, 'fire', .46), (time, hit, .25 if hit == 'impact' else .47)))
-    for i in range(8):
-        events.append((i * .23, f'foot{i % 4 + 1}', .30))
-    for i in range(22):
-        time = 1.94 + i * 14 / 120
-        events.append((time, 'fire', .46))
-        if i % 3 == 0:
-            events.append((time, 'shatter', .47))
-        if i % 5 == 0:
-            events.append((time, 'dash', .55))
-    effects_bus = np.zeros(frames(7))
-    for at, name, gain in events:
-        effect = sounds[name]
-        effects_bus[frames(at):frames(at) + len(effect)] += gain * effect
-    # Different starting positions catch constructive interference with drums.
-    mixes = [song[frames(t):frames(t) + len(effects_bus)] * .55 + effects_bus[:, None]
-             for t in (0, 11.35, 27.19, 42.71)]
-    _, true_peak = measure(np.vstack(mixes))
-    print(f'Reference mix: {len(events)} cues over 4 different starts, {true_peak:.1f} dBTP')
-    if true_peak >= -1:
-        raise ValueError('Combined cue peaks need more headroom')
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--only', choices=['effects', *TRACKS])
-    parser.add_argument('--check', action='store_true', help='Audit files already on disk')
-    args = parser.parse_args()
-    if not args.check:
-        OUTPUT.mkdir(parents=True, exist_ok=True)
+def process(directory, args):
     if args.only in (None, 'effects'):
         if not args.check:
-            effects()
-        check_effects()
+            effects(directory)
+        check_effects(directory)
     for name in TRACKS:
         if args.only in (None, name):
             if not args.check:
-                music(name)
-            song = check_music(name)
-            if name == 'fury' and args.only is None:
-                check_mix(song)
+                music(name, directory)
+            song = check_music(name, directory)
+            if args.only is None:
+                check_mix(name, song, directory, measure)
+    if args.only is None:
+        files = {f.stem for f in directory.glob('*.ogg')}
+        if files != set(TRACKS):
+            raise ValueError(f'Unexpected or missing Ogg files: {files ^ set(TRACKS)}')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--only', choices=['effects', *TRACKS])
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument('--check', action='store_true', help='Audit files already on disk')
+    action.add_argument('--verify-rebuild', action='store_true',
+                        help='Rebuild separately and compare bytes without replacing assets')
+    args = parser.parse_args()
+    if args.check:
+        process(OUTPUT, args)
+        return
+    # Keep the last good assets intact until every selected track passes.
+    with TemporaryDirectory(prefix='.render-', dir=Path(__file__).resolve().parent) as tmp:
+        staging = Path(tmp)
+        process(staging, args)
+        changes = []
+        paths = sorted(staging.iterdir())
+        for path in paths:
+            current = OUTPUT / path.name
+            if not current.exists() or current.read_bytes() != path.read_bytes():
+                changes.append(path)
+        if args.verify_rebuild:
+            if changes:
+                raise ValueError(f'Rebuild differs: {[p.name for p in changes]}')
+            print(f'{len(paths)} assets reproduced byte for byte')
+        else:
+            OUTPUT.mkdir(parents=True, exist_ok=True)
+            for path in changes:
+                path.replace(OUTPUT / path.name)
+            print(f'{len(paths)} assets checked, {len(changes)} changed')
+
+
+if __name__ == '__main__':
+    main()
