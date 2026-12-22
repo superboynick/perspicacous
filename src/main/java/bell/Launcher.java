@@ -26,6 +26,7 @@ public final class Launcher {
             if (arg.equals("--en")) settings.zh=false;
         }
         Cutline app=new Cutline(home,settings,silent);
+        app.useDesktopFrameLimits();
         new Lwjgl3Application(app,configuration(app,false,silent));
     }
 

@@ -20,7 +20,7 @@ public final class CombatOverlay {
                 wedge(c,x,y,3,17,6,BLACK);
                 wedge(c,x,y,5,15,3.6f,ICE);
             }
-            c.diamond(800,450,2.1f,ICE,1);
+            c.diamond(800,450,c.atLeastPixels(2.1f,1.1f),ICE,1);
         }
         if (sight.hurl) {
             for (int s=-1;s<=1;s+=2) {

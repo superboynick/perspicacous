@@ -267,11 +267,14 @@ public final class Hud {
         boolean aim=game.bell!=null && game.bell.aim(false)!=null;
         int rgb=aim?accent:WHITE;
         float gap=game.mode==PORT?5:7;
+        // Even-sized windows put the centre between pixels. A thinner line
+        // or smaller diamond can miss the pixel centres on both sides.
+        float stroke=c.atLeastPixels(2.2f,1.1f), border=c.atLeastPixels(5,3.1f);
         for(int i=0;i<4;i++) {
             float x=(i==0?1:i==1?-1:0),y=(i==2?1:i==3?-1:0);
             float len=(game.mode==PORT?4:7);
-            c.line(800+x*gap,450+y*gap,800+x*(gap+len),450+y*(gap+len),5,BLACK,.92f);
-            c.line(800+x*gap,450+y*gap,800+x*(gap+len),450+y*(gap+len),2.2f,rgb,1);
+            c.line(800+x*gap,450+y*gap,800+x*(gap+len),450+y*(gap+len),border,BLACK,.92f);
+            c.line(800+x*gap,450+y*gap,800+x*(gap+len),450+y*(gap+len),stroke,rgb,1);
             if(hit>0 && game.mode!=PORT){
                 float tx=i<2?-1:1,ty=(i&1)==0?1:-1;
                 float r=9+hit*25;
@@ -279,8 +282,8 @@ public final class Hud {
                 c.line(800+tx*r,450+ty*r,800+tx*(r+10),450+ty*(r+10),3,impact>0?GOLD:WHITE,1);
             }
         }
-        c.diamond(800,450,4,BLACK,1);
-        c.diamond(800,450,2.1f,rgb,1);
+        c.diamond(800,450,c.atLeastPixels(4,2.1f),BLACK,1);
+        c.diamond(800,450,c.atLeastPixels(2.1f,1.1f),rgb,1);
         if(damage>0 && p.dist(hitX,hitZ)>.3f) {
             double angle=atan2(hitX-p.x,p.z-hitZ)-p.yaw;
             float dx=(float)sin(angle),dy=(float)-cos(angle);

@@ -61,6 +61,7 @@ public class Cutline extends ApplicationAdapter {
     private double accumulator;
     private boolean pausedByFocus, newFrame=true, dirty;
     private float saveAfter;
+    private int frameLimit=-1;
     private int scroll;
     private long settingsRepeat;
     private Tape.Recorder recorder;
@@ -121,6 +122,18 @@ public class Cutline extends ApplicationAdapter {
 
     @Override public void pause(){focus(false);}
     @Override public void resume(){focus(true);}
+    /** Offscreen exports and tests drive their own clocks. */
+    void useDesktopFrameLimits(){ frameLimit=0; }
+
+    private void updateFrameLimit(){
+        if(frameLimit<0)return;
+        boolean active=page==Page.PLAY || page==Page.REPLAY && !viewer.paused();
+        int desired=!focused?30:active?240:60;
+        if(frameLimit==desired)return;
+        Gdx.graphics.setForegroundFPS(desired);
+        frameLimit=desired;
+    }
+
     @Override public void resize(int width,int height) {
         if (canvas==null || width<=0 || height<=0) return;
         canvas.resize();
@@ -159,7 +172,9 @@ public class Cutline extends ApplicationAdapter {
                 }
             } else menuInput(dt);
         }
-        if(dirty && (saveAfter-=dt)<=0) save();
+        // Keep configuration file I/O outside timed movement and playback.
+        if(dirty && page!=Page.PLAY && page!=Page.REPLAY && (saveAfter-=dt)<=0) save();
+        updateFrameLimit();
         display(dt);
     }
 
@@ -239,9 +254,12 @@ public class Cutline extends ApplicationAdapter {
     private void start(int newMode,int course,boolean retry,boolean challenge){
         mode=newMode;
         level=course;
-        options.lastMode=mode;options.lastCourse=course;
+        if(!retry && (options.newProfile || options.lastMode!=mode || options.lastCourse!=course)) {
+            options.lastMode=mode;
+            options.lastCourse=course;
+            changed();
+        }
         last[mode]=course;
-        changed();
         game=Catalog.start(mode,course);
         recorder=new Tape.Recorder();
         lastTape=null;
@@ -668,7 +686,12 @@ public class Cutline extends ApplicationAdapter {
         changed();
     }
     private void changed(){dirty=true;saveAfter=.44f;}
-    private void save(){dirty=false;settingsSaved=options.save(home); if(!settingsSaved)notify(t("Settings could not be saved","设置未能写入磁盘"));}
+    private void save(){
+        dirty=false;
+        settingsSaved=options.save(home);
+        if(settingsSaved)options.newProfile=false;
+        else notify(t("Settings could not be saved","设置未能写入磁盘"));
+    }
     public void notify(String message){notice=message;noticeTime=2.3f;}
 
     @Override public void dispose(){

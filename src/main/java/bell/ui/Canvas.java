@@ -86,6 +86,8 @@ public final class Canvas implements Disposable {
 
     public float mouseX(int x){return left+x/scale;}
     public float mouseY(int y){return top+y/scale;}
+    /** Keep a feature visible at small sizes, in the current drawing target's pixels. */
+    public float atLeastPixels(float size,float minimum){return max(size,minimum/scale);}
     public void begin(){
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);

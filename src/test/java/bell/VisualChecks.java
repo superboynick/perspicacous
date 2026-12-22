@@ -81,6 +81,50 @@ public final class VisualChecks extends Cutline {
         }
     }
 
+    /** Exercise odd and even viewport centres. A subpixel-size reticle can
+     * vanish entirely when the aim point lies between four pixel centres. */
+    private void smallReticles() {
+        int quality=options.quality, checks=0;
+        boolean guide=options.guide;
+        options.guide=false;
+        for(int m=0;m<Catalog.MODES;m++) {
+            start(m,0,false);
+            for(int q=0;q<3;q++) {
+                options.quality=q;
+                renderer.draw(game,options,null,0);
+                for(int[] size:new int[][]{{720,405},{720,406},{721,406},{760,428},{960,540}}) {
+                    int w=size[0],h=size[1];
+                    canvas.resize(w,h);
+                    Gdx.gl.glViewport(0,0,w,h);
+                    Gdx.gl.glClearColor(0,0,0,1);
+                    Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+                    canvas.begin();
+                    hud.draw(this,renderer.camera,0);
+                    canvas.end();
+                    Pixmap pixels=Pixmap.createFromFrameBuffer(w/2-12,h/2-12,24,24);
+                    int lit=0;
+                    for(int x=-12;x<12;x++)for(int y=-12;y<12;y++){
+                        int color=pixels.getPixel(x+12,y+12);
+                        if(((color>>>16)&255)<224 || ((color>>>8)&255)<200)continue;
+                        if(x>=-1 && x<=1 && y>=-1 && y<=1) lit|=1;
+                        if(x>=2)lit|=2;
+                        if(x<=-2)lit|=4;
+                        if(y>=2)lit|=8;
+                        if(y<=-2)lit|=16;
+                    }
+                    pixels.dispose();
+                    if(lit!=31)throw new AssertionError("Reticle missing at "+w+"x"+h+" mode="+m+" quality="+q);
+                    checks++;
+                }
+            }
+        }
+        Gdx.gl.glViewport(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
+        canvas.resize();
+        options.quality=quality;
+        options.guide=guide;
+        System.out.println("Verified "+checks+" small-window reticles.");
+    }
+
     private void course(int m,int i) {
         options.zh=i%2==0;
         String id="race-"+m+(i+1);
@@ -120,6 +164,7 @@ public final class VisualChecks extends Cutline {
     @Override public void render() {
         if(complete)return;
         System.out.println("OpenGL renderer: "+Gdx.gl.glGetString(GL20.GL_RENDERER));
+        smallReticles();
         screens();
         for(int m=0;m<3;m++) for(int i=0;i<(all?Catalog.COUNTS[m]:1);i++) course(m,i);
         options.zh=true;

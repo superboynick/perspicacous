@@ -14,7 +14,7 @@ public final class Options {
     public int sensitivity = 100, fov = 71, motion = 65, music = 65, effects = 85, quality = 2;
     public boolean zh = Locale.getDefault().getLanguage().equals("zh");
     public boolean ghost = true, guide = true, vsync = false, fullscreen, showFps, invert;
-    public int lastMode, lastCourse;
+    public int lastMode=Session.SNOW, lastCourse;
     public boolean newProfile = true;
 
     public float radiansPerPixel() { return sensitivity * .0000205f; }
@@ -40,7 +40,7 @@ public final class Options {
             fullscreen = get(p, "fullscreen", false);
             showFps = get(p, "showFps", false);
             invert = get(p, "invert", false);
-            lastMode = get(p, "mode", 0, 0, 2);
+            lastMode = get(p, "mode", Session.SNOW, 0, 2);
             lastCourse = get(p, "course", 0, 0, 5);
             keys.load(p);
             newProfile = false;
