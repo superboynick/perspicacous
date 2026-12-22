@@ -186,7 +186,8 @@ public final class SceneRenderer implements Disposable {
         prepare(s,options);
         int bw=Gdx.graphics.getBackBufferWidth(),bh=Gdx.graphics.getBackBufferHeight();
         if(bw<1||bh<1) return;
-        float scale=min(1f,(options.quality==0?720f:options.quality==1?1080f:1800f)/bh);
+        float scale=options.quality==2?min(1.5f,1800f/bh):min(1f,(options.quality==0?720f:1080f)/bh);
+        scale=min(scale,3840f/bw);
         int w=max(1,round(bw*scale)),h=max(1,round(bh*scale));
         if(canvas==null||canvas.getWidth()!=w||canvas.getHeight()!=h) {
             if(canvas!=null) canvas.dispose();

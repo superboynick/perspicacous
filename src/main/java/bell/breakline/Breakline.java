@@ -33,7 +33,6 @@ public final class Breakline extends Alternative {
     private float attachmentTime, lockout, boostLock, lastStride;
     private float resetFlash, splitFlash, paceWarning, slidePose, airPose, wallPose;
     private boolean lastSlide, lastMouse, wasBehind;
-    private Marker marker;
 
     public Breakline(int index) {
         super(index);
@@ -65,9 +64,11 @@ public final class Breakline extends Alternative {
         Leg leg = leg();
         p.x = leg.a.x(); p.y = leg.a.y(); p.z = leg.a.z();
         p.yaw = leg.angle;
-        p.vx = p.vy = p.vz = p.speed = p.pitch = p.bank = roll = 0;
+        p.vx = p.vy = p.vz = p.speed = p.bank = roll = 0;
+        p.pitch = (float)atan(leg.slope) * .78f;
         p.pull = p.dash = p.slide = p.coyote = p.jumpBuffer = 0;
         p.dashCooldown = p.slideCooldown = p.overdrive = 0;
+        p.hit = p.landing = lastStride = 0;
         p.grounded = true;
         p.low = false;
         p.eye = Runner.EYE;
@@ -89,16 +90,15 @@ public final class Breakline extends Alternative {
     private void markGate() {
         markers.clear();
         if (gates == gateCount()) return;
-        Point b = leg().b;
-        marker = new Marker(b.x(), b.y() + 6.3f, b.z(), YELLOW,
-                gates + 1 == gateCount() ? "FINISH" : String.valueOf(gates + 1));
-        markers.add(marker);
+        Point b = leg().gate.a;
+        markers.add(new Marker(b.x(), b.y() + 8.6f, b.z(), YELLOW,
+                gates + 1 == gateCount() ? "FINISH" : String.valueOf(gates + 1)));
     }
 
     private void crossGate(Leg leg) {
-        Point b = leg.b;
-        float distance = player.dist(b.x(), b.z());
-        if (distance > 5.5f || abs(leg.along(player.x, player.z) - leg.length) > 1.5f
+        Point b = leg.gate.a;
+        if (abs(leg.gate.side(player.x, player.z)) > 5.23f
+                || abs(leg.gate.along(player.x, player.z)) > leg.reach
                 || player.y < b.y() - .8f || player.y > b.y() + 5.25f) return;
         trace.splits.add(new Trace.Split(gates, (float)time(), b.x(), b.z()));
         gates++;
@@ -126,12 +126,26 @@ public final class Breakline extends Alternative {
                 : "WASD Run   Hold SPACE Jump   SHIFT Burst   E Reset";
         if (state == Run.State.CLEARED) return zh ? "穿过终点" : "Across the line";
         if (resetFlash > 0) return zh ? "已回到上一道门" : "Back at the last gate";
+        Leg leg = leg();
+        float u = leg.along(player.x, player.z);
+        if (u > leg.length + 1.5f)
+            return zh ? "错过计时门   Q 转身   E 复位" : "Missed gate    Q Turn    E Reset";
+        if (u > leg.length - 10 && abs(leg.turn) > .34f) {
+            String turn = leg.turn < 0 ? (zh ? "过门左转" : "Turn left at gate")
+                    : (zh ? "过门右转" : "Turn right at gate");
+            String next = switch (course.legs.get(gates + 1).kind) {
+                case RAIL -> zh ? "蓝色磁轨" : "Blue rail";
+                case WALL -> zh ? "贴黄墙跑" : "Yellow wall";
+                case LIFT -> zh ? "直冲蓝色风口" : "Launch fan";
+                case GAP -> zh ? "长按空格" : "Hold SPACE";
+                case LOW -> zh ? "按住 C 滑铲" : "Hold C to slide";
+                case ROAD -> zh ? "Shift 突进" : "SHIFT Burst";
+            };
+            return turn + "    " + next;
+        }
         if (wallRunning()) return zh ? "沿墙疾跑   空格蹬离" : "WALL RUN    SPACE Kick off";
         if (grinding()) return zh ? "磁轨加速   空格跃出" : "RAIL RIDE    SPACE Dismount";
-        Leg leg = leg();
-        if (leg.along(player.x, player.z) > leg.length + 1.5f)
-            return zh ? "错过计时门   Q 转身   E 复位" : "Missed gate    Q Turn    E Reset";
-        if (leg.along(player.x, player.z) > leg.exit + 2 && gates + 1 == gateCount())
+        if (u > leg.exit + 2 && gates + 1 == gateCount())
             return zh ? "冲过终点门" : "Through the chequered gate";
         return switch (leg.kind) {
             case RAIL -> zh ? "对准蓝轨自动滑行，或走侧桥" : "Run onto the blue rail or take the side path";
@@ -180,13 +194,13 @@ public final class Breakline extends Alternative {
         if (p.grounded) p.coyote = .13f;
         Leg leg = leg();
         float px = p.x, pz = p.z;
-        if (attached != null) {
-            if (jump && attachmentTime > .11f) detach(true);
-            else ride(dt);
-        } else {
+        if (attached != null && jump && attachmentTime > .11f) detach(true);
+        if (attached != null) ride(dt);
+        else {
             move(in, leg, dt);
             catchLine(leg);
         }
+        course.slideAlongBarriers(p);
         lastSlide = in.slide;
 
         float distance = p.dist(px, pz);
@@ -254,7 +268,7 @@ public final class Breakline extends Alternative {
         if (p.grounded && !scanner && (in.heldJump || in.fire) && p.speed > 3 && norm > 0) {
             float ahead = max(.8f, p.speed * .085f);
             float floor = course.floor(p.x + dx * ahead, p.z + dz * ahead, p.y + .9f, .12f);
-            if (floor < p.y - 1) p.jumpBuffer = .08f;
+            if (floor < p.y - 3) p.jumpBuffer = .08f;
         }
         if (!scanner && p.jumpBuffer > 0 && p.coyote > 0) {
             p.vy = 10.65f;

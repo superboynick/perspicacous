@@ -85,7 +85,7 @@ final class Raceworks {
                 m.rod(-half+.8f,-1.18f,-u,half-.8f,-1.18f,-u-3.7f,.12f,.12f,4,STEEL);
             }
         }
-        int count = max(1, (int)(length / 9));
+        int count = length<5.9f ? 0 : max(1,(int)(length / 9));
         for (int i=0; i<count; i++) {
             float z = -length * (i+.5f) / count;
             chevron(m, 0, -.009f, z, deck.bypass ? 1.15f : 2.15f, WHITE);
@@ -101,10 +101,55 @@ final class Raceworks {
         }
     }
 
+    static void wayfinding(InkMesh m, Leg leg, boolean start) {
+        place(m,leg);
+        m.mat(InkMesh.PLAIN);
+        if (start) {
+            for (int s=-1;s<=1;s+=2) {
+                m.box(3.32f*s,.041f,-3.14f,.21f,.02f,4.37f,INK);
+                m.box(3.03f*s,.042f,-3.14f,.29f,.02f,4.37f,YELLOW);
+                for(int n=0;n<4;n++) {
+                    float x=(1.76f+n*.28f)*s;
+                    m.quad(x,.059f,-3.81f,x+.19f*s,.059f,-3.81f,
+                            x+.03f*s,.059f,-3.25f,x-.16f*s,.059f,-3.25f,INK);
+                }
+            }
+            m.box(0,.042f,-2.94f,5.94f,.02f,.12f,INK);
+            m.box(0,.042f,-2.76f,5.94f,.02f,.12f,YELLOW);
+        }
+        for (int i=0;i<2;i++) {
+            float z = -(start ? 3.66f : 2.28f) - i*.96f;
+            chevron(m,0,.057f,z,1.39f,INK);
+            chevron(m,0,.065f,z-.06f,1.13f,YELLOW);
+        }
+        m.pop();
+    }
+
+    private static void arrow(InkMesh m, float turn) {
+        m.push();
+        m.translate(-.23f,6.38f,.71f);
+        m.box(0,0,0,2.95f,1.83f,.35f,INK);
+        m.glow(1);
+        if (abs(turn)>.34f) {
+            m.scale(signum(turn),1,1);
+            if (abs(turn)<1.4f) m.rotateZ(15);
+            for (int i=0;i<2;i++) for(int s=-1;s<=1;s+=2) {
+                float x=i*.92f;
+                m.quad(x+.29f,0,.21f,x-.52f,.65f*s,.21f,
+                        x-1.18f,.65f*s,.21f,x-.35f,0,.21f,YELLOW);
+            }
+        } else {
+            for(int s=-1;s<=1;s+=2) {
+                m.quad(0,.65f,.21f,1.14f*s,-.03f,.21f,1.14f*s,-.65f,.21f,0,.03f,.21f,YELLOW);
+            }
+        }
+        m.glow(0);
+        m.pop();
+    }
+
     /** Three-dimensional race arch. Clear central span is 10.7 metres wide. */
     static void gate(InkMesh m, Leg leg, int number, boolean finish) {
-        place(m, leg);
-        m.translate(0,leg.b.y()-leg.a.y(),-leg.length);
+        place(m,leg.gate);
         m.mat(InkMesh.METAL);
         int paint = finish ? WHITE : YELLOW;
         for (int s=-1; s<=1; s+=2) {
@@ -135,10 +180,11 @@ final class Raceworks {
             for (int i=0;i<24;i++) for (int k=0;k<2;k++)
                 if ((i+k)%2 == 0) m.box((i-11.5f)*.39f,6.055f+k*.4f,.64f,.391f,.4f,.05f,INK);
         } else {
-            for (int i=0;i<4;i++) {
-                float x = -3.58f + .56f*i;
+            for (int i=0;i<3;i++) {
+                float x = -4.03f + .56f*i;
                 m.quad(x,5.84f,.635f,x+.38f,5.84f,.635f,x+.88f,6.68f,.635f,x+.5f,6.68f,.635f,INK);
             }
+            arrow(m,leg.turn);
             m.box(3.12f,6.53f,.45f,2.85f,2.29f,.52f,INK);
             m.glow(1);
             digit(m,number/10,2.53f,6.52f,.78f,.82f,WHITE);
@@ -174,8 +220,7 @@ final class Raceworks {
     }
 
     static void lights(InkMesh m, Leg leg, float time, boolean active, boolean done, float pulse) {
-        place(m,leg);
-        m.translate(0,leg.b.y()-leg.a.y(),-leg.length);
+        place(m,leg.gate);
         m.mat(InkMesh.PLAIN);
         int lamp = active ? LEMON : done ? CYAN : STEEL;
         m.glow(active ? 1 : done ? .5f : .05f);

@@ -124,9 +124,11 @@ final class Valley {
                 + .23*cos(x*.146+z*.031) + .11*sin(x*.13-z*.19));
     }
 
+    static final float ICE_HALF_WIDTH=5.8f;
+    boolean hasIce() { return index==1 || index==5; }
     float riverX(float z) { return width*.5f + 10f*(float)sin(z*.070 + index*1.8); }
     boolean ice(float x,float z) {
-        return (index == 1 || index == 5) && abs(x-riverX(z)) < 5.8f;
+        return hasIce() && abs(x-riverX(z))<ICE_HALF_WIDTH;
     }
 
     float support(float x,float y,float z,float radius) {
@@ -255,7 +257,7 @@ final class Valley {
         v.hut(55,12,10,16,6,22); v.dish(9,9,14);
         v.slit(18.4f,86,10,3); v.log(40,79,9,-33); v.log(49,38,8,-10);
         v.cases(43,54,28); v.cases(71,24,-8); v.cases(14,65,50);
-        v.spring(23,85); v.spring(34,62); v.spring(63,62); v.spring(48,46); v.spring(41,32);
+        v.spring(25,87); v.spring(34,62); v.spring(63,62); v.spring(48,46); v.spring(41,32);
         v.tram(30,89,63,27);
         v.pines(7,94,21,93,28,84,50,101,79,89,51,80,13,63,29,59,36,42,58,54,82,56,77,28,
                 33,11,22,34,11,25,48,17,78,12,60,21,8,38,24,62);
@@ -281,7 +283,10 @@ final class Valley {
         v.tram(26,78,82,21);
         v.pines(64,86,36,84,23,77,9,49,27,60,37,18,75,18,33,35,59,31,77,44,99,60,
                 83,74,77,63,100,77,18,20,9,24,49,27,72,85,88,48);
-        v.scout(55,74); v.ram(30,67); v.heavy(16,47); v.scout(29,19);
+        v.scout(55,74); v.ram(30,67); v.heavy(16,47);
+        // This pair shares a clear line around the corner. An ARC recovered
+        // from the heavy can reach the second scout from the western approach.
+        v.scout(35,24); v.scout(29,19);
         v.scout(55,26); v.ram(82,24); v.heavy(92,53); v.scout(70,66);
         return v;
     }
@@ -306,7 +311,8 @@ final class Valley {
         v.tram(72,97,23,34);
         v.pines(83,113,37,110,14,117,12,91,24,96,33,77,76,75,59,82,74,66,23,63,10,58,
                 49,55,35,48,58,41,82,32,38,27,36,12,28,8,69,88,47,81,78,45,34,115);
-        v.scout(70,102); v.scout(71,87); v.ram(39,90); v.heavy(19,91); v.scout(24,55); v.scout(61,79);
+        v.scout(70,102); v.scout(71,87); v.ram(39,90); v.heavy(19,91);
+        v.scout(24,55); v.scout(33,52); v.scout(61,79);
         v.ram(80,47); v.heavy(62,32); v.ram(33,42); v.scout(24,17);
         return v;
     }
@@ -330,8 +336,9 @@ final class Valley {
         v.spring(77,31); v.spring(29,27); v.spring(104,38);
         v.pines(9,89,36,83,51,95,76,96,102,91,119,83,105,67,77,80,28,61,52,53,
                 68,36,41,26,21,44,12,33,38,12,56,28,77,13,100,18,119,16,80,45,90,47);
-        v.scout(18,81); v.heavy(58,90); v.ram(110,77); v.scout(73,62); v.ram(21,46);
-        v.scout(36,16); v.heavy(59,33); v.scout(79,18); v.ram(109,46); v.heavy(102,15);
+        v.scout(18,81); v.heavy(58,90); v.ram(110,77); v.scout(115,82);
+        v.scout(73,62); v.ram(21,46); v.scout(36,16); v.heavy(59,33);
+        v.scout(79,18); v.ram(109,46); v.scout(103,51); v.heavy(102,15);
         return v;
     }
 
@@ -359,9 +366,9 @@ final class Valley {
         v.pines(51,131,76,130,16,94,33,110,82,93,97,106,118,120,68,96,21,77,16,81,
                 50,58,94,57,37,75,70,59,106,79,26,32,9,42,43,28,56,18,74,20,89,46,
                 115,40,47,11,82,17,73,65,19,51);
-        v.scout(63,116); v.ram(92,108); v.heavy(104,78); v.scout(69,92);
-        v.ram(34,112); v.heavy(17,84); v.scout(38,59); v.ram(17,33);
-        v.scout(53,32); v.heavy(89,55); v.ram(109,31); v.heavy(74,14);
+        v.scout(63,116); v.ram(92,108); v.heavy(104,78); v.scout(69,92); v.scout(75,96);
+        v.ram(34,112); v.heavy(17,84); v.scout(38,59); v.scout(31,62); v.ram(17,33);
+        v.scout(53,32); v.heavy(89,55); v.ram(109,31); v.scout(108,40); v.heavy(74,14);
         return v;
     }
 }

@@ -26,6 +26,7 @@ final class Harbor {
             if (i<course.legs.size()) {
                 Leg leg=course.legs.get(i);
                 equipment(m,leg);
+                wayfinding(m,leg,i==0);
                 if (leg.detourA!=null) {
                     hub(m,leg.detourA,true,overlapsRoad(leg.detourA));
                     hub(m,leg.detourB,true,overlapsRoad(leg.detourB));
@@ -41,6 +42,10 @@ final class Harbor {
     }
 
     private boolean overlapsRoad(Point p) {
+        for (Deck deck : course.decks) {
+            float height=deck.surface(p.x(),p.z(),5.4f);
+            if (Float.isFinite(height) && height<p.y()-6) return true;
+        }
         for (Leg leg : course.legs) {
             float u=leg.along(p.x(),p.z());
             if (u<0 || u>leg.length || abs(leg.side(p.x(),p.z()))>10) continue;
@@ -73,6 +78,7 @@ final class Harbor {
     }
 
     void draw(InkMesh m, Breakline run, float time, float pulse, float reset) {
+        glints(m,time);
         for (int i=0;i<course.legs.size();i++) {
             Leg leg=course.legs.get(i);
             lights(m,leg,time,run.gates==i,run.gates>i,run.gates==i+1 ? pulse : 0);
@@ -103,25 +109,49 @@ final class Harbor {
         m.mat(InkMesh.PLAIN);
     }
 
+    private void glints(InkMesh m,float time) {
+        m.mat(InkMesh.PLAIN);
+        m.glow(.42f);
+        for(int i=0;i<180;i++) {
+            float phase=(time*.31f+i*.618f)%1;
+            float r=1-abs(2*phase-1);
+            float x=(i*79.41f)%(course.width+30)-15+phase*6;
+            float z=(i*133.113f)%(course.depth+30)-15+phase;
+            m.tri(x-4.8f*r,-.045f,z,x+r,-.04f,z+.15f,x+1.3f*r,-.045f,z-.24f,
+                    i%3==0 ? WHITE : SEAFOAM);
+        }
+        m.glow(0);
+    }
+
     private void paceCraft(InkMesh m, Breakline run, float time) {
         float progress=(float)run.time()/course.target;
         if (progress>=1.035f) return;
         float distance=course.total*progress;
-        Leg leg=course.legs.get(0);
-        for(int i=1; i<course.legs.size() && distance>leg.startDistance+leg.length; i++)
-            leg=course.legs.get(i);
-        float u=max(0,min(leg.length,distance-leg.startDistance));
-        float h=leg.y(u)+1.87f+.2f*(float)sin(time*4.1f);
+        int i=0;
+        Leg leg=course.legs.get(i);
+        while(i+1<course.legs.size() && distance>leg.startDistance+leg.length)
+            leg=course.legs.get(++i);
+        // The craft waits in view to the right, merging onto its pace line
+        // before the first gate. It banks through the centre of each bend.
+        float staging=max(0,1-distance/15);
+        float u=max(0,min(leg.length,distance-leg.startDistance))+5.4f*staging*staging;
+        float approach=max(0,1-(leg.length-u)/5.7f);
+        float departure=max(0,1-u/5.7f);
+        float h=leg.y(u)+2.13f+.2f*(float)sin(time*4.1f);
         if(leg.kind==Kind.LIFT || leg.kind==Kind.GAP)
             h+=2.5f*max(0,1-abs(u-leg.length/2)/10);
-        float side=leg.kind==Kind.WALL ? leg.side*2.25f : 2.36f;
-        float x=leg.x(u,side),z=leg.z(u,side);
-        if(run.player.dist(x,z)<1.42f) return;
+        float side=leg.kind==Kind.WALL ? leg.side*2.25f : 2.68f;
+        side*=1-max(approach,departure);
+        float turn=leg.turn*approach+(i==0 ? 0 : course.legs.get(i-1).turn*departure);
+        float x=leg.x(u,side), z=leg.z(u,side);
+        float separation=min(1,run.player.dist(x,z)*.49f);
+        if(separation<.02f) return;
         m.push();
         m.mat(InkMesh.METAL);
         m.translate(x,h,z);
-        m.rotateY(leg.yawDegrees());
-        m.rotateZ((float)sin(time*2.8)*6);
+        m.scale(separation,separation,separation);
+        m.rotateY(leg.yawDegrees()+(float)toDegrees(turn*.5f)*(approach>0 ? -1 : 1));
+        m.rotateZ((float)sin(time*2.8)*6-13*turn);
         m.rotateX(-6);
         m.rod(0,0,.73f,0,0,-.55f,.34f,.51f,7,INK);
         m.rod(0,.04f,.66f,0,.04f,-.71f,.32f,.48f,7,RED);
@@ -135,12 +165,17 @@ final class Harbor {
             m.rod(s*.85f,.02f,-.44f,s*.85f,.02f,.53f,.2f,.246f,8,RED);
             m.glow(.85f);
             m.rod(s*.85f,.02f,.72f,s*.85f,.02f,.79f,.18f,.17f,8,LEMON);
-            float tail=run.ticks>0 ? 2.52f : .52f;
+            float tail=run.ticks>0 ? 1.57f*separation : .34f;
             m.rod(s*.85f,.02f,.82f,s*.85f,.02f,.92f+tail+.2f*(float)sin(time*42),.15f,0,5,RED);
             m.glow(0);
         }
+        m.box(0,.02f,.75f,.83f,.7f,.12f,RED);
+        m.box(0,.02f,.82f,.71f,.6f,.06f,INK);
         m.glow(1);
-        m.box(0,.04f,.74f,.39f,.16f,.07f,0xff173a);
+        // A stencilled S marks the drone as the target time.
+        for(int k=-1;k<=1;k++) m.box(0,.02f+k*.19f,.86f,.42f,.087f,.03f,LEMON);
+        m.box(-.175f,.11f,.86f,.082f,.19f,.03f,LEMON);
+        m.box(.175f,-.07f,.86f,.082f,.19f,.03f,LEMON);
         m.glow(0);
         m.pop();
     }

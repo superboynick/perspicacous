@@ -91,3 +91,31 @@ uv run --offline --python 3.11 tools/sound/render.py --only effects
 .\gradlew.bat installDist
 java -cp "build/install/last-bell/lib/*" tools/sound/CheckDecoder.java
 ```
+
+## 60 fps 宣传片混音
+
+[离线合成器](../tools/sound/reel.py)需要 Python 3.12、NumPy 与 FFmpeg，检查实拍视频时另需 `ffprobe`。每帧视频对应 735 个立体声采样帧，时间从 0 起算。[示例时间线](../tools/sound/reel-example.tsv)为无表头 UTF-8 TSV，每行五列依次是视频帧号、事件、无扩展名的资源名、线性增益、资源起播秒数。
+
+- `beat` 从指定帧切换音乐，默认交叉淡变 9 帧。曲目播完后循环。
+- `cut` 从本帧起用 5 帧停止音乐，保留音效。
+- `fx` 从本帧开始叠加音效，同一帧可出现多次。
+- `end` 的帧号等于总帧数，最后 15 帧淡出。例如 1200 帧视频的有效帧是 0–1199。`cut` 与 `end` 末三列填 `-`、`0`、`0`。
+
+```powershell
+py -3.12 tools/sound/reel.py tools/sound/reel-example.tsv build/reel.wav
+py -3.12 tools/sound/test_reel.py
+```
+
+默认目标为 −16 LUFS，真峰值上限为 −1.5 dBTP。`--raw` 保留输入增益，不做母带调节。示例混音两次输出逐字节一致，时长 20 秒，共 882000 个采样帧，实测 −16.0 LUFS 和 −3.9 dBTP。
+
+批量处理时，将同名的 60 fps 恒定帧率 MP4 和 TSV 放入 `build/reels`。以下命令先核对视频帧率与实际帧数，再生成同名 WAV、封装带声音的 MP4。使用 `-n` 保留已有成片。
+
+```powershell
+foreach ($file in Get-ChildItem -LiteralPath build/reels -Filter *.tsv) {
+    $base = Join-Path $file.DirectoryName $file.BaseName
+    py -3.12 tools/sound/reel.py $file.FullName "$base.wav" --video "$base.mp4"
+    if ($LASTEXITCODE -ne 0) { throw "Check $base" }
+    ffmpeg -n -i "$base.mp4" -i "$base.wav" -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -movflags +faststart "$base-mix.mp4"
+    if ($LASTEXITCODE -ne 0) { throw "Mux failed for $base" }
+}
+```

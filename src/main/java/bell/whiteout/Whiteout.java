@@ -8,7 +8,10 @@ import bell.game.Trace;
 import bell.render.InkMesh;
 import bell.render.Palette;
 import bell.whiteout.Swarm.Drone;
+import bell.whiteout.Valley.Solid;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 import static java.lang.Math.*;
@@ -23,6 +26,7 @@ public final class Whiteout extends Alternative {
     final Magnet magnet;
     final Arsenal arsenal=new Arsenal();
     final AlpineArt art;
+    final List<Solid> aid=new ArrayList<>();
     private final Drone[] nearest=new Drone[3];
     private float gateWarning;
     int disabled;
@@ -34,6 +38,7 @@ public final class Whiteout extends Alternative {
         swarm=new Swarm(this);
         magnet=new Magnet(this);
         art=new AlpineArt(this);
+        for (Solid s : valley.solids) if (s.kind==Valley.Kind.CASE) aid.add(s);
         waypoints();
     }
 
@@ -59,6 +64,10 @@ public final class Whiteout extends Alternative {
         if (magnet.ammo==0 && magnet.mode!=0)
             return zh ? "右键投掷空枪，命中后自动接枪" : "RMB  Hurl the empty tool to steal a fresh one";
         if (movement.spring()!=null) return zh ? "按空格借树弹跃" : "SPACE  Kick off the striped pine";
+        if (player.hearts<3) {
+            for (Solid s : aid) if (player.dist(s.x,s.z)<11)
+                return zh ? "靠近黄色急救箱，恢复一格生命" : "Pass a yellow aid crate to regain one heart";
+        }
         if (magnet.swapMessage>0 && magnet.mode!=0) {
             return switch (magnet.mode) {
                 case Magnet.ARC -> zh ? "电弧可连锁击破邻近目标" : "ARC  Chains to a nearby drone";
@@ -68,6 +77,8 @@ public final class Whiteout extends Alternative {
         }
         if (valley.ice(player.x,player.z))
             return zh ? "冰面上按 Ctrl 滑铲加速" : "CTRL  Carry speed across blue ice";
+        if (magnet.request>0)
+            return zh ? "已准备吸取下一件掉落装备" : "Ready to catch your next drop";
         if (magnet.returning==null && !magnet.tools.isEmpty() && ticks>360)
             return zh ? "E 吸取装备，右键投掷" : "E  Catch salvage     RMB  Hurl";
         return zh ? "左键射击    右键投掷    E 接枪" : "LMB  Fire     RMB  Hurl     E  Catch";
@@ -139,9 +150,24 @@ public final class Whiteout extends Alternative {
             markers.add(new Marker(d.x,d.y+1.25f,d.z,ALERT,Integer.toString(d.id+1)));
     }
 
+    private void firstAid() {
+        if (player.hearts>=3) return;
+        for (int i=0;i<aid.size();i++) {
+            Solid s=aid.get(i);
+            if (player.y<s.top+1.2f && s.gap(player.x,player.z)<1.36f
+                    && valley.visible(player.x,player.eyeY(),player.z,s.x,s.top+.16f,s.z)) {
+                aid.remove(i);
+                player.hearts++;
+                cue(Cue.Kind.SEAL,s.x,s.top+.2f,s.z);
+                return;
+            }
+        }
+    }
+
     @Override protected void simulate(Commands c,float dt) {
         gateWarning=max(0,gateWarning-dt);
         movement.step(c,dt);
+        firstAid();
         magnet.step(c,dt);
         swarm.step(dt);
         if (ended()) return;

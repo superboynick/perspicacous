@@ -18,7 +18,9 @@ float line(vec4 p,vec4 q) {
     float color=length(p.rgb-q.rgb);
     float internal=smoothstep(.35,.83,color)*.55;
     if(p.a>.99 && q.a>.99) return 0.;
-    return max(silhouette,internal);
+    // Fade both sides of a distant edge identically so a mountain keeps
+    // its cool rim without acquiring the same ink weight as the glove.
+    return max(silhouette,internal)*(1.-.75*smoothstep(.69,.91,min(p.a,q.a)));
 }
 void main() {
     vec2 e=vec2(u_step.x,0.);

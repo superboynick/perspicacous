@@ -131,7 +131,7 @@ final class Magnet {
         }
         if (weapon==ARC) {
             Drone nearest=null;
-            float best=14;
+            float best=19;
             for (Drone other : game.swarm.drones) {
                 if (other==primary || !other.alive()) continue;
                 float distance=(float)hypot(other.x-primary.x,other.z-primary.z);
@@ -235,7 +235,9 @@ final class Magnet {
                     && valley.visible(t.x,t.y,t.z,p.x,p.eyeY(),p.z)) summon(t);
             else return t.age>16;
         }
-        float dx=p.x-t.x,dy=p.eyeY()-.27f-t.y,dz=p.z-t.z;
+        // Pull into the right glove so a fast catch leaves the reticle clear.
+        float dx=p.x+.39f*(float)cos(p.yaw)-t.x,dy=p.eyeY()-.41f-t.y;
+        float dz=p.z+.39f*(float)sin(p.yaw)-t.z;
         float d=(float)sqrt(dx*dx+dy*dy+dz*dz);
         if (d<1.4f) {
             catchTool(t.type);

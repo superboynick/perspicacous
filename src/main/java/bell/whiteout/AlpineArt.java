@@ -31,6 +31,9 @@ final class AlpineArt {
         m=mesh;
         SnowLandscape snow=new SnowLandscape(m,v);
         RescueWorks coast=new RescueWorks(m,v);
+        FieldMarks marks=new FieldMarks(m,v);
+        marks.tracks();
+        flush.accept(m);
         for (int x=0;x<v.width;x+=24) for (int z=0;z<v.depth;z+=24) {
             int x1=min(x+24,(int)v.width), z1=min(z+24,(int)v.depth);
             snow.powder(x,z,x1,z1);
@@ -44,10 +47,10 @@ final class AlpineArt {
                     default -> coast.solid(s);
                 }
                 m.pop();
+                marks.accent(s);
             }
             flush.accept(m);
         }
-        new FieldMarks(m,v).draw(flush);
         snow.horizon(flush);
         for (Valley.Cable cable : v.cables) coast.cable(cable);
         coast.gate(true,false,0);
@@ -61,6 +64,7 @@ final class AlpineArt {
         }
         for (Valley.Cable cable : v.cables) works.gondola(cable,time);
         for (Solid s : v.solids) if (s.kind==Valley.Kind.RADAR) works.dish(s,time);
+        for (Solid s : game.aid) works.firstAid(s,time,p.hearts<3);
         works.gate(false,game.open(),time);
         for (Drone d : game.swarm.drones) {
             if (d.alive()) drone(d,time);
@@ -117,8 +121,17 @@ final class AlpineArt {
     }
 
     private void tool(Magnet.Tool item) {
+        // The release animation starts beside the camera. Wait for the
+        // world-space model to clear it and grow the trail behind the tip.
+        float dx=item.x-p.x, dy=item.y-p.eyeY(), dz=item.z-p.z;
+        float range=(float)sqrt(dx*dx+dy*dy+dz*dz);
+        if (range<.94f) return;
         m.push();
         m.translate(item.x,item.y,item.z);
+        if (item.thrown || item.returning) {
+            float scale=min(1,.35f+(range-.94f)*.55f);
+            m.scale(scale,scale,scale);
+        }
         m.rotateY(item.age*(item.thrown ? 880 : 116));
         if (item.thrown || item.returning) {
             m.rotateX(item.age*520);
@@ -128,7 +141,8 @@ final class AlpineArt {
         m.pop();
         m.glow(.97f);
         if (item.thrown) {
-            m.rod(item.x,item.y,item.z,item.x-item.vx*.046f,item.y-item.vy*.046f,item.z-item.vz*.046f,
+            float trail=min(.046f,(range-.94f)/57);
+            m.rod(item.x,item.y,item.z,item.x-item.vx*trail,item.y-item.vy*trail,item.z-item.vz*trail,
                     .10f,.02f,5,0xffd136);
         } else if (!item.returning) {
             m.push(); m.translate(item.x,item.y-.39f,item.z); m.rotateX(90);
@@ -146,9 +160,16 @@ final class AlpineArt {
         if (d.warn>0) {
             // Targeting ribbon stops where the hostile shot would hit cover.
             float f=v.ray(d.x,d.y,d.z,d.aimX,d.aimY,d.aimZ);
-            float x=d.x+(d.aimX-d.x)*f,y=d.y+(d.aimY-d.y)*f,z=d.z+(d.aimZ-d.z)*f;
+            float dx=(d.aimX-d.x)*f, dy=(d.aimY-d.y)*f, dz=(d.aimZ-d.z)*f;
+            // Stop the ribbon just outside the camera, even when sliding
+            // through a frozen lock. The shot itself still travels normally.
+            float px=p.x-d.x, py=p.eyeY()-d.y, pz=p.z-d.z;
+            float length=max(.001f,dx*dx+dy*dy+dz*dz);
+            float t=(px*dx+py*dy+pz*dz)/length;
+            float r=.87f*.87f-(px*px+py*py+pz*pz-length*t*t);
+            float end=r>0 && t>0 ? min(1,max(0,t-(float)sqrt(r/length))) : 1;
             m.glow(.98f);
-            m.rod(d.x,d.y,d.z,x,y,z,.019f+wind*.022f,.014f,4,
+            m.rod(d.x,d.y,d.z,d.x+dx*end,d.y+dy*end,d.z+dz*end,.029f+wind*.038f,.009f,4,
                     wind>.74f ? 0xffbf35 : LENS);
             m.glow(0);
         }
@@ -246,10 +267,14 @@ final class AlpineArt {
         for (int i=0;i<9;i++) {
             float a=2.41f*i+d.id;
             float r=age*(3+i*.49f);
+            float x=d.x+(float)cos(a)*r, y=d.y+age*(i-2)-age*age*16, z=d.z+(float)sin(a)*r;
+            float dist=(float)hypot(p.dist(x,z),p.eyeY()-y);
+            if (dist<.74f) continue;
+            float size=scale*min(1,1.4f*(dist-.74f));
             m.push();
-            m.translate(d.x+(float)cos(a)*r,d.y+age*(i-2)-age*age*16,d.z+(float)sin(a)*r);
+            m.translate(x,y,z);
             m.rotateY(age*460); m.rotateZ(age*1120f);
-            m.scale(scale,scale,scale);
+            m.scale(size,size,size);
             m.rod(0,-.16f,0,0,.37f,0,.24f,.032f,4,i%2==0 ? RED : INK);
             m.pop();
         }

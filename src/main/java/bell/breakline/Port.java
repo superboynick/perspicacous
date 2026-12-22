@@ -15,7 +15,7 @@ import static java.lang.Math.*;
 /** Large silhouettes are placed against individual sight lines. Small islands
  * and the industrial skyline are outside the racing area. */
 final class Port {
-    private enum Type { WIND, CRANE, SHIP, SILO, TOWER, PORTAL, PIER, HALO }
+    private enum Type { WIND, CRANE, SHIP, SILO, TOWER, PORTAL, FREIGHT, PIER, HALO }
     private record Site(Type type, float x, float z, float h, float yaw) {}
     private final Course course;
     private final List<Site> sites = new ArrayList<>();
@@ -24,12 +24,12 @@ final class Port {
         course=c;
         switch(c.index) {
             case 0 -> {
-                wind(45,170,30,20); wind(24,133,45,29); wind(123,132,38,-24);
+                wind(45,170,30,20); wind(50,133,45,29); wind(123,132,38,-24);
                 wind(36,77,34,23); wind(130,62,43,32); wind(16,23,52,22);
                 wind(104,2,38,-12); wind(99,217,35,165);
-                crane(104,161,32,-18); crane(42,39,27,148);
-                ship(49,115,1.18f,-9); ship(123,190,.94f,21);
-                portal(1,.85f,24); portal(4,.69f,26);
+                crane(112,164,34,12); crane(42,39,27,148);
+                ship(33,114,1.18f,-9); ship(123,190,.94f,21);
+                portal(4,.69f,26);
                 tower(8,156,22,-10); tower(114,32,18,-13);
                 pier(80,189,.88f,0); pier(79,78,1,0);
             }
@@ -49,7 +49,7 @@ final class Port {
                 tower(67,157,45,19); tower(143,188,32,-17); tower(21,18,49,-33);
                 tower(61,32,42,-4); tower(73,92,21,15);
                 silo(47,146,24,10); silo(161,49,32,-7); silo(185,138,23,32);
-                portal(1,.39f,31); portal(6,.50f,29);
+                portal(6,.50f,29);
                 crane(114,125,40,13); crane(9,99,34,177);
                 pier(74,185,1,3); pier(143,54,.96f,33);
             }
@@ -71,7 +71,7 @@ final class Port {
                 crane(123,63,45,71); crane(32,166,38,182);
                 ship(38,207,1.1f,58); ship(185,48,1.5f,-25);
                 silo(170,158,27,37); silo(3,46,35,-8);
-                portal(1,.63f,33); portal(4,.49f,37); portal(10,.44f,46);
+                portal(4,.49f,37); portal(10,.44f,46);
                 pier(105,193,.83f,0); pier(73,109,1.23f,8);
             }
             case 5 -> {
@@ -82,8 +82,8 @@ final class Port {
                 ship(17,213,1.18f,23); ship(149,154,1.04f,21);
                 ship(133,12,1.07f,29); tower(65,73,46,-9); tower(124,139,24,32);
                 tower(122,66,51,-18); tower(10,78,45,33);
-                portal(1,.34f,31); portal(7,.55f,47);
-                halo(12,.52f); halo(13,.62f); halo(14,.71f);
+                portal(7,.55f,47);
+                halo(0,.52f); halo(1,.52f); halo(12,.14f); halo(13,.62f); halo(14,.71f);
                 pier(59,201,.82f,0); pier(149,85,.92f,79);
             }
             default -> throw new IllegalArgumentException("Unknown course " + c.index);
@@ -99,7 +99,8 @@ final class Port {
     private void portal(int n,float fraction,float h) {
         Leg leg=course.legs.get(n);
         float u=leg.length*fraction;
-        sites.add(new Site(Type.PORTAL,leg.x(u,0),leg.z(u,0),h,leg.yawDegrees()));
+        Type type=leg.detourA==null ? Type.PORTAL : Type.FREIGHT;
+        sites.add(new Site(type,leg.x(u,0),leg.z(u,0),h,leg.yawDegrees()));
     }
     private void halo(int n,float fraction) {
         Leg leg=course.legs.get(n);
@@ -114,19 +115,23 @@ final class Port {
             m.push();
             m.translate(site.x,0,site.z);
             m.rotateY(site.yaw);
+            if (site.type==Type.CRANE || site.type==Type.PORTAL || site.type==Type.FREIGHT) m.glow(.31f);
             switch (site.type) {
                 case WIND -> windTower(m,site.h,i+1);
                 case CRANE -> craneTower(m,site.h,i+1);
-                case PORTAL -> cargoBridge(m,site.h);
+                case PORTAL -> cargoBridge(m,site.h,19);
+                case FREIGHT -> cargoBridge(m,site.h,28);
                 case SHIP -> vessel(m,site.h);
                 case SILO -> tanks(m,site.h);
                 case TOWER -> offices(m,site.h,i);
                 case PIER -> quay(m,site.h,i);
                 case HALO -> haloTower(m,site.h);
             }
+            m.glow(0);
             m.pop();
             flush.accept(m);
         }
+        if (course.index==4) Maglev.viaduct(m,flush);
         horizon(m,flush);
     }
 
@@ -154,6 +159,7 @@ final class Port {
             }
             m.pop();
         }
+        if (course.index==4) Maglev.express(m,time);
         birds(m,time);
     }
 
@@ -278,16 +284,16 @@ final class Port {
             m.box(x-3.21f+i*.92f,-drop-1.84f,0,.12f,2.84f,3.53f,id%2==0 ? ORANGE : RUST);
     }
 
-    private static void cargoBridge(InkMesh m,float h) {
+    private static void cargoBridge(InkMesh m,float h,float bank) {
         for(int s=-1;s<=1;s+=2) {
-            float x=19*s;
+            float x=bank*s;
             foot(m,x,0,4.4f);
             for(int a=-1;a<=1;a+=2)
                 m.rod(x,1,3.02f*a,x*.79f,h,2*a,1.45f,.97f,6,RED);
             m.rod(x,2,-3,x*.79f,h,2,.22f,.22f,5,INK);
             m.rod(x,2,3,x*.79f,h,-2,.22f,.22f,5,INK);
-            m.rod(x*.88f,h-9,2,9*s,h,2,.61f,.61f,6,RED);
-            m.rod(x*.88f,h-9,-2,9*s,h,-2,.61f,.61f,6,RED);
+            m.rod(x*.88f,h-9,2,x*.47f,h,2,.61f,.61f,6,RED);
+            m.rod(x*.88f,h-9,-2,x*.47f,h,-2,.61f,.61f,6,RED);
             m.box(x*.875f,h*.6f,0,3.8f,4,7.99f,WHITE);
             m.box(x*.875f,h*.6f,0,4,1.27f,8.09f,NAVY);
             m.box(x*.87f,h-4.8f,2.91f,3.64f,6.64f,.87f,RED);
@@ -297,7 +303,7 @@ final class Port {
                         x*.87f+1.78f,y+1.54f,3.38f,x*.87f-1.78f,y+.76f,3.38f,WHITE);
             }
         }
-        truss(m,-24,24,h,5.1f,4.36f);
+        truss(m,-bank-5,bank+5,h,5.1f,4.36f);
         m.box(0,h+2.15f,2.65f,12.65f,4.08f,.51f,RED);
         for(int i=0;i<7;i++) {
             float x=-5.83f+1.53f*i;
@@ -371,8 +377,8 @@ final class Port {
         m.rod(1,h+2.58f,0,1,h+9.73f,0,.25f,.09f,5,RED);
         m.box(1,h+9.53f,0,.41f,.41f,.41f,YELLOW);
         m.box(-1,h*.65f,4.74f,6.14f,7.22f,.64f,RED);
-        digit(m,id/10,-2.53f,h*.65f,5.2f,2.15f,WHITE);
-        digit(m,id%10,.53f,h*.65f,5.2f,2.15f,WHITE);
+        digit(m,(id+1)/10,-2.53f,h*.65f,5.2f,2.15f,WHITE);
+        digit(m,(id+1)%10,.53f,h*.65f,5.2f,2.15f,WHITE);
     }
 
     private static void tanks(InkMesh m,float h) {

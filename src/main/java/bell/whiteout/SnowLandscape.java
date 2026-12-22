@@ -30,28 +30,52 @@ final class SnowLandscape {
     private static float cs(float t) { return (float)cos(t); }
     private static float sn(float t) { return (float)sin(t); }
 
+    // Bend the surface grid at the same two banks that govern the slide.
+    // Shared row endpoints are identical even across separate mesh batches.
+    private float bend(float x,float z) {
+        if (!v.hasIce()) return x;
+        float centre=2*(int)(v.width/4);
+        float left=centre-6, right=centre+6;
+        float river=v.riverX(z), radius=Valley.ICE_HALF_WIDTH;
+        if (x<=left) return (river-radius)*x/left;
+        if (x>=right) return v.width-(v.width-river-radius)*(v.width-x)/(v.width-right);
+        return river+radius*(x-centre)/6;
+    }
+
     void powder(int x0,int z0,int x1,int z1) {
         m.mat(PLAIN);
         for (int x=x0;x<x1;x+=2) for (int z=z0;z<z1;z+=2) {
-            float a=v.ground(x,z), b=v.ground(x+2,z), c=v.ground(x+2,z+2), d=v.ground(x,z+2);
-            boolean ice=v.ice(x+1,z+1);
+            float ax=bend(x,z), bx=bend(x+2,z), cx=bend(x+2,z+2), dx=bend(x,z+2);
+            float a=v.ground(ax,z), b=v.ground(bx,z), c=v.ground(cx,z+2), d=v.ground(dx,z+2);
+            boolean ice=v.ice(bend(x+1,z+1),z+1);
             int base=ice ? 0x4cd9fc : colors.paving();
             float variation=(ice ? .91f : .926f)+r(-.015f,.028f);
             int col=tint(base,variation);
             if ((x+z)%4==0) {
-                m.tri(x,a,z, x+2,b,z, x+2,c,z+2,col);
-                m.tri(x,a,z, x+2,c,z+2, x,d,z+2,tint(base,variation+r(-.018f,.018f)));
+                m.tri(ax,a,z, bx,b,z, cx,c,z+2,col);
+                m.tri(ax,a,z, cx,c,z+2, dx,d,z+2,tint(base,variation+r(-.018f,.018f)));
             } else {
-                m.tri(x,a,z, x+2,b,z, x,d,z+2,col);
-                m.tri(x+2,b,z, x+2,c,z+2, x,d,z+2,tint(base,variation+r(-.018f,.018f)));
+                m.tri(ax,a,z, bx,b,z, dx,d,z+2,col);
+                m.tri(bx,b,z, cx,c,z+2, dx,d,z+2,tint(base,variation+r(-.018f,.018f)));
             }
             if (random.nextFloat()<.34f || ice) {
                 float px=x+r(.25f,1.75f), pz=z+r(.4f,1.65f);
+                px=bend(px,pz);
                 int flake=ice ? (random.nextBoolean()?0xaeffff:0x259bd3) : 0xafcfed;
                 sliver(px,pz,r(.19f,.92f),r(.028f,.108f),flake);
                 if (random.nextBoolean()) sliver(px+.15f,pz+.18f,.24f,.045f,flake);
             }
+            if (ice && !v.ice(ax-.1f,z)) frost(ax,dx,z,1);
+            if (ice && !v.ice(bx+.1f,z)) frost(bx,cx,z,-1);
         }
+    }
+
+    private void frost(float start,float end,float z,float side) {
+        float edge=start+side*r(.1f,.74f), point=(start+end)*.5f+side*r(.26f,1.34f);
+        float y0=v.ground(start,z)+.032f, y1=v.ground(end,z+2)+.032f;
+        m.tri(start,y0,z,end,y1,z+2,point,v.ground(point,z+1)+.03f,z+1,0xaaf6ff);
+        m.tri(start,y0+.008f,z,edge,v.ground(edge,z)+.041f,z,
+                point,v.ground(point,z+1)+.041f,z+1,0x259bd3);
     }
 
     private void sliver(float x,float z,float size,float w,int ink) {
@@ -84,9 +108,9 @@ final class SnowLandscape {
                 float l=-width+segment*i-.05f, x=l+segment+.12f;
                 float level=h*r(.35f,.84f), height=h+r(-.28f,.16f);
                 float tipX=r(l+.07f,x-.07f);
-                float tipZ=depth+r(.15f,.33f), midZ=depth+r(.04f,.24f);
-                float aZ=depth+.03f, bZ=depth+.07f;
-                float ax=l+r(-.25f,.14f), bx=x+r(-.24f,.31f);
+                float tipZ=depth+r(.095f,.166f), midZ=depth+r(.017f,.082f);
+                float aZ=depth+.01f, bZ=depth+.036f;
+                float ax=max(-width,l+r(-.25f,.14f)), bx=min(width,x+r(-.24f,.31f));
                 int slate=tint(stone,r(.72f,1.29f));
                 int dark=tint(slate,.55f), light=tint(slate,1.46f);
                 m.tri(l,-1.7f,aZ,x,-1.7f,bZ,tipX,level,tipZ,slate);
@@ -164,9 +188,11 @@ final class SnowLandscape {
                     .98f*dx-.16f*dz,-.16f,.98f*dz+.16f*dx,
                     .98f*dx+.16f*dz,-.16f,.98f*dz-.16f*dx,bark);
             float y=2.7f+i*.65f;
+            m.mat(LEAF);
             m.rod(dx*trunk*.45f,y,dz*trunk*.45f,1.37f*dx,y+.45f,1.37f*dz,.13f,.04f,4,bark);
             if (i>0 || !striped)
                 frond(.51f*dx,y+.42f,.51f*dz,a,r(1.46f,2.59f),leaf,random.nextBoolean());
+            m.mat(WOOD);
         }
         if (striped) {
             m.mat(CLOTH);
@@ -193,7 +219,8 @@ final class SnowLandscape {
         for (int tier=0;tier<5;tier++) {
             float t=tier*.19f;
             float y=h*(.276f+t*.65f);
-            float length=width*(1-t*.80f);
+            // Leave air around the playable trunk for a fast launch.
+            float length=width*(1-t*.80f)*(tier<2 ? .89f : 1);
             float angle=tier*1.71f;
             float rise=h*(.292f-t*.085f);
             for (int j=0;j<8;j++) {

@@ -29,12 +29,12 @@ final class SprintGloves {
             m.push();
             m.scale(side, 1, 1);
             m.translate(x, y, z);
-            m.rotateY(18 + 9 * step - 31 * out - push * 21 + 12 * slide);
-            m.rotateX(19 - 8 * out - 10 * land + 7 * step + 12 * push);
-            m.rotateZ(25 - 9 * out + push * 48 - slide * 19 + 5 * swayX * side);
+            m.rotateY(25 + 6 * step - 10 * out - push * 40 + 8 * slide);
+            m.rotateX(28 + 11 * out - 13 * land + 7 * step + 24 * push);
+            m.rotateZ(25 - 18 * out + push * 58 - slide * 19 + 5 * swayX * side);
             m.scale(.01f, .01f, .01f);
-            float curl = min(1, .57f + .25f * run + rush * .42f + .09f * step
-                    - .47f * out - .39f * push - slide * .15f);
+            float curl = min(1, .33f + .36f * run + rush * .32f + .08f * step
+                    - .25f * out - .16f * push - slide * .17f);
             wrist(m, side < 0, p.charge);
             palm(m, max(.05f, curl), side < 0);
             m.pop();
@@ -107,18 +107,18 @@ final class SprintGloves {
             float x = (i - 1.5f)*2.21f;
             m.push();
             m.translate(x,.16f,-4.83f + .22f * (i-1)*(i-1));
-            m.rotateY((1.5f-i)*(3 + 3 * (1-curl)));
-            m.rotateX(-4 - 57*curl + i*1.9f);
+            m.rotateY((1.5f-i)*(3 + 4 * (1-curl)));
+            m.rotateX(-3 - 54*curl - i*1.62f);
             float size = i==3 ? .79f : i==1 ? 1.07f : .95f;
             m.scale(size, size, size);
             m.rod(0,0,.7f, 0,0,-3.46f, 1.4f,1.09f,6, INK);
             m.box(0,1.15f,-1.06f, 1.87f,.88f,2.84f, i==0 ? CREAM : shell);
             m.translate(0,0,-3.14f);
-            m.rotateX(-8 - 85*curl);
+            m.rotateX(-7 - 85*curl);
             m.rod(0,0,.28f, 0,0,-2.8f, 1.19f,.95f,6, RUBBER);
             m.box(0,.89f,-1.24f, 1.54f,.48f,1.86f, i==0 ? trim : shell);
             m.translate(0,0,-2.48f);
-            m.rotateX(-9 - 56*curl);
+            m.rotateX(-9 - 49*curl);
             m.rod(0,0,.12f, 0,0,-2.19f, .99f,.61f,6, INK);
             m.rod(0,0,-1.54f, 0,0,-2.28f, .82f,.55f,6, CREAM);
             m.pop();

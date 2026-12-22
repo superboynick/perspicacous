@@ -1,12 +1,15 @@
 """Mix a 60 fps CUTLINE edit from frame/kind/asset/gain/start TSV. No playback."""
 
 import argparse
+import json
 import math
 import re
 import wave
 from dataclasses import dataclass
 from functools import lru_cache
+from fractions import Fraction
 from pathlib import Path
+from subprocess import run
 
 import numpy as np
 
@@ -193,12 +196,37 @@ def master(mix, target):
     return pcm
 
 
-def export(timeline, output, directory, crossfade, cut_fade, fade, target):
+def check_video(path, total):
+    """Optional guard for a batch of real captures. Never trim a mismatched edit."""
+    result = run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-count_frames',
+                  '-show_entries', 'stream=avg_frame_rate,r_frame_rate,nb_read_frames',
+                  '-of', 'json', str(path)], capture_output=True)
+    if result.returncode:
+        raise ValueError(result.stderr.decode(errors='replace'))
+    streams = json.loads(result.stdout)['streams']
+    if not streams:
+        raise ValueError(f'{path} has no video stream')
+    video = streams[0]
+    for key in ('avg_frame_rate', 'r_frame_rate'):
+        value = video.get(key, '')
+        if not re.fullmatch(r'[0-9]+/[1-9][0-9]*', value) or Fraction(value) != FPS:
+            raise ValueError(f'{path}: expected 60 fps, found {key}={value!r}')
+    actual = video.get('nb_read_frames', '?')
+    if str(actual) != str(total):
+        raise ValueError(f'{path}: counted {actual} frames, timeline ends at {total}')
+    print(f'{path}: verified {total} frames at {FPS} fps')
+
+
+def export(timeline, output, directory, crossfade, cut_fade, fade, target, video=None):
     if output.suffix.lower() != '.wav' or output.resolve() == timeline.resolve():
         raise ValueError('use a separate .wav output file')
-    if output.resolve().is_relative_to(AUDIO.resolve()) or output.resolve().is_relative_to(directory.resolve()):
+    if output.resolve().is_relative_to(AUDIO.resolve()):
         raise ValueError('write the reel outside the source audio library')
     events = read_timeline(timeline)
+    if any(output.resolve() == (directory / (e.asset + '.wav')).resolve() for e in events):
+        raise ValueError('the reel cannot overwrite a source asset')
+    if video is not None:
+        check_video(video, events[-1].frame)
     mix = mix_timeline(events, directory, crossfade, cut_fade, fade)
     pcm = master(mix, target)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -217,6 +245,7 @@ def main():
     parser.add_argument('timeline', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--audio-dir', type=Path, default=AUDIO)
+    parser.add_argument('--video', type=Path, help='verify a 60 fps capture against the end row')
     parser.add_argument('--crossfade', type=int, default=9, help='beat crossfade in frames')
     parser.add_argument('--cut-fade', type=int, default=5, help='music release after cut, in frames')
     parser.add_argument('--fade', type=int, default=15, help='final fade before end, in frames')
@@ -230,7 +259,7 @@ def main():
         parser.error('supply a finite, nonpositive LUFS target')
     try:
         export(args.timeline, args.output, args.audio_dir, args.crossfade, args.cut_fade,
-               args.fade, None if args.raw else args.lufs)
+               args.fade, None if args.raw else args.lufs, args.video)
     except (ValueError, OSError, OverflowError, RuntimeError, wave.Error) as error:
         parser.error(str(error))
 

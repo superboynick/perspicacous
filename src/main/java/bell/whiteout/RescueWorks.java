@@ -47,6 +47,7 @@ final class RescueWorks {
             m.push();
             m.rotateY(dir*90);
             m.translate(0,0,reach+.02f);
+            m.scale(1,1,.42f);
             m.box(0,.53f,.045f,2*size,.17f,.095f,WHITE);
             m.box(0,h-.52f,.075f,2*size,.22f,.16f,STEEL);
             m.box(size-.22f,h*.43f,.08f,.33f,h+.35f,.16f,DEEP);
@@ -113,10 +114,29 @@ final class RescueWorks {
         m.box(0,h*.54f,0,w*2+.04f,h*.65f,d*2+.05f,SUN);
         for (int j=-1;j<=1;j+=2) {
             m.box(j*w*.68f,h*.4f,0,.16f,h+.17f,2*d+.12f,DEEP);
-            m.box(0,h*.64f,j*(d+.035f),.88f,.27f,.074f,WHITE);
-            m.box(0,h*.64f,j*(d+.045f),.23f,.61f,.074f,WHITE);
         }
         m.box(0,h-.06f,0,w*2+.04f,.13f,d*2+.05f,STEEL);
+    }
+
+    void firstAid(Solid s,float t,boolean hurt) {
+        m.push();
+        m.translate(s.x,s.floor,s.z);
+        m.rotateY(s.yaw);
+        float h=s.top-s.floor;
+        m.glow(hurt ? 1 : .54f);
+        int light=hurt ? Whiteout.SAFE : WHITE;
+        for (int j=-1;j<=1;j+=2) {
+            m.box(0,h*.64f,j*(s.halfZ+.035f),.88f,.27f,.074f,light);
+            m.box(0,h*.64f,j*(s.halfZ+.045f),.23f,.61f,.074f,light);
+        }
+        if (hurt) {
+            m.translate(0,h+.66f+.1f*(float)sin(t*5),0);
+            m.rotateY(t*94);
+            m.box(0,0,0,.81f,.23f,.17f,light);
+            m.box(0,0,0,.23f,.81f,.17f,light);
+        }
+        m.glow(0);
+        m.pop();
     }
 
     private void deck(float w,float d,float h) {

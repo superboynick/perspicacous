@@ -73,6 +73,13 @@ void main() {
     } else if (mat==6.) {
         mark+=.28*step(.87,dot(eye,reflect(-u_sun,n)));
     } else if (mat==7.) {
+        // Keep the crown and its shadow, but give a jumping camera room to
+        // pass between the branches. The dither is anchored to the screen.
+        float nearLeaf=u_style==1.?2.2:1.35;
+        if (u_hand<.5 && dist<nearLeaf+.95) {
+            float cover=smoothstep(nearLeaf,nearLeaf+.95,dist);
+            if (cover<=grain(gl_FragCoord.xy/256.)) discard;
+        }
         mark+=.28*(wear-.5)+.1*(coarse-.5);
     } else if (mat==8.) {
         if (mod(floor(gl_FragCoord.x)+floor(gl_FragCoord.y),3.)<1.) discard;

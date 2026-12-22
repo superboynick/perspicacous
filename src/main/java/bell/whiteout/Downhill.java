@@ -39,11 +39,15 @@ final class Downhill {
     static float decay(float value,float dt) { return max(0,value-dt); }
 
     Valley.Solid spring() {
-        if (pineLock>0) return null;
+        if (pineLock>0 || underBeam) return null;
         for (Valley.Solid s : v.springs) {
-            if (p.dist(s.x,s.z)<SPRING_RANGE && p.y-s.floor<5.7f
-                    && v.visible(p.x,p.eyeY(),p.z,
-                    p.x+.8f*(s.x-p.x),p.eyeY(),p.z+.8f*(s.z-p.z))) return s;
+            float d=p.dist(s.x,s.z);
+            if (d>=SPRING_RANGE || p.y-s.floor>3.4f) continue;
+            // Test the bark, never the centre. A ray ending inside a trunk
+            // would lose the kick precisely when the player touched it.
+            float edge=max(0,1-(s.halfX+.04f)/max(d,.001f));
+            if (v.visible(p.x,p.eyeY(),p.z,
+                    p.x+edge*(s.x-p.x),p.eyeY(),p.z+edge*(s.z-p.z))) return s;
         }
         return null;
     }
@@ -74,12 +78,23 @@ final class Downhill {
             slides++;
         }
         slideHeld=c.slide;
-        Valley.Solid trunk=(c.dash || c.jump) ? spring() : null;
+        Valley.Solid trunk=(c.dash || c.jump || c.heldJump && !p.grounded) ? spring() : null;
         if (trunk!=null) {
             // The kick adds a little clearance but never yanks the camera.
             float awayX=p.x-trunk.x, awayZ=p.z-trunk.z;
             float distance=max(.01f,(float)hypot(awayX,awayZ));
             float thrust=max(16.5f,p.speed);
+            // For a head-on approach, bias the launch to the nearer side.
+            // The steering impulse leaves the camera and reticle untouched.
+            float inward=-(dx*awayX+dz*awayZ);
+            float sideDistance=dx*awayZ-dz*awayX;
+            if (inward>0 && abs(sideDistance)<1.36f) {
+                float bias=copySign((1.4f-abs(sideDistance))/max(.55f,inward),sideDistance);
+                float lengthScale=(float)sqrt(1+bias*bias);
+                float formerX=dx;
+                dx=(dx-dz*bias)/lengthScale;
+                dz=(dz+formerX*bias)/lengthScale;
+            }
             p.vx=dx*thrust+awayX/distance*2;
             p.vz=dz*thrust+awayZ/distance*2;
             p.vy=17.8f; p.slide=p.jumpBuffer=p.coyote=0; p.grounded=false;
@@ -121,7 +136,7 @@ final class Downhill {
         }
         float x0=p.x,z0=p.z;
         p.x+=p.vx*dt; p.z+=p.vz*dt;
-        resolve();
+        resolve(x0,z0);
         boolean inSlot=nearBeam(R+.015f);
         if (inSlot && !underBeam && p.low) tunnels++;
         underBeam=inSlot && p.low;
@@ -133,6 +148,7 @@ final class Downhill {
         game.roll=-p.bank*(p.low ? 4.2f : 1.5f);
 
         float floor=v.support(p.x,p.y,p.z,R+.003f);
+        if (underBeam) p.vy=min(p.vy,0);
         if (p.dash<=0 || p.vy>0) p.vy-=GRAVITY*dt;
         p.y+=p.vy*dt;
         if (p.y<=floor+(p.grounded ? .1f : .001f) && p.vy<=0) {
@@ -156,13 +172,26 @@ final class Downhill {
         p.charge=max(0,1-p.dashCooldown/JET_TIME);
     }
 
-    private void resolve() {
-        for (int pass=0;pass<3;pass++) {
+    private boolean blocks(Valley.Solid s) {
+        if (p.y>=s.top-.05f) return false;
+        return s.kind!=Valley.Kind.SLIT || !p.low || p.y+1.04f>=s.floor+1.36f;
+    }
+
+    private boolean clear(float x,float z) {
+        if (x<1 || z<1 || x>v.width-1 || z>v.depth-1) return false;
+        for (Valley.Solid s : v.solids)
+            if (blocks(s) && s.gap(x,z)<R-.0005f) return false;
+        return true;
+    }
+
+    private void resolve(float startX,float startZ) {
+        float budget=(float)hypot(p.x-startX,p.z-startZ)+.001f;
+        boolean corrected=false;
+        for (int pass=0;pass<4;pass++) {
             p.x=max(1,min(v.width-1,p.x)); p.z=max(1,min(v.depth-1,p.z));
             boolean hit=false;
             for (Valley.Solid s : v.solids) {
-                if (p.y>=s.top-.05f) continue;
-                if (s.kind==Valley.Kind.SLIT && p.low && p.y+1.04f<s.floor+1.36f) continue;
+                if (!blocks(s)) continue;
                 float lx=s.localX(p.x,p.z), lz=s.localZ(p.x,p.z);
                 if (abs(lx)>s.halfX+R || abs(lz)>s.halfZ+R) continue;
                 float nx=lx, nz=lz, minDist=R;
@@ -184,17 +213,25 @@ final class Downhill {
                     continue;
                 }
                 if (dist<.0001f) {
-                    nx=0; nz=1; dist=1;
-                    minDist+=1;
+                    // Another correction pushed the centre inside an adjoining
+                    // solid. Use this tick's previous valid pose as the anchor.
+                    p.x=startX; p.z=startZ;
+                    return;
                 }
                 float wx=(nx*s.cos+nz*s.sin)/dist, wz=(nz*s.cos-nx*s.sin)/dist;
                 float correction=minDist-dist+.0001f;
                 p.x+=wx*correction; p.z+=wz*correction;
                 float normalSpeed=min(0,p.vx*wx+p.vz*wz);
                 p.vx-=wx*normalSpeed; p.vz-=wz*normalSpeed;
-                hit=true;
+                hit=corrected=true;
             }
             if (!hit) break;
+        }
+        // Two oblique faces can form a wedge narrower than a shoulder. Don't
+        // bounce between them or gain speed from unconverged corrections.
+        if (corrected && (p.dist(startX,startZ)>budget || !clear(p.x,p.z))) {
+            p.x=startX;
+            p.z=startZ;
         }
     }
 }

@@ -5,7 +5,6 @@ import bell.render.Palette;
 import bell.whiteout.Valley.Solid;
 
 import java.util.Random;
-import java.util.function.Consumer;
 
 import static bell.render.InkMesh.*;
 import static bell.whiteout.SnowLandscape.*;
@@ -28,7 +27,7 @@ final class FieldMarks {
 
     private float r(float a,float b) { return a+random.nextFloat()*(b-a); }
 
-    void draw(Consumer<InkMesh> flush) {
+    void tracks() {
         // A few segments of the rescue tractor's previous journey remain
         // visible. Countersteer at the bends widens each pair of tracks.
         switch (v.index) {
@@ -62,12 +61,6 @@ final class FieldMarks {
                 trail(107,77,101,65,94,57,89,51,86,43,81,35,76,26,75,16,63,9);
             }
         }
-        flush.accept(m);
-        for (int i=0;i<v.solids.size();i++) {
-            accent(v.solids.get(i));
-            if (i%9==8) flush.accept(m);
-        }
-        flush.accept(m);
     }
 
     private void trail(float... knots) {
@@ -117,7 +110,7 @@ final class FieldMarks {
                 x3,v.ground(x3,z3)+e,z3,x4,v.ground(x4,z4)+e,z4,color);
     }
 
-    private void accent(Solid s) {
+    void accent(Solid s) {
         random.setSeed(537L+s.seed);
         if (s.round) {
             for (int j=0;j<6;j++) {
@@ -160,7 +153,9 @@ final class FieldMarks {
     }
 
     private void tuft(float x,float z,float h) {
-        m.mat(LEAF);
+        // Low grass stays visible underfoot. Only taller foliage fades as
+        // the camera passes through it.
+        m.mat(PLAIN);
         float y=v.ground(x,z)-.04f;
         int c=random.nextBoolean()?0xac5628:0x164948;
         if (random.nextFloat()<.41f) c=0x443142;
@@ -171,7 +166,6 @@ final class FieldMarks {
             m.tri(x+a,y,z+b,x+a+.112f*h,y,z+b+.11f*h,
                     x+dx,y+h*r(.44f,1.12f),z+dz,ink);
         }
-        m.mat(PLAIN);
     }
 
     private void shrub(float x,float z,float h) {

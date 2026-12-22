@@ -22,6 +22,7 @@ public final class WhiteoutPilot {
     private final Commands c=new Commands();
     private final Runner p;
     private final Valley v;
+    private final boolean walk;
     private final int cols,rows;
     private final boolean[] clear;
     private final int[] parent,queue;
@@ -30,10 +31,11 @@ public final class WhiteoutPilot {
     private Drone focused;
     private float destX,destZ, yawRate;
     private float pathX,pathZ;
-    private int nextPlan, change;
+    private int nextPlan, change, reaction;
 
-    private WhiteoutPilot(int index) {
+    private WhiteoutPilot(int index,boolean walk) {
         game=new Whiteout(index);
+        this.walk=walk;
         p=game.player;
         v=game.valley;
         cols=(int)v.width;
@@ -49,7 +51,8 @@ public final class WhiteoutPilot {
 
     private boolean walkable(float x,float z,float radius) {
         for(Solid s : v.solids) {
-            if(s.kind==Valley.Kind.LOG || s.kind==Valley.Kind.CASE || s.kind==Valley.Kind.SLIT) continue;
+            if(s.kind==Valley.Kind.LOG || s.kind==Valley.Kind.CASE) continue;
+            if(!walk && s.kind==Valley.Kind.SLIT) continue;
             if(s.gap(x,z)<radius) return false;
         }
         return true;
@@ -127,6 +130,15 @@ public final class WhiteoutPilot {
     }
 
     private void advance() {
+        if(walk && game.ticks<Run.HZ) {
+            // Discard the starter weapon away from the first encounter, turn
+            // back and wait with empty hands. The game must recover on its own.
+            c.clear();
+            c.turn=game.ticks==0 || game.ticks==54;
+            c.grapple=game.ticks==0;
+            game.advance(c);
+            return;
+        }
         if(objective<0 || objective<game.total() && !game.swarm.drones.get(objective).alive()) {
             do objective++; while(objective<game.total() && !game.swarm.drones.get(objective).alive());
             change=game.ticks;
@@ -145,19 +157,36 @@ public final class WhiteoutPilot {
 
         float direction=angle(pathX-p.x,pathZ-p.z);
         float pitch=0, yaw=direction;
+        Drone last=focused;
         focused=homeIn();
+        if(focused!=last) reaction=game.ticks+33;
         if(focused!=null) {
             yaw=angle(focused.x-p.x,focused.z-p.z);
             pitch=(float)atan2(focused.y-p.eyeY(),max(1,p.dist(focused.x,focused.z)));
         }
-        float desired=clamp(wrap(yaw-p.yaw)*.146f,.072f);
-        yawRate+=clamp(desired-yawRate,.012f);
+        float desired=walk ? clamp(wrap(yaw-p.yaw)*.11f,.014f)
+                : clamp(wrap(yaw-p.yaw)*.146f,.072f);
+        yawRate+=clamp(desired-yawRate,walk ? .004f : .012f);
         p.look(yawRate,clamp((pitch-p.pitch)*.19f,.057f));
         c.clear();
         c.forward=(float)cos(direction-p.yaw);
         c.strafe=(float)sin(direction-p.yaw);
         if(!game.open() && p.dist(destX,destZ)<1.8f) c.strafe=c.forward=0;
         boolean crossing=game.movement.nearBeam(5.9f);
+        if(walk) {
+            // Eight keyboard directions, frequent pauses and a 275 ms delay
+            // per new target. Shoot early, including some misses. No special
+            // moves, item recall or manual throws after the opening discard.
+            c.forward=abs(c.forward)>.383f ? signum(c.forward) : 0;
+            c.strafe=abs(c.strafe)>.383f ? signum(c.strafe) : 0;
+            if(game.ticks%108<42 && !crossing) c.forward=c.strafe=0;
+            if(game.ticks>=reaction && focused!=null && game.magnet.recovery<=0) {
+                c.fire=game.magnet.sight(false)!=null
+                        || abs(wrap(yaw-p.yaw))<.32f && abs(p.pitch-pitch)<.13f;
+            }
+            game.advance(c);
+            return;
+        }
         c.slide=crossing;
         if(!crossing && !game.movement.nearBeam(16) && p.grounded && p.dist(pathX,pathZ)>10) {
             c.dash=p.dashCooldown<=0;
@@ -177,8 +206,8 @@ public final class WhiteoutPilot {
         game.advance(c);
     }
 
-    public static Whiteout play(int index, Consumer<Alternative> frame) {
-        WhiteoutPilot pilot=new WhiteoutPilot(index);
+    private static Whiteout play(int index, Consumer<Alternative> frame,boolean walk) {
+        WhiteoutPilot pilot=new WhiteoutPilot(index,walk);
         while(!pilot.game.ended()) {
             pilot.advance();
             frame.accept(pilot.game);
@@ -186,11 +215,14 @@ public final class WhiteoutPilot {
         return pilot.game;
     }
 
+    public static Whiteout play(int index,Consumer<Alternative> frame) { return play(index,frame,false); }
     public static Whiteout play(int index) { return play(index,frame -> frame.events.clear()); }
+    static Whiteout walk(int index, Consumer<Alternative> frame) { return play(index,frame,true); }
 
     public static void main(String[] args) {
+        boolean walk=args.length>0 && args[0].equals("--walk");
         for(int i=0;i<Whiteout.COUNT;i++) {
-            Whiteout g=play(i);
+            Whiteout g=walk ? walk(i,f -> f.events.clear()) : play(i);
             System.out.printf("%s  %-7s  %6.3fs  %2d/%d  shots %d throws %d catches %d jets %d "+
                     "springs %d vaults %d slides %d gates %d hits %d%n",
                     g.title(false),g.state,g.time(),g.count(),g.total(),g.magnet.shots,g.magnet.throwsMade,

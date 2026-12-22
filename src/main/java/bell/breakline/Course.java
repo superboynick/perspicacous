@@ -1,5 +1,6 @@
 package bell.breakline;
 
+import bell.game.Runner;
 import bell.render.Palette;
 
 import java.util.ArrayList;
@@ -61,6 +62,8 @@ final class Course {
         final float entry, exit;    // obstacle interval
         final float startDistance;
         Point detourA, detourB;
+        Span gate;
+        float turn, reach;
 
         Leg(Point a, Point b, Kind kind, int side, float startDistance) {
             super(a, b);
@@ -77,6 +80,42 @@ final class Course {
             entry = length * .5f - half;
             exit = length * .5f + half;
         }
+
+        /** Cant an arch into the corner so its posts leave both lines open.
+         * The trigger uses the same frame as the steelwork and the lights. */
+        void alignGate(Leg next) {
+            turn = next == null ? 0 : (float)IEEEremainder(next.angle - angle, 2 * PI);
+            boolean elbow = abs(turn) > 1.4f;
+            boolean slant = !elbow && detourB == null && abs(turn) > .34f;
+            float back = elbow ? 1.42f : slant ? .75f : 0;
+            float tilt = elbow ? (float)toRadians(detourB==null ? 10 : 14) : slant ? min(abs(turn)*.81f,.56f) : 0;
+            float yaw = angle + copySign(tilt, turn);
+            Point center = point(length - back, 0, b.y);
+            Point forward = new Point(center.x + (float)sin(yaw), b.y, center.z - (float)cos(yaw));
+            gate = new Span(center, forward);
+            reach = elbow ? .21f : detourB!=null ? .34f : 1.5f - back;
+        }
+    }
+
+    /** Rounded vertical obstacles let a glancing runner keep tangential speed. */
+    private record Barrier(Span axis, float from, float to, float side, float radius, float low, float high) {
+        void slide(Runner p) {
+            if (p.y>high || p.y+p.height()<low) return;
+            float u=axis.along(p.x,p.z);
+            float du=u-max(from,min(to,u)), dv=axis.side(p.x,p.z)-side;
+            float limit=radius+Runner.RADIUS;
+            float square=du*du+dv*dv;
+            if (square>=limit*limit) return;
+            float d=(float)sqrt(square);
+            float along=d>1e-5f ? du/d : 0;
+            float across=d>1e-5f ? dv/d : -signum(side);
+            float nx=axis.dx*along-axis.dz*across, nz=axis.dz*along+axis.dx*across;
+            p.x+=nx*(limit-d);
+            p.z+=nz*(limit-d);
+            float into=min(0,p.vx*nx+p.vz*nz);
+            p.vx-=nx*into;
+            p.vz-=nz*into;
+        }
     }
 
     final int index;
@@ -86,6 +125,7 @@ final class Course {
     final List<Point> hubs = new ArrayList<>();
     final List<Leg> legs = new ArrayList<>();
     final List<Deck> decks = new ArrayList<>();
+    private final List<Barrier> barriers = new ArrayList<>();
     float total, width, depth;
 
     private Course(int index, String name, String nameZh, String story, String storyZh, int target,
@@ -121,9 +161,7 @@ final class Course {
         float width = index == 0 ? 10.4f : 9;
         switch (kind) {
             case ROAD, LOW -> {
-                Point begin = leg.point(4.6f, 0, a.y);
-                Point end = leg.point(leg.length - 4.6f, 0, b.y);
-                decks.add(new Deck(begin, end, width, false));
+                connect(leg, width, false, HUB, HUB);
             }
             case GAP, LIFT -> {
                 decks.add(new Deck(leg.point(4.6f, 0, a.y), leg.point(leg.entry, 0, a.y), width, false));
@@ -136,27 +174,53 @@ final class Course {
                 float swing = side * (kind == Kind.WALL ? 12.8f : 15.5f);
                 leg.detourA = leg.point(leg.length * .31f, swing, leg.y(leg.length * .31f));
                 leg.detourB = leg.point(leg.length * .69f, swing, leg.y(leg.length * .69f));
-                bypass(a, leg.detourA);
-                bypass(leg.detourA, leg.detourB);
-                bypass(leg.detourB, b);
+                connect(new Span(a,leg.detourA),6.8f,true,HUB,4.6f);
+                connect(new Span(leg.detourA,leg.detourB),6.8f,true,4.6f,4.6f);
+                connect(new Span(leg.detourB,b),6.8f,true,4.6f,HUB);
             }
         }
         return this;
     }
 
-    private void bypass(Point from, Point to) {
-        Span span = new Span(from, to);
-        // Overlap adjoining decks at the corners, under the round landing slabs.
-        decks.add(new Deck(span.point(1.4f, 0, span.y(1.4f)),
-                span.point(span.length - 1.4f, 0, span.y(span.length - 1.4f)), 6.8f, true));
+    private void connect(Span span,float width,boolean bypass,float radiusA,float radiusB) {
+        float overlap=bypass ? 1.4f : 4.6f;
+        Point begin=span.point(overlap,0,span.a.y);
+        Point end=span.point(span.length-overlap,0,span.b.y);
+        // At an incline, keep the deck flat until it clears each round landing.
+        // Overlapping the hub with a sloped face would leave a step on one side.
+        if (span.a.y!=span.b.y) {
+            Point low=span.point(radiusA,0,span.a.y);
+            Point high=span.point(span.length-radiusB,0,span.b.y);
+            decks.add(new Deck(begin,low,width,bypass));
+            decks.add(new Deck(high,end,width,bypass));
+            begin=low;
+            end=high;
+        }
+        decks.add(new Deck(begin,end,width,bypass));
     }
 
     private void bounds() {
         for (Point point : hubs) include(point);
+        for (int i = 0; i < legs.size(); i++) {
+            Leg leg=legs.get(i);
+            leg.alignGate(i + 1 == legs.size() ? null : legs.get(i + 1));
+            for (int s=-1;s<=1;s+=2) {
+                barriers.add(new Barrier(leg.gate,0,0,s*5.82f,.61f,leg.b.y,leg.b.y+5.2f));
+                if (leg.kind==Kind.LOW)
+                    barriers.add(new Barrier(leg,leg.entry,leg.exit,s*4.55f,.43f,leg.a.y,leg.a.y+4.1f));
+            }
+            if (leg.kind==Kind.WALL)
+                barriers.add(new Barrier(leg,leg.entry+1.2f,leg.exit-1.2f,
+                        -leg.side*2.36f,.78f,leg.a.y-3,leg.a.y+5.3f));
+        }
         for (Leg leg : legs) if (leg.detourA != null) {
             include(leg.detourA);
             include(leg.detourB);
         }
+    }
+
+    void slideAlongBarriers(Runner p) {
+        for(int i=0;i<barriers.size();i++) barriers.get(i).slide(p);
     }
 
     private void include(Point point) {
@@ -197,42 +261,42 @@ final class Course {
     static Course build(int index) {
         Course c = switch (index) {
             case 0 -> new Course(0, "Salt Run", "晨风栈道",
-                    "Follow the yellow gates across the wind farm.", "顺着金门穿过海上风场。",
-                    17, 0x2597ee, 0xfff3c4, 0xffde49, 0x9bd6ee, 0x0c65c9, 0x405697)
+                    "Follow the gold gates. Beat the red drone for S.", "穿过金门，跑赢红色领航机可获 S 级。",
+                    13, 0x2597ee, 0xfff3c4, 0xffde49, 0x9bd6ee, 0x0c65c9, 0x405697)
                     .start(68,11,209).road(68,11,185).gap(68,11,151,1)
                     .road(94,14,123).low(94,14,91).rail(68,14,67,1).road(68,11,32);
             case 1 -> new Course(1, "Switchyard", "磁轨码头",
                     "Catch a blue rail. Jump off before the bend.", "踏上蓝色磁轨，在弯道前跳离。",
-                    24, 0x126dc0, 0xffeeb5, 0xffba37, 0xa3d6e6, 0x0854ba, 0x484581)
-                    .start(54,12,184).road(54,12,161).rail(54,16,123,1)
+                    21, 0x126dc0, 0xffeeb5, 0xffba37, 0xa3d6e6, 0x0854ba, 0x484581)
+                    .start(54,17,189).road(54,12,161).rail(54,16,123,1)
                     .gap(87,16,103,-1).road(125,19,103).rail(125,19,66,-1)
                     .road(92,14,42).gap(52,14,42,1).rail(27,17,70,-1).low(27,17,110);
             case 2 -> new Course(2, "Sea Wall", "折潮堤",
                     "Run along the yellow wall or take the outer walk.", "贴着黄墙跑，也可选外围栈桥。",
-                    26, 0x42b4f4, 0xffebbb, 0xff6524, 0xbadcd5, 0x1455cd, 0x37558b)
-                    .start(90,12,195).road(90,12,173).wall(90,12,141,1)
+                    22, 0x42b4f4, 0xffebbb, 0xff6524, 0xbadcd5, 0x1455cd, 0x37558b)
+                    .start(90,12,204).wall(90,12,173,1).road(90,12,141)
                     .road(65,11,119).wall(33,11,119,-1).low(33,11,84)
                     .gap(60,11,60,-1).wall(94,11,60,1).wall(124,11,83,-1)
                     .lift(151,16,109).road(151,16,145);
             case 3 -> new Course(3, "Hammerhead", "浮吊回转",
                     "Ride the launch fans up through the cargo cranes.", "借上升气流跃过集装箱吊臂。",
-                    27, 0xf48053, 0xffed9e, 0xfff066, 0xffc48c, 0x164da1, 0x514480)
-                    .start(50,9,181).road(50,9,159).lift(50,15,123)
+                    24, 0xf48053, 0xffed9e, 0xfff066, 0xffc48c, 0x164da1, 0x514480)
+                    .start(50,8,191).lift(50,14,155).road(50,15,123)
                     .low(75,15,96).lift(111,22,96).wall(137,22,70,1)
                     .road(137,18,32).gap(98,18,32,-1).lift(63,25,32)
                     .rail(34,25,62,1).road(34,16,101);
             case 4 -> new Course(4, "Over & Under", "双层列车",
                     "Race beneath the viaduct. Return on the upper deck.", "从桥下出发，沿上层高架折返。",
-                    34, 0x5752b9, 0xffbf92, 0xffda41, 0xb79eca, 0x163eaa, 0x393e7e)
-                    .start(90,10,211).road(90,10,189).gap(90,10,155,-1)
+                    31, 0x5752b9, 0xffbf92, 0xffda41, 0xb79eca, 0x163eaa, 0x393e7e)
+                    .start(90,10,224).gap(90,10,189,1).gap(90,10,155,-1)
                     .rail(90,10,119,1).lift(90,16,81).road(64,20,54)
                     .wall(26,20,54,-1).lift(26,27,90).low(26,27,127)
-                    .rail(62,27,127,1).road(104,27,127).road(143,22,127)
+                    .rail(62,27,127,-1).road(104,27,127).road(143,22,127)
                     .wall(143,22,90,-1).gap(143,22,52,1);
             case 5 -> new Course(5, "Eye of the Gale", "风眼尽头",
                     "Circle the harbor and climb above the rotor line.", "绕过海港，冲上风机之巅。",
-                    40, 0x1477e9, 0xffefad, 0xff7637, 0x80cbea, 0x1146c2, 0x3a477e)
-                    .start(47,13,224).road(47,13,200).gap(47,13,165,-1)
+                    35, 0x1477e9, 0xffefad, 0xff7637, 0x80cbea, 0x1146c2, 0x3a477e)
+                    .start(47,22,237).road(47,13,200).gap(47,13,165,-1)
                     .lift(47,20,129).wall(74,20,103,-1).rail(112,25,103,-1)
                     .low(146,25,103).gap(174,25,132,1).road(174,19,169)
                     .wall(140,19,192,-1).rail(99,19,192,-1).lift(99,26,154)
