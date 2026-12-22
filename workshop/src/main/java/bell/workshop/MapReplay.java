@@ -218,6 +218,13 @@ public final class MapReplay {
 
     /** Publish a complete, uniquely named file in the requested directory. */
     public Path export(Path folder) throws IOException {
+        return export(folder,"Run");
+    }
+
+    /** The readable filename distinguishes two identical times from different
+     * sources. It is a local hint and is ignored when loading a file. */
+    public Path export(Path folder, String label) throws IOException {
+        if (!label.matches("[A-Za-z]{1,12}")) throw new IllegalArgumentException("Invalid origin label");
         Files.createDirectories(folder);
         if (!Files.isDirectory(folder, NOFOLLOW_LINKS)) throw new IOException("Expected a folder");
         ByteBuffer out = ByteBuffer.allocate(HEADER + source.length() + frames.limit() + FOOTER);
@@ -226,7 +233,8 @@ public final class MapReplay {
         out.put(source.getBytes(US_ASCII)).put(frames.duplicate());
         out.putInt(checksum(out.array())).flip();
 
-        Path temp = Files.createTempFile(folder, "CUTLINE-" + (slot + 1) + "-", ".tmp");
+        String prefix = "CUTLINE-" + (slot + 1) + "-" + label + "-" + ticks() + "t-";
+        Path temp = Files.createTempFile(folder, prefix, ".tmp");
         boolean installed = false;
         try {
             try (FileChannel channel = FileChannel.open(temp, WRITE, NOFOLLOW_LINKS)) {

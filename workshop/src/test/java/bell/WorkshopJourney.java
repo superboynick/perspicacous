@@ -458,7 +458,9 @@ public final class WorkshopJourney extends Workshop {
         key(Y);ready();
         key(X);
         Path exported;
-        try(var stream=Files.list(home.resolve("exports"))){exported=stream.findFirst().orElseThrow();}
+        try(var stream=Files.list(home.resolve("exports"))){
+            exported=stream.filter(f->f.getFileName().toString().startsWith("CUTLINE-slot-1-")).findFirst().orElseThrow();
+        }
         verify(DraftStore.read(exported).equals(STRAIGHT),"Export text");
         key(G);verify(race.mode==WorkshopRace.Mode.CHASE && page==Page.PLAY,"Race guide");
         startKey(W);startKey(F);
@@ -476,7 +478,8 @@ public final class WorkshopJourney extends Workshop {
         try(var files=Files.list(home.resolve("exports"))){
             shared=files.filter(p->p.toString().endsWith(".mazerun")).findFirst().orElseThrow();
         }
-        verify(MapReplay.load(shared).ticks()==game.bell.ticks,"Export a challenge");
+        verify(MapReplay.load(shared).ticks()==game.bell.ticks &&
+                shared.getFileName().toString().contains("-Local-"+game.bell.ticks+"t-"),"Export a challenge");
         button(520,651,INSPECT);
         verify(page==Page.REPLAY && race.source==WorkshopRace.Source.LATEST,"Replay own run");
         key(END);seekDone();
@@ -520,6 +523,11 @@ public final class WorkshopJourney extends Workshop {
         verify(race.source==WorkshopRace.Source.GUEST,"Previous rival survives a trip to the gallery");
         key(I);key(NUM_1);key(NUM_3);
         verify(race.source==WorkshopRace.Source.GUEST,"Return to incoming run");
+        key(X);
+        try(var files=Files.list(home.resolve("exports"))){
+            Path rival=files.filter(p->p.getFileName().toString().contains("-Rival-")).findFirst().orElseThrow();
+            verify(Files.mismatch(rival,shared)==-1,"Filename tells equal-time rivals apart without changing inputs");
+        }
         key(G);verify(opponent().time()==fastest,"Race incoming ghost");
         key(BACKSPACE);key(Z);ready();
         verify(slot.starter() && race.get(WorkshopRace.Source.GUEST)==null,"Undo imported course");
@@ -565,6 +573,72 @@ public final class WorkshopJourney extends Workshop {
         verify(closeWindow(),"All stale maps exported");
     }
 
+    private void protectReplacedDraft() throws IOException {
+        key(NUM_4);key(N);
+        var outside=new WorkshopMaps(home).select(3);
+        outside.useCampaign();outside.save();
+        String other=outside.source();
+        slot.draft.replace(STRAIGHT);slot.save();
+        verify(slot.atRisk() && slot.source().equals(STRAIGHT),"Only this window has the draft");
+        var incomingFile=Challenges.expert(3,1).export(report);
+        key(NUM_6);drop(incomingFile);
+        for(int i=0;i<500 && page==Page.HOME;i++)step();
+        verify(page==Page.COURSES && level==5,"Ask before changing slot");
+        // No other files have been exported to this profile yet. A file
+        // instead of a directory should prevent the backup and the import.
+        Path dir=home.resolve("exports");
+        Files.writeString(dir,"blocked",java.nio.file.StandardOpenOption.CREATE_NEW);
+        key(ENTER);
+        verify(page==Page.HOME && slot.index==3 && slot.source().equals(STRAIGHT) && slot.atRisk(),
+                "Cannot back up a draft, do not replace it");
+        verify(Files.readString(dir).equals("blocked"),"Unrelated file untouched");
+        Files.delete(dir);
+        key(NUM_6);drop(incomingFile);
+        for(int i=0;i<500 && page==Page.HOME;i++)step();
+        key(ENTER);ready();
+        verify(slot.index==3 && race.source==WorkshopRace.Source.GUEST && Challenges.find(slot.source())==1,
+                "Switch to incoming course");
+        try(var files=Files.list(dir)){
+            var backups=files.toList();
+            verify(backups.size()==1 && backups.get(0).getFileName().toString().startsWith("Backup-slot-4-") &&
+                    DraftStore.read(backups.get(0)).equals(STRAIGHT),"Back up the outgoing map");
+        }
+        key(X);
+        verify(closeWindow() && other.equals(maps.store.load(3)),"Preserve the other window too");
+        outside.draft.replace(slot.source());outside.save();
+        verify(closeWindow() && slot.storage()==WorkshopMaps.Storage.STORED,"Both editors reached the same map");
+        key(NUM_1);ready();
+    }
+
+    private void retryScore() throws IOException {
+        Path profile=Files.createDirectory(report.resolve("score-test"));
+        var storage=new WorkshopMaps(profile);
+        var target=storage.slot();
+        target.draft.replace(Challenges.source(0));target.save();
+        Path blocked=Files.writeString(profile.resolve("records"),"busy");
+        var expert=Challenges.expert(0,0);
+        var keys=new bell.game.Commands();
+        System.out.println("Temporarily obstructing the test score folder. One record lock warning is expected.");
+        for(int trial=0;trial<2;trial++){
+            Session run=target.newRace();
+            for(int i=0;i<expert.ticks();i++){
+                expert.apply(run.bell,keys);run.step(keys);
+            }
+            verify(target.record(run)==(trial==0),"A tie is not a second best");
+            verify(target.scoreSaved()==(trial==1),"Retry saving a best after a temporary failure");
+            if(trial==0){
+                target.generate();target.save();
+                verify(storage.risk()==0 && storage.unsavedScores() && target.best()==null,
+                        "Keep the old layout's unsaved time separate");
+                Files.delete(blocked);
+                target.draft.undo();target.save();
+                verify(target.best()!=null && !storage.unsavedScores(),"Retry on undo");
+            }
+        }
+        var next=new WorkshopMaps(profile);
+        verify(next.slot().best()!=null && next.slot().best().time()==target.best().time(),"Recovered best on disk");
+    }
+
     @Override public void render(){
         if(finished)return;
         Input actual=Gdx.input;
@@ -576,6 +650,8 @@ public final class WorkshopJourney extends Workshop {
             timing();
             reviewGuide();
             challenges();
+            protectReplacedDraft();
+            retryScore();
             importsAndRecords();
             conflicts();
             finished=true;

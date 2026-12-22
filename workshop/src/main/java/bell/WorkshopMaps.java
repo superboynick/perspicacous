@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Map text is the single source of truth for gameplay, preview, navigation and the local ghost. */
 final class WorkshopMaps {
@@ -42,6 +44,7 @@ final class WorkshopMaps {
         private String id;
         private RecordBook records;
         private Session started;
+        private final Map<String,Session> pendingBest=new HashMap<>();
         private String startLayout;
         private Storage status=Storage.READY;
         long lastSeed=FIRST_SEED;
@@ -75,6 +78,7 @@ final class WorkshopMaps {
             return status==Storage.CONFLICT || status==Storage.UNREADABLE || !source().equals(disk);
         }
         void verifyCopy(){
+            if(status==Storage.CONFLICT || status==Storage.UNREADABLE)checkIdentical();
             if(starter())return;
             if(source().equals(exported)){
                 try{
@@ -95,8 +99,30 @@ final class WorkshopMaps {
         boolean record(Session run){
             if(run!=started || !source().equals(startLayout) || !source().equals(previewed))
                 throw new IllegalArgumentException("Course changed during a run");
-            return records.record(run);
+            retryBest();
+            boolean improved=records.record(run);
+            if(improved){
+                if(records.writable)pendingBest.remove(id);
+                else pendingBest.put(id,run);
+            }
+            return improved;
         }
+        private RecordBook loadRecords(String layout){
+            return new RecordBook(store.folder().resolve("records").resolve(layout));
+        }
+        // Keep the original layout id through edits and undo. Another window
+        // may have set a faster record while this folder was unavailable.
+        private void retryBest(){
+            Session best=pendingBest.get(id);
+            if(best!=null && trySaving(id,best))pendingBest.remove(id);
+        }
+        private boolean trySaving(String layout,Session best){
+            RecordBook fresh=loadRecords(layout);
+            fresh.record(best);
+            if(layout.equals(id))records=fresh;
+            return fresh.writable && fresh.best(index)!=null && fresh.best(index).time()<=best.time();
+        }
+        boolean retainedScore(){return !pendingBest.isEmpty();}
         boolean scoreSaved(){return records.writable;}
         void mark(ChallengeProgress.Attempt goal,Session run){
             if(run!=started || !source().equals(startLayout))return;
@@ -119,7 +145,8 @@ final class WorkshopMaps {
             previewed=source();
             plan();
             id=identity(index,previewed);
-            records=new RecordBook(store.folder().resolve("records").resolve(id));
+            if(pendingBest.containsKey(id))retryBest();
+            else records=loadRecords(id);
             return true;
         }
 
@@ -144,7 +171,11 @@ final class WorkshopMaps {
         void save(){
             draft.finish();
             refresh();
-            if(status==Storage.UNREADABLE || status==Storage.CONFLICT || source().equals(disk))return;
+            if(status==Storage.UNREADABLE || status==Storage.CONFLICT){
+                checkIdentical();
+                return;
+            }
+            if(source().equals(disk))return;
             if(disk==null && starter())return;
             try {
                 store.save(index,disk,source());
@@ -157,8 +188,18 @@ final class WorkshopMaps {
             }
         }
 
-        Path export() throws IOException {
-            Path path=store.export(index,source());
+        private void checkIdentical(){
+            try{
+                if(source().equals(store.load(index))){
+                    disk=source();
+                    status=Storage.STORED;
+                }
+            }catch(IOException | SecurityException unavailable){ /* Never overwrite an unknown slot. */ }
+        }
+
+        Path export() throws IOException {return copy(false);}
+        Path copy(boolean backup) throws IOException {
+            Path path=backup?store.backup(index,source()):store.export(index,source());
             exported=source();
             exportedFile=path;
             return path;
@@ -190,15 +231,22 @@ final class WorkshopMaps {
 
     Slot slot(){return slots[selected];}
     void verifyCopies(){
-        for(Slot slot:slots)if(slot!=null)slot.verifyCopy();
+        for(Slot slot:slots)if(slot!=null){
+            slot.verifyCopy();
+            slot.pendingBest.entrySet().removeIf(e->slot.trySaving(e.getKey(),e.getValue()));
+        }
+    }
+    boolean unsavedScores(){
+        for(Slot slot:slots)if(slot!=null && slot.retainedScore())return true;
+        return false;
     }
     int risk(){
-        for(Slot slot:slots)if(slot!=null && slot.atRisk())return slot.index;
+        for(Slot slot:slots)if(slot!=null && (slot.atRisk()||slot.retainedScore()))return slot.index;
         return -1;
     }
     int riskMask(){
         int mask=0;
-        for(Slot slot:slots)if(slot!=null && slot.atRisk())mask|=1<<slot.index;
+        for(Slot slot:slots)if(slot!=null && (slot.atRisk()||slot.retainedScore()))mask|=1<<slot.index;
         return mask;
     }
 }

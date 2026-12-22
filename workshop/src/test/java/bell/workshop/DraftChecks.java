@@ -158,9 +158,12 @@ public final class DraftChecks {
         }
         Path slot = root.resolve("slot-1.txt");
         check(Files.readString(slot).equals(SAMPLE));
+        store.save(0, null, SAMPLE);
+        check(store.load(0).equals(SAMPLE));
         fails(IOException.class, () -> store.save(0, SAMPLE, "broken"));
         fails(DraftStore.ConflictException.class, () -> store.save(0, null, OTHER));
         check(store.load(0).equals(SAMPLE));
+        store.save(0, SAMPLE, OTHER);
         store.save(0, SAMPLE, OTHER);
         fails(DraftStore.ConflictException.class, () -> store.save(0, SAMPLE, SAMPLE));
         check(store.load(0).equals(OTHER));

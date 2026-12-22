@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
+import java.util.function.BooleanSupplier;
 
 import static bell.Controls.pressed;
 import static bell.WorkshopRace.Mode.*;
@@ -233,13 +234,33 @@ public class Workshop extends Cutline {
     private void confirmImport(){
         if(incoming!=null && incoming.slot()!=level)select(incoming.slot());
         switchPage(Page.HOME);
-        if(slot.draft.replace(pending))commit();
-        else if(challenge && !race.choose(WorkshopRace.Source.EXPERT))race.request(slot,true);
+        if(!sameLayout()){
+            if(!replaceLayout(()->slot.draft.replace(pending))){cancelImport();return;}
+        }else if(challenge && !race.choose(WorkshopRace.Source.EXPERT))race.request(slot,true);
         if(incoming!=null){
             race.attach(slot,incoming);
             if(!slot.atRisk())message("Rival loaded. I to review, G to race","已载入对手，按 I 复盘，G 竞速");
         }
         cancelImport();
+    }
+
+    // Replacing an entire layout also replaces what X will export. If the
+    // previous draft only exists in this window, preserve it before editing.
+    private boolean replaceLayout(BooleanSupplier action){
+        slot.verifyCopy();
+        boolean backup=slot.atRisk();
+        if(backup){
+            try{slot.copy(true);}
+            catch(IOException | SecurityException failed){
+                message("Kept the old map. Check the export folder before replacing it.",
+                        "无法备份原稿，保留原图。请检查导出目录后再替换。");
+                return false;
+            }
+        }
+        if(action.getAsBoolean())commit();
+        if(backup)message("Previous map exported. O to find it. X to save a copy of this map.",
+                "原稿已自动备份，按 O 查看。按 X 导出当前地图。");
+        return true;
     }
 
     private void switchPage(Page next){
@@ -356,9 +377,16 @@ public class Workshop extends Cutline {
 
     private void export(MapReplay run){
         try{
-            Path path=run==null?slot.export():run.export(maps.store.folder().resolve("exports"));
+            var source=page==Page.RESULTS?WorkshopRace.Source.LATEST:race.source;
+            Path path=run==null?slot.export():run.export(maps.store.folder().resolve("exports"),switch(source){
+                case AUTO -> "Guide";
+                case EXPERT -> "Expert";
+                case GUEST -> "Rival";
+                case LATEST -> "Local";
+            });
             String file=path.getFileName().toString();
-            notify(t("Exported  ","已导出  ")+file+t("    O  Open folder","    O 打开目录"));
+            String label=run==null?"":ui.tag(source)+"  ";
+            notify(t("Exported  ","已导出  ")+label+file+t("    O  Folder","    O 目录"));
         }catch(IOException | SecurityException failed){
             message("Could not export. Check folder access","导出失败，请检查文件夹写入权限");
         }
@@ -390,9 +418,9 @@ public class Workshop extends Cutline {
         switch(id){
             case UNDO -> {if(d.undo())commit();}
             case REDO -> {if(d.redo())commit();}
-            case RANDOM -> {if(slot.generate())commit();}
-            case ORIGINAL -> {if(slot.useCampaign())commit();}
-            case RESTORE -> {if(d.replace(slot.starter))commit();}
+            case RANDOM -> replaceLayout(slot::generate);
+            case ORIGINAL -> replaceLayout(slot::useCampaign);
+            case RESTORE -> {if(!slot.starter())replaceLayout(()->d.replace(slot.starter));}
             case WALK -> routeMode=routeMode==1?0:1;
             case OPEN -> routeMode=routeMode==2?0:2;
             case EXPORT -> export(null);

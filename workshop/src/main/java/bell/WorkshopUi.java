@@ -188,7 +188,9 @@ final class WorkshopUi {
         c.text(LABEL,seals,x,480,19,ICE,LEFT,200);
         c.text(LABEL,enemies,x+w,480,19,CORAL,RIGHT,190);
         var best=slot.best();
-        c.text(LABEL,t("Personal best","个人最佳"),x,525,18,WHITE,LEFT,204);
+        boolean local=best!=null&&!slot.scoreSaved();
+        c.text(LABEL,local?t("Best in memory","最佳仅在内存"):t("Personal best","个人最佳"),
+                x,525,18,local?GOLD:WHITE,LEFT,204);
         c.text(MONO,best==null?"--:--.---":time(best.time()),x+w,525,18,WHITE,RIGHT,218);
         boolean ready=a.race.route!=null;
         boolean hot=hit(ready?INSPECT:-1,x,546,w,46);
@@ -316,7 +318,7 @@ final class WorkshopUi {
                     won?t("Seals","封印")+"   "+a.game.bell.count:
                             t("Try a different route","换一条路线试试");
             if(won&&!demo&&a.race.opponent!=null)result=t("Difference   ","本次差值   ")+diff(a.game.time()-a.race.opponent.time())+" s";
-            if(a.race.record&&!a.race.persisted)result=t("Best kept in memory only","本次纪录仅在内存中保留");
+            if(!demo && !drill && won && !a.slot.scoreSaved())result=t("Best kept in memory only","最佳纪录仅在内存中保留");
             var goal=a.race.goal;
             boolean challenge=goal!=null && goal.id>=0 && won;
             c.text(LABEL,result,425,challenge?436:455,18,WHITE,LEFT,479);
@@ -354,6 +356,7 @@ final class WorkshopUi {
                             same?t("Switch to the expert route?","切换到高手路线？"):t("Replace the current layout?","替换当前布局？");
             c.text(LABEL,line,425,400,20,risk>=0&&quit?CORAL:WHITE,LEFT,482);
             c.text(LABEL,quit?risk<0?t("Return any time to keep building.","下次可从当前布局继续。"):
+                    a.maps.unsavedScores()?t("Unsaved times will be lost. X exports maps.","退出会丢失未写入的纪录。按 X 可导出地图。"):
                     t("Return to each slot and press X to export.","可返回这些槽位，逐张按 X 导出。"):
                     same?t("Same layout. Your map will stay as it is.","布局相同，地图保持不变。"):
                     t("Z restores your previous map.","可按 Z 撤销，找回原图。"),425,443,18,MUTED,LEFT,484);

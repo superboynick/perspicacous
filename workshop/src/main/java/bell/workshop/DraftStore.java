@@ -96,8 +96,7 @@ public final class DraftStore {
             try (FileChannel channel = FileChannel.open(root.resolve(base + ".lock"), CREATE, WRITE, NOFOLLOW_LINKS);
                  FileLock lock = channel.tryLock()) {
                 if (lock == null) throw new ConflictException("Another window is saving this slot");
-                install(slot, expected, temp, root.resolve(base + ".txt"));
-                installed = true;
+                installed = install(slot, expected, text, temp, root.resolve(base + ".txt"));
             } catch (OverlappingFileLockException busy) {
                 throw new ConflictException("Another window is saving this slot", busy);
             }
@@ -108,16 +107,19 @@ public final class DraftStore {
 
     // A reader can briefly prevent a rename on Windows. Keep the slot lock
     // and recheck the expected text before every attempt, even after a delay.
-    private void install(int slot, String expected, Path temp, Path destination) throws IOException {
+    private boolean install(int slot, String expected, String text, Path temp, Path destination) throws IOException {
         for (int attempt = 0; ; attempt++) {
             String current;
             try { current = load(slot); }
             catch (IOException e) { throw new ConflictException("Cannot verify the saved map", e); }
+            // Another window already installed this exact layout. Keep its file
+            // and let the caller clean up the unused temporary copy.
+            if (text.equals(current)) return false;
             if (!Objects.equals(expected, current))
                 throw new ConflictException("Map changed on disk. Export a copy or reload the slot.");
             try {
                 Files.move(temp, destination, ATOMIC_MOVE, REPLACE_EXISTING);
-                return;
+                return true;
             } catch (AccessDeniedException busy) {
                 if (attempt == 4) throw busy;
                 try { Thread.sleep(2L << attempt); }
@@ -131,13 +133,21 @@ public final class DraftStore {
 
     /** The filesystem reserves a unique file name even if two windows export at once. */
     public Path export(int slot, String source) throws IOException {
+        return copy(slot,source,"CUTLINE-");
+    }
+
+    public Path backup(int slot, String source) throws IOException {
+        return copy(slot,source,"Backup-");
+    }
+
+    private Path copy(int slot, String source, String prefix) throws IOException {
         String base = name(slot);
         String text = validate(source);
         Files.createDirectories(root);
         directory(root);
         Path exports = Files.createDirectories(root.resolve("exports"));
         directory(exports);
-        Path file = Files.createTempFile(exports, "CUTLINE-" + base + "-", ".txt");
+        Path file = Files.createTempFile(exports, prefix + base + "-", ".txt");
         try {
             write(file, text);
             return file;
