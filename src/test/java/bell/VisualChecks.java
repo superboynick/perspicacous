@@ -91,11 +91,9 @@ public final class VisualChecks extends Cutline {
             pauseGame();
             shot(id+"-pause");
             resumeGame();
-            if(m==0){
-                tab=true;
-                shot(id+"-map");
-                tab=false;
-            }
+            tab=true;
+            shot(id+"-map");
+            tab=false;
         }
         DemoRuns.visit(m,i,s->{
             game=s;
