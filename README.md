@@ -1,0 +1,21 @@
+# CUTLINE · 键盘首通与隐藏路线
+
+[下载 Windows 游戏](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)　·　[回到课程源码](https://github.com/superboynick/perspicacous)　·　[看三套实机画面](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)
+
+**手离开鼠标，能跑完哪几关？** 先试 `CUTLINE.exe`，选 **3 → 1**。等计时归零，按住 **W + 空格**，从 **1/6** 到 **5/6** 每过一道门就轻点一次 **E**。想看换枪，选 **2 → 1**，按住 **W + G**，翻上第一根横木后松手。
+
+| 下载 | 打开方式 | 里面有什么 |
+| --- | --- | --- |
+| [9 份键盘录像](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip) | 拖一份 `.ctape` 到 `CUTLINE.exe` 主菜单 | [断层全部六关、雪盲两条路线、终钟第一关](Keys/README.md) |
+| [4 份隐藏路线](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Four-Routes.zip) | 拖一份 `.mazerun` 到 `Workshop.exe`，核对槽位再按回车 | [四张步行路线不通的迷宫，原图都可以无伤通关](Workshop/PLAY.md) |
+
+这两种录像都能按 **I** 看操作、**B** 接手。练习从录像当前的速度和位置开始。主游戏按 **V** 从头竞速，工坊按 **G** 竞速。工坊录像包含地形，原来画过地图时可以先按 **X** 保存副本。
+
+**课堂实验**　从 6,144 张自动编辑的地图中，6,127 张步行可达，13 张还需破障。剩下的 4 张在不修改地形的情况下也能跑通。[看解法与实验](Workshop/LAB.md) · [用 Java 复验](Workshop/README.md)
+
+## Keys only and hidden routes
+
+[Get the game](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip) and extract it. Both packs use simulated controls in the desktop game.
+
+- [First clears](Keys/README.md) contains nine keyboard runs. Drop one `.ctape` on the **CUTLINE.exe** home screen. Press **I** to inspect, **B** to take over or **V** to race.
+- [Four hidden routes](Workshop/PLAY.md) contains four mazes with no ordinary walking route. Drop one `.mazerun` onto **Workshop.exe**. Check the slot number before confirming. **I** opens replay, **B** takes over and **G** races the recording. [Reproduce the experiment in Java](Workshop/README.md).
