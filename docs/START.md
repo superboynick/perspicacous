@@ -22,6 +22,21 @@
 
 **First try.** Pick a world and then course 1. Wait for the clock to read zero and leave the mouse still. To retry, release both keys, press R, wait for the start, then press the combination again. These clips teach the opening move in each world. The keycaps below the game light up while held.
 
+## 从起跑跟到终点
+
+[看 100 秒完整教学 / Keys Only](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4) · [下载键盘幽灵 / Keyboard ghosts](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip)
+
+| 教学片 | 录像 | 看什么 |
+| --- | --- | --- |
+| 0:00 | `2-1-easy.ctape` | 每投一次都能接回一把满弹武器。黄箱刚到右手边就松 W，留一点助跑距离。 |
+| 0:29 | `3-1-easy.ctape` | W 和空格不松手。从 1/6 到 5/6，每过一道门点 E 自动朝向下一段。 |
+| 0:51 | `1-1-easy.ctape` | 贴着墙走，速度降到 0 再换方向。拿到第二枚封印后向右，遇到矮墙先化魔再跳。 |
+| 1:28 | `2-1-s.ctape` | 最后一投还没命中，按 Q 掉头，跑向绿门时接枪。这条路线用了 8.808 秒。 |
+
+将一份 `.ctape` 拖到主菜单。在 `2-1-easy.ctape` 里依次按 **I、End、R**。想单练第四投，按四次 `]`，按英文逗号退一步，再按 **B** 接手。只要轻点 **G**，就能向黄箱对面的无人机投枪。**R** 重试这一投，**Esc** 回到录像。看[所有地标和键盘路线](https://github.com/superboynick/perspicacous/tree/lessons/Keys)。
+
+Watch **Keys Only** for full runs, then drop a file on the home screen to practice. In `2-1-easy.ctape` press **I**, **End**, **R**, then `]` four times. Step back one tick with comma. Press **B** to take over and **G** to throw across the yellow box.
+
 ## 终钟 · 用钩索拉近射程
 
 `1 → 1` 进入朱门落照。准星已经对着第一枚封印。按住 **F 和 G**，左手发射钩索，右手连续开火。第一枪够不到，先别松。看到碎片和顶部的 **1/3** 再松手。

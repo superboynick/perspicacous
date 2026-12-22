@@ -4,13 +4,15 @@
 
 **[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[离线实机对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[操作说明 / Controls](docs/PLAY.txt)
 
-先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，等左上角出现零计时，保持开局朝向，按住 **W + G** 投枪、接枪。翻上横木时松开两键，向左瞄准，看到金色双箭头再点 **G**。按 **L** 切换中英文。
+先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，等左上角出现零计时，保持开局朝向，按住 **W + G** 投枪、接枪。翻上横木时松开两键，向左瞄准，看到金色双箭头再点 **G**。重来时先松开两键再按 **R**。按 **L** 切换中英文。
 
 **想直接试化魔反追，选 1 → 2「雪竹回廊」。** 拿两枚青色封印，按 **E** 化魔。接下来的 **5.5 秒**内可以顶着攻击冲过去，把追猎者撞碎。按住 **Tab** 看迷宫，收齐剩下的封印，冲进金色钟门。
 
 Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** for Whiteout. Wait for the clock and hold **W + G** to throw, catch and vault. Release on the log, aim left and tap **G** on the gold arrows. For a chase, choose **1 → 2**, break two seals and press **E** to turn on the hunters. **F1** shows the controls.
 
 [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
+
+[100 秒键盘首通 / Keys Only](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4) · [下载 11 条纯键盘路线 / Keyboard ghosts](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip) · [4 张工坊隐藏路线 / Hidden routes](https://github.com/superboynick/perspicacous/tree/lessons/Workshop)
 
 [自己画一关，进 3D 里试跑 / Maze Workshop](docs/WORKSHOP.md) · [看 40 秒工坊教学 / Watch](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4) · [课堂实验，拆掉一格墙能省几步？](docs/WORKSHOP-LAB.md)
 
@@ -37,6 +39,16 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 在主界面按数字选世界，再按 `1` 到 `6` 直接选关。起跑前可以转动镜头观察，做出第一个动作才开始计时。按 **R** 原地重开一局，按 **Esc** 暂停。每关的最快路线会成为下次挑战时的幽灵。
 
 按住 **Tab** 查看地图。选关时按 **V** 看本关的 S 级示范，再按 **V** 从起点和示范幽灵竞速。按 **M** 再按回车，连续挑战同一世界的六关。重跑会计入全程时间，暂停和看菜单时停表。全程纪录和单关纪录分别保存。结算时按 **T** 回看本次尝试，选关时按 **T** 回看个人最佳。
+
+## 第一局就想跑到终点
+
+**选 3 → 1，全程按住 W 和空格。** 从 1/6 开始，顶部过门数每增加一次就轻点 **E**，角色会回到刚通过的门并朝向下一段。5/6 是最后一次，保持前进，穿过黑白方格。下一局试试跳过第一次复位，看看能省多少时间。
+
+**想把雪盲从 16.567 秒压到 8 秒内？** [下载键盘录像](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip)，把 `2-1-easy.ctape` 拖进游戏主菜单，按 **I** 看五次投枪。再打开 `2-1-chain.ctape`，观察第二投之后的两个弯，玩家始终按着 W。按 **B** 可以接手，或按 **V** 从头竞速。[看四种节奏和单投练习](https://github.com/superboynick/perspicacous/blob/lessons/Keys/SNOW.md)。
+
+[![纯键盘通关。左侧保留游戏完整视角，右侧显示实时路线，键盘亮起时可以跟做](docs/images/keys.jpg)](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4)
+
+Choose **3 → 1** and hold **W + Space**. Tap **E** once as each gate registers, from 1/6 through 5/6. Keep going through the finish. The [keyboard guide](https://github.com/superboynick/perspicacous/tree/lessons/Keys) covers all three worlds with simulated controls.
 
 ## 跟着示范练一次
 

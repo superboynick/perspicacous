@@ -33,6 +33,18 @@
 
 表中数据由模拟输入完成。想跑另一种顺序，可以把 Windows 包里 `Challenges/02-Intact.mazerun` 拖到工坊。它会先拿左边的封印，把三扇木门都留在原处，用时 4.517 秒。[看八条路线的按键时间表](../workshop/src/main/resources/challenges/Routes.md)，或[只看各关提示](../workshop/src/main/resources/challenges/README.md)。
 
+## 四条隐藏路线
+
+**步行地图上标红的封印能不能拿到？** [下载四张迷宫](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Four-Routes.zip)，解压后把 `5-373.mazerun` 拖进工坊，核对槽位再按 **Enter**。文件包含地图和无伤录像。按 **Enter** 自己试，**V** 看完整示范，或 **G** 从头竞速。已有手绘地图时，可先按 **X** 导出备份。
+
+要单独练第二枚封印，按 **I** 复盘，按两次 **D**，再按英文逗号退一步。第 136 步按 **B** 接手，稍向右转，瞄准跳板对面的青色封印，按 **F** 开火。按 **R** 重试，**Backspace** 回到复盘。
+
+![飞檐关第七枚封印所在的封闭小院，从屋脊上方可以看见目标](images/workshop-roof.jpg)
+
+**图中为 3-321「飞檐」。** 玩家先利用金环提高落点，再俯射墙内目标。想自己练这一钩，在复盘里依次按 **End、A、←、←、]**，再按英文逗号，停在第 1,988 步。**B** 接手后点 **G**。同一张图也可以只擦掉一格墙，让自动试跑找到步行路线。
+
+[看四个练习点](https://github.com/superboynick/perspicacous/blob/lessons/Workshop/PLAY.md) · [课堂解法与 14 种单格改动](https://github.com/superboynick/perspicacous/blob/lessons/Workshop/LAB.md) · [复验 Java 程序](https://github.com/superboynick/perspicacous/tree/lessons/Workshop)
+
 ## 复盘和接手
 
 **跟着影片找第四钩。** 在编辑器按 **J → 3 → Enter** 载入「天际线」。按 **I**，确认左侧选中高手路线，如果需要可按 **2** 切换。按四次 `]`，再按一次逗号，就停在第 252 步。按 **B** 接手，等左上角出现 2.100 秒，按住 **W + G** 飞向最后一枚封印。能量满了就按 **E + Shift** 化魔冲刺。
