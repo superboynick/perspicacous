@@ -4,6 +4,13 @@ param([switch]$Offline, [switch]$CampaignOnly)
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+# A PowerShell 7 host can pass its module search path to powershell.exe.
+# Use the Windows versions of hashing and ZIP tools inside this script.
+if ($PSVersionTable.PSEdition -eq "Desktop") {
+    foreach ($module in "Microsoft.PowerShell.Utility", "Microsoft.PowerShell.Archive") {
+        Import-Module -Name "$PSHOME\Modules\$module\$module.psd1" -Scope Local
+    }
+}
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $version = "1.0.0"
 
