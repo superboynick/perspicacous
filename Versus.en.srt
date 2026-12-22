@@ -1,0 +1,108 @@
+1
+00:00:00,000 --> 00:00:03,583
+[Last Bell / Black Sun] Split-screen race.
+Left turns and grapples toward the eclipse.
+
+2
+00:00:04,000 --> 00:00:05,583
+Open Versus.exe. Press 3 for Breakline.
+
+3
+00:00:05,667 --> 00:00:07,167
+F1 tests both players’ keys together.
+
+4
+00:00:07,333 --> 00:00:09,300
+Enter starts the match. P1 holds W + Space.
+P2 holds I + comma.
+
+5
+00:00:09,417 --> 00:00:12,383
+[Starting bell] After each gate,
+P1 taps E and P2 taps O.
+
+6
+00:00:12,550 --> 00:00:15,800
+Reset to the last gate facing the next one.
+The clock keeps running.
+
+7
+00:00:16,000 --> 00:00:17,850
+Cut to the last stretch after gate 5.
+Keep moving through the checkered line.
+
+8
+00:00:18,000 --> 00:00:20,783
+[Two finish tones] P1 finishes in 16.183 s.
+P2 in 17.017 s. The gap is 0.834 s.
+
+9
+00:00:21,000 --> 00:00:22,633
+Press 2 for Whiteout, then F6 for a lesson.
+
+10
+00:00:22,667 --> 00:00:25,233
+The game pauses at tick 855.
+Space loops the move at half speed.
+
+11
+00:00:25,333 --> 00:00:27,583
+Left throws at drone 5 first.
+Right is still lining up drone 4.
+
+12
+00:00:27,667 --> 00:00:29,833
+[Weapon returns] Left turns, catches
+and takes out drone 4.
+
+13
+00:00:30,000 --> 00:00:32,500
+From hit 3, the left route goes 3, 5, 4
+and takes 4.917 s.
+
+14
+00:00:32,583 --> 00:00:35,900
+Right goes 3, 4, 5 in 7.383 s.
+The gap is 296 ticks, or 2.467 s.
+
+15
+00:00:36,000 --> 00:00:39,867
+[Last Bell / Red Gate] Break two seals.
+Tap Q + E to turn and transform.
+
+16
+00:00:40,000 --> 00:00:43,900
+[Breakline / Sea Wall] F4 stacks the views.
+The upper runner takes the yellow wall.
+
+17
+00:00:44,000 --> 00:00:45,933
+Replay the harbor match. Press B
+to race the first leg of the left run.
+
+18
+00:00:46,000 --> 00:00:48,417
+Both lanes inherit the same start.
+The original leg took 1.950 s.
+
+19
+00:00:48,500 --> 00:00:50,917
+P1 starts 29 ticks late.
+P2 wins by 0.242 s.
+
+20
+00:00:51,000 --> 00:00:52,983
+Press R to try again.
+
+21
+00:00:53,050 --> 00:00:55,333
+[Starting bell] This time they start together.
+
+22
+00:00:55,400 --> 00:00:57,533
+A tie. Both finish in 1.950 s.
+
+23
+00:00:57,667 --> 00:00:59,717
+CUTLINE VERSUS
+Open Versus.exe. Press 3, then Enter.

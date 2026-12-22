@@ -1,6 +1,18 @@
-# CUTLINE · 键盘首通与隐藏路线
+# CUTLINE · 双人竞速、键盘首通与隐藏路线
 
 [下载 Windows 游戏](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)　·　[回到课程源码](https://github.com/superboynick/perspicacous)　·　[看三套实机画面](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)
+
+## 同屏竞速 / VERSUS
+
+[![同一台电脑，两个第一人称视角](Gallery/versus.jpg)](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Versus.mp4)
+
+**[60 秒双人实机 / Watch](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Versus.mp4)** · [中文字幕](Versus.zh.srt) · [English captions](Versus.en.srt) · [逐关练习单](Versus/Practice.zh-CN.md) · [Practice cards](Versus/Practice.en.md) · [Java 实机录制与时间表](Versus/README.md)
+
+打开 `Versus.exe`，按 **3 和回车**。倒计时出现，P1 按住 **W + 空格**，P2 按住 **I + 逗号**，每次过门后各点一次 **E / O**。在选关页按 **2 → F6** 看两种投枪顺序。**B / N** 取一段，两人从同一状态出发。[下载双语讲义、338 个分段和 Java 复验程序](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Splits.zip)。
+
+Open **Versus.exe** and press **3**, then **Enter**. Hold **W + Space** and **I + comma**. Tap **E / O** at each gate. For a different challenge choose **2**, then **F6** and **Space** to loop a move at half speed. Race the same leg with **B / N**.
+
+## 键盘首通 / Keys Only
 
 [![雪盲教学，侧栏显示路线，底栏显示按键和中英文动作](Gallery/keys.jpg)](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4)
 
