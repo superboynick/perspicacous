@@ -1,6 +1,7 @@
 .gradle/
 build/
 out/
+classroom-data/
 release/
 .work/
 .claude-flow/
