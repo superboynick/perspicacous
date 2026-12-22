@@ -34,7 +34,7 @@ public final class Hud {
     public void event(Session game, Cue e) {
         switch(e.kind()) {
             case HIT -> hit=.12f;
-            case STRIKE, PARRY, BREAK -> {hit=.18f; impact=.16f;}
+            case PARRY, BREAK -> {hit=.18f; impact=.16f;}
             case SEAL -> {if(game.mode==BELL)hit=.17f; surge=.3f;}
             case BOOST, DEMON -> surge=.4f;
             case HURT -> {damage=.43f;hitX=e.x();hitZ=e.z();}

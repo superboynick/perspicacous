@@ -47,7 +47,12 @@ tasks.register('verifyGame', JavaExec) {
     mainClass = 'bell.GameChecks'
 }
 
-check.dependsOn verifyGame
+// Our simulation checks have a plain Java entry point so a class can run
+// them without an IDE plugin or a test framework.
+tasks.named('test') {
+    dependsOn verifyGame
+    include '**/*Test.class'
+}
 
 tasks.register('verifyGraphics', JavaExec) {
     group = 'verification'
