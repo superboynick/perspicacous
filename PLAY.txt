@@ -4,11 +4,13 @@ CUTLINE     /     WINDOWS x64
 
 免安装版请解压整个文件夹，再双击 CUTLINE.exe。保留旁边的 app 和 runtime 文件夹。
 免安装版附带 Java。课堂包在安装了 JDK 17 或 21 的电脑上用 Lab.cmd 启动。
-游戏离线运行，个人纪录和设置保存在用户目录下的 .cutline 文件夹。
+游戏离线运行。免安装版存档在用户目录的 .cutline，课堂包存档在解压目录的 classroom-data\.cutline。
 
 主菜单按 1、2 或 3 选世界，再按 1 到 6 选关。也可以用鼠标或方向键和回车。
 第一次推荐按 2 再按 1，从雪盲的缆车口出发。先观察地形，行动才开始计时。
 想直接试一次夺械，保持开局朝向，等计时出现后按住 W 和 G，投枪、接枪、越过横木。
+翻上横木就松开 W 和 G。向左瞄准第二架无人机，看到金色双箭头，再点一次 G。
+想试化魔反追，按 1 再按 2。拿两枚封印后按 E，接下来 5.5 秒可以直接撞碎追猎者。
 终钟第一关按住 F 和 G。断层第一关先按住 W 和空格，2/6 换 W 和 D，3/6 先松 D 再松 W。
 
     1  终钟        击破所有青色封印，冲过金色钟门。近处可开火，远处可用钩索。
@@ -51,13 +53,13 @@ P2 可追逐 P1 的幽灵。每人首次过关就锁定用时，失手时按 R �
 离线挑战同学时，打开自己通关的一局回放，按 X 导出，按 O 打开文件夹。
 把生成的 .ctape 文件交给同学，拖到对方的游戏主界面或选关页。全屏时可先按 F11。
 按 V 开始竞速，R 重试。导入和观看录像都不会改写个人纪录。
-导出文件保存在用户目录下的 .cutline\races，个人最佳录像放在 .cutline\replays。
+导出文件保存在存档目录的 races 文件夹，个人最佳录像放在 replays 文件夹。
 里面是游戏输入和计时数据。游戏不会自动上传。
 
 画面有卡顿时可先把渲染精度调低。可以在设置里关闭镜头动感、路线引导和最佳幽灵。
 游戏内可以随时按 Esc 暂停。移动画面让你不舒服时，请停下来休息。
 
-另一个启动器 Workshop.exe 可以画自制迷宫。按 J 看三张挑战，选 1，按回车载入地图。
+想画迷宫可启动 Workshop.exe，课堂包用 Lab.cmd workshop。按 J 选 1，按回车载入地图。
 再按回车试跑，看到计时器后同时按住 Shift 和 F 即可完成钥匙孔。按 X 导出这一局。
 把同学的 .mazerun 拖到编辑器，确认槽位后按 I 复盘，按 B 接手，或按 G 从起点挑战。
 按退格键回到编辑器。Windows 包的 Challenges 目录有八条路线和按键说明。
@@ -67,11 +69,15 @@ ENGLISH
 
 For the portable build, extract everything and launch CUTLINE.exe. Keep app and
 runtime beside the executable. Java is included. For the source lab, start Lab.cmd
-with JDK 17 or 21 installed. Your settings and records stay in %USERPROFILE%\.cutline.
+with JDK 17 or 21 installed. The player saves in %USERPROFILE%\.cutline. The classroom
+edition keeps its own profile under classroom-data\.cutline in the extracted folder.
 
 Choose a world with 1, 2 or 3. Then press 1 through 6 to launch a course.
 Try 2 then 1 for Lift Pass. Look around before moving. Your first action starts the clock.
 To try a throw and catch, keep your starting aim and hold W + G when the timer appears.
+Release both as you vault the log. Aim left and tap G again when the gold arrows appear.
+Try 1 then 2 to hunt the hunters. Break two seals and press E. You have 5.5 seconds
+to ram them while transformed.
 
     1  LAST BELL    Break the cyan seals, then reach the gold bell. Fire up close or
                     grapple with RMB. E transforms you at full charge. Hold Tab for a map.
@@ -124,10 +130,10 @@ Practice is separate from course and circuit records.
 Open a replay of your own completed run. Press X to export and O to open the folder.
 Give the .ctape to a friend. Drop the file on the home or course screen, then press
 V to race it. Use F11 to leave fullscreen first if needed. Press R to try again.
-Shared races live in %USERPROFILE%\.cutline\races. There is no automatic upload.
+Shared races live in the races folder inside your profile. There is no automatic upload.
 Watching another player's recording never replaces your personal best.
 
-Workshop.exe opens the optional maze editor. J opens three challenges.
+Workshop.exe or Lab.cmd workshop opens the maze editor. J opens three challenges.
 Choose 1 and press Enter twice. Keep the original view and hold Shift + F to
 clear Keyhole. X exports a complete run. Drop a .mazerun into the editor and
 confirm. Press I to review, B to practice, or G to race. Backspace returns

@@ -8,6 +8,10 @@ Extract the whole folder and double-click **CUTLINE.exe**. Java is included. Kee
 
 [35 秒上手视频 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [开局图解 / Openings](https://github.com/superboynick/perspicacous/blob/main/docs/START.md)
 
+**连投两次。** 翻上第一根横木时松开 W 和 G，向左转约 45°，等准星两侧出现金色箭头再点 G。**化魔反追。** 选 1 → 2，击破两枚封印，按 E，在 5.5 秒内迎面撞碎追猎者。
+
+For a second catch, release on the log, aim left and tap G on the gold arrows. To transform, select 1 → 2 and break two seals. Press E and charge the hunters for 5.5 seconds.
+
 ## 迷宫工坊 / Maze Workshop
 
 双击 **Workshop.exe**，按 **J → 1 → 回车** 把钥匙孔载入当前槽位。再按回车试跑。看到计时器后，保持开局朝向，按住 **Shift 和 F**。第一枪打碎木障，第二枪穿过钟门打碎封印。成功后按 **X** 导出地图和整条录像，按 **O** 打开文件夹。
@@ -28,10 +32,10 @@ The S column shows the time to beat for a grade. The **V** button shows the actu
 
 For a local duel, highlight a course and press **J**, then Enter. Pass the keyboard to P2 after P1 finishes. Enter starts the chase. A rematch swaps the order.
 
-回放时按 **I** 看操作，按 `[` 和 `]` 跳到前后一次动作，逗号和句号可前后单步。按住 **Tab** 查看路线和分段差。点击一段或用上下键和回车定位到起点，松开 **Tab** 后按 **B** 单独计时练习。按 **R** 回到练习点，**Esc** 返回录像。试试[六个竞速小练习](https://github.com/superboynick/perspicacous/blob/e035fdae2824d14505ef7872689484651b700d94/docs/DRILLS.md)。
+回放时按 **I** 看操作，按 `[` 和 `]` 跳到前后一次动作，逗号和句号可前后单步。按住 **Tab** 查看路线和分段差。点击一段或用上下键和回车定位到起点，松开 **Tab** 后按 **B** 单独计时练习。按 **R** 回到练习点，**Esc** 返回录像。试试[六个竞速小练习](https://github.com/superboynick/perspicacous/blob/0fea740da34857cdfb12179a634fb40201d2b227/docs/DRILLS.md)。
 
 In a replay, press **I** to see inputs, then use `[` and `]` to move between actions. Hold **Tab** and click a row to visit a split. Use **B** to time that leg, **R** to try again, and **Esc** to return to the replay.
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/e035fdae2824d14505ef7872689484651b700d94) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/0fea740da34857cdfb12179a634fb40201d2b227) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
