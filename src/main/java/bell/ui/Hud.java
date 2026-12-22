@@ -65,7 +65,7 @@ public final class Hud {
         meters();
         if(ready) launch();
         else prompts();
-        if(a.tab && game.bell!=null) fullMap();
+        if(a.tab) fullMap();
         hit=max(0,hit-dt);impact=max(0,impact-dt);damage=max(0,damage-dt);
         surge=max(0,surge-dt);locked=max(0,locked-dt);toast=max(0,toast-dt);
     }
@@ -230,12 +230,22 @@ public final class Hud {
         map.draw(game,a.previous==null?null:a.previous.trace(),493,132,614,589,true,true);
         c.tri(549,734,540,754,558,754,WHITE,1);
         c.label(t("YOU","位置"),570,746,18,WHITE);
-        c.diamond(677,746,9,MINT,1);
-        c.label(t("SEALS","封印"),698,746,18,WHITE);
-        c.circle(822,746,9,3,GOLD,1);
-        c.label(t("BELL","钟门"),844,746,18,WHITE);
-        c.diamond(968,746,9,RED,1);
-        c.label(t("ENEMIES","敌人"),990,746,18,WHITE);
+        if(game.mode==PORT){
+            c.diamond(677,746,10,GOLD,1);
+            c.label(t("GATE","计时门"),698,746,18,WHITE);
+            c.slash(814,742,17,8,3,ICE,1);
+            c.label(t("RAIL","磁轨"),844,746,18,WHITE);
+            c.slash(956,742,17,8,3,0x4190b6,1);
+            c.label(t("SIDE PATH","侧桥"),990,746,18,WHITE);
+        } else {
+            boolean forest=game.mode==SNOW;
+            c.diamond(677,746,9,forest?ICE:MINT,1);
+            c.label(forest?t("DOWN","已击落"):t("SEALS","封印"),698,746,18,WHITE);
+            c.circle(822,746,9,3,forest?MINT:GOLD,1);
+            c.label(forest?t("EXIT","出口"):t("BELL","钟门"),844,746,18,WHITE);
+            c.diamond(968,746,9,RED,1);
+            c.label(forest?t("DRONES","无人机"):t("ENEMIES","敌人"),990,746,18,WHITE);
+        }
         c.centre(t("TAB   Release to close    ·    Clock is live","松开 Tab 关闭    ·    计时继续"),800,778,16,GOLD);
     }
 

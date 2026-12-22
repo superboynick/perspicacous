@@ -3,10 +3,13 @@ package bell;
 import bell.game.Commands;
 import bell.game.Run;
 import bell.whiteout.Whiteout;
+import bell.whiteout.WhiteoutPilot;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
@@ -28,6 +31,7 @@ public final class PlayerJourney extends Cutline {
     private double elapsed=1.0/60.0;
     private float forward;
     private boolean right;
+    private Path images;
 
     private PlayerJourney(Path profile) {
         super(profile,new Options(),true);
@@ -347,6 +351,14 @@ public final class PlayerJourney extends Cutline {
         elapsed=1.0/60;
         page(Page.RESULTS);
         check(game.state()==Run.State.LOST && scores.finished()==0,"Loss saved as a win");
+        check(canReplay(),"Failed attempts should be reviewable");
+        key(T);
+        page(Page.REPLAY);
+        key(END);
+        check(viewer.paused() && viewer.session().state()==Run.State.LOST,"Lost attempt ending changed");
+        key(ESCAPE);
+        page(Page.RESULTS);
+        check(scores.finished()==0,"Replay saved a lost attempt");
         click(281,646,0);
         check(game.time()==0,"Retry click fired");
         clearCourse();
@@ -386,6 +398,80 @@ public final class PlayerJourney extends Cutline {
         check(mode==Session.PORT && scores.finished()==3,"Final stage did not return home");
     }
 
+    private void saveImage(String id) {
+        if(images==null)return;
+        Pixmap p=Pixmap.createFromFrameBuffer(0,0,Gdx.graphics.getBackBufferWidth(),Gdx.graphics.getBackBufferHeight());
+        PixmapIO.writePNG(Gdx.files.absolute(images.resolve(id+".png").toAbsolutePath().toString()),p,2,true);
+        p.dispose();
+    }
+
+    /** Send a whole successful race through the shipping clock and recorder,
+     * using a second pilot simulation only to choose inputs. */
+    private void theatre() {
+        options.zh=true;
+        key(NUM_2);key(NUM_4);
+        page(Page.PLAY);
+        Commands cmd=new Commands();
+        WhiteoutPilot.play(3,(original,in)->{
+            game.player.yaw=original.player.yaw;
+            game.player.pitch=original.player.pitch;
+            cmd.forward=in.forward; cmd.strafe=in.strafe;
+            cmd.slide=in.slide;cmd.jump=in.jump;cmd.dash=in.dash;cmd.turn=in.turn;
+            cmd.grapple=in.grapple;cmd.fire=in.fire;cmd.transform=in.transform;
+            cmd.heldJump=in.heldJump;cmd.heldRight=in.heldRight;cmd.heldShift=in.heldShift;
+            super.advance(1./Run.HZ,cmd);
+        },original->original.events.clear());
+        frame();
+        page(Page.RESULTS);
+        check(canReplay() && record && Files.exists(Tape.path(home,103)),"Fresh PB not recorded");
+        Session done=game;
+        saveImage("theatre-result");
+        click(1180,82,WATCH);
+        page(Page.REPLAY);
+        check(!viewer.paused() && !viewer.best && game==done,"Result was replaced");
+        key(SPACE);
+        check(viewer.paused(),"Pause");
+        key(R);
+        key(PERIOD);
+        check(Math.abs(viewer.time()-1./Run.HZ)<1e-6,"Single tick");
+        key(D);
+        check(!viewer.session().trace.splits.isEmpty(),"Split seek");
+        key(DOWN);key(DOWN);
+        check(viewer.rate()==.25f,"Slow motion");
+        key(TAB);saveImage("theatre-map");
+        key(UP);key(UP);key(UP);
+        check(viewer.rate()==1.5f,"Fast motion");
+        pointer(800,canvas.bottom-138);
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame();release();
+        check(Math.abs(viewer.time()-done.time()*.5)<.04,"Timeline seek");
+        saveImage("theatre-half");
+        key(H);saveImage("theatre-clean");key(H);
+        key(END);
+        check(viewer.paused() && viewer.valid() && viewer.session().trace.points.equals(done.trace.points),"Replay desync");
+        key(LEFT);
+        check(viewer.time()<done.time() && !viewer.session().ended(),"Backward seek");
+        key(A);
+        check(viewer.time()<=done.time()-1,"Previous checkpoint");
+        key(SPACE);
+        focus(false);frame();
+        check(viewer.paused(),"Focus loss must pause playback");
+        focus(true);frame();
+        key(ESCAPE);
+        page(Page.RESULTS);
+        check(game==done && scores.finished()==4,"Playback mutated results");
+        key(ESCAPE);
+        page(Page.COURSES);
+        check(canReplay(),"PB watch unavailable");
+        saveImage("theatre-course");
+        key(T);
+        page(Page.REPLAY);
+        check(viewer.best,"Requested best");
+        key(T);
+        page(Page.COURSES);
+        check(choice==3 && mode==Session.SNOW,"Replay did not restore selected course");
+    }
+
     @Override public void render() {
         if(complete) return;
         Input nativeInput=Gdx.input;
@@ -396,6 +482,7 @@ public final class PlayerJourney extends Cutline {
             inputs();
             focusLoss();
             results();
+            theatre();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
@@ -410,6 +497,7 @@ public final class PlayerJourney extends Cutline {
         Path profile=Files.createTempDirectory(directory,"profile-");
         try {
             PlayerJourney run=new PlayerJourney(profile);
+            if(args.length>2)run.images=Files.createDirectories(Path.of(args[2]));
             var config=Launcher.configuration(run,true,true);
             config.setWindowedMode(args.length>0?Integer.parseInt(args[0]):1440,
                     args.length>1?Integer.parseInt(args[1]):810);
@@ -419,6 +507,8 @@ public final class PlayerJourney extends Cutline {
             for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<Catalog.COUNTS[m];i++)
                 Files.deleteIfExists(profile.resolve("times/race-"+(m*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
+            Files.deleteIfExists(Tape.path(profile,103));
+            Files.deleteIfExists(profile.resolve("replays"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
             Files.deleteIfExists(profile);
         }

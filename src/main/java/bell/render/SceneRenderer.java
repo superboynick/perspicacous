@@ -115,6 +115,18 @@ public final class SceneRenderer implements Disposable {
     }
 
     public void emit(Cue e, int style) { sparks.emit(e,style); }
+    public void seek(Session session,Options options) {
+        active=null;
+        prepare(session,options);
+        time=(float)session.time();
+        smoothedSpeed=min(31,session.player.speed);
+        running=session.player.grounded?min(1,smoothedSpeed/10):0;
+        crouch=session.player.low?1:0;
+        lean=session.player.bank;
+        tether=session.player.pull>0?1:0;
+        demon=session.player.powered()?1:0;
+        rush=min(1,max(0,(smoothedSpeed-10)*.061f));
+    }
     public int triangles() { return visibleTris; }
     public int totalTriangles() { return staticTris; }
 

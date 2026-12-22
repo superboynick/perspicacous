@@ -154,6 +154,16 @@ public final class Menu {
         c.text(LABEL,t("ENTER   RUN","回车   开跑"),80,819,23,accent,LEFT,181);
         c.text(LABEL,t("1-6  /  QUICK START","数字键 1-6   直接开始"),551,819,18,WHITE,RIGHT,285);
         target(a.choice,55,789,544,60);
+        if(a.canReplay()) watchButton(1192,788,338,t("T   WATCH PERSONAL BEST","T   观看最佳回放"));
+    }
+
+    private void watchButton(float x,float y,float width,String label){
+        boolean hot=a.hover==WATCH;
+        c.slash(x-4,y-4,width+8,55,9,BLACK,.98f);
+        c.slash(x,y,width,47,9,hot?WHITE:accent,1);
+        c.tri(x+24,y+13,x+24,y+34,x+40,y+23,BLACK,1);
+        c.text(LABEL,label,x+55,y+23,19,BLACK,LEFT,width-69);
+        target(WATCH,x,y,width+9,47);
     }
 
     private void option(int id,String name,float x,float y,float w,boolean selected) {
@@ -201,7 +211,7 @@ public final class Menu {
         String move=zh?"跑动，自带加速":"Run at full speed";
         String look=zh?"转向与瞄准，方向键也可使用":"Look and aim. Arrow keys also work";
         String jump=zh?"跳跃，按住 C 或 Ctrl 滑铲":"Jump. Hold C or CTRL to slide";
-        String turn=zh?"快速转身 180 度":"Turn around instantly";
+        String turn=zh?"掉头，按住 Tab 查看地图":"Turn around / Hold TAB for the map";
         String end=zh?"立即重开，暂停时计时停止":"Restart instantly / Pause the clock";
         if (mode==0) return new String[][]{
             {"WASD",move},{"MOUSE",look},{"SPACE",jump},{"SHIFT",zh?"冲刺，穿过敌人或撞破木障":"Dash through spirits and timber gates"},
@@ -215,14 +225,14 @@ public final class Menu {
             {"LMB  /  F",zh?"开火，空手可近距离释放磁力":"Fire or pulse with the empty glove"},
             {"RMB  /  G",zh?"投掷整把武器，命中后夺取下一把":"Throw a weapon to steal another"},
             {"E",zh?"吸取掉落的装备":"Pull a dropped tool into your hand"},
-            {"Q",turn},{"R  /  ESC",end}};
+            {"Q  /  TAB",turn},{"R  /  ESC",end}};
         return new String[][]{
             {"WASD",move},{"MOUSE",look},{"SPACE / LMB",zh?"跳跃，长按可在黄边自动起跳":"Jump. Hold to leap at yellow edges"},
             {"SHIFT / RMB",zh?"消耗半格能量突进":"Burst using half a charge"},
             {"C  /  CTRL",zh?"滑过低矮的扫描门":"Slide beneath low scanners"},
             {"W",zh?"正对磁轨或跑墙加速，空格跳出":"Ride a rail or wall. SPACE to detach"},
             {"E",zh?"返回上一个计时门，时间继续":"Recover at the last gate. Clock keeps running"},
-            {"Q",turn},{"R  /  ESC",end}};
+            {"Q  /  TAB",turn},{"R  /  ESC",end}};
     }
 
     private void settings() {
@@ -281,7 +291,8 @@ public final class Menu {
         else c.text(LABEL,t("BEST","个人纪录")+"   "+(old>0?time(old):"--:--.---"),96,452,23,WHITE,LEFT,390);
         if(won&&old>0)c.text(MONO,diff(s.time()-old)+"s",708,452,22,s.time()<old?MINT:RED,RIGHT,224);
         c.text(LABEL,t("S TARGET","S 目标")+"   "+time(s.target()),96,513,22,MUTED,LEFT,475);
-        c.text(LABEL,t("ROUTE","路线复盘"),889,84,31,WHITE,LEFT,411);
+        c.text(LABEL,t("ROUTE","路线复盘"),889,84,31,WHITE,LEFT,215);
+        if(a.canReplay()) watchButton(1115,60,199,t("T   REPLAY","T   本局回放"));
         c.text(MONO,Math.round(s.player.travel)+" M",1495,87,20,theme,RIGHT,282);
         maps.draw(s,a.previous==null?null:a.previous.trace(),892,144,593,386,false,true);
         c.text(LABEL,stats(s),889,582,21,WHITE,LEFT,615);

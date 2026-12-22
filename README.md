@@ -34,9 +34,17 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | Left click or F | Fire. An empty Whiteout glove has a short-range pulse. |
 | Right click or G | Tether in Last Bell. Throw your weapon in Whiteout. |
 | E | Transform in Last Bell, retrieve a tool in Whiteout, recover at the last gate in Breakline. |
-| Tab | Hold for the Last Bell map. The clock keeps running. |
+| Tab | Hold for the course map. The clock keeps running. |
 | R · Esc | Retry or pause. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
+| T | Review the latest attempt from the results, or the best recording from course select. |
+
+## Race review
+
+Press **Space** to pause a recording. Use **A / D** to visit the previous or next split,
+**left / right** to move one second, **up / down** to change speed and **.** to advance a single simulation tick.
+Drag the timeline to review a turn. **H** hides the controls. **Esc** returns to the same menu.
+The game records up to 15 minutes per attempt. Longer runs keep their times and route ghosts.
 
 ## Project notes
 

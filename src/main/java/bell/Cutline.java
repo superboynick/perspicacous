@@ -5,6 +5,7 @@ import bell.render.SceneRenderer;
 import bell.ui.Canvas;
 import bell.ui.Hud;
 import bell.ui.Menu;
+import bell.ui.ReplayViewer;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.graphics.GL20;
 import java.nio.file.Path;
@@ -15,9 +16,10 @@ import static java.lang.Math.*;
 
 /** Desktop screens, clock and input. Course logic never reads wall time. */
 public class Cutline extends ApplicationAdapter {
-    public enum Page { HOME, COURSES, PLAY, PAUSE, SETTINGS, HELP, RESULTS, QUIT }
+    public enum Page { HOME, COURSES, PLAY, PAUSE, SETTINGS, HELP, RESULTS, REPLAY, QUIT }
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
+    public static final int WATCH=107;
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
@@ -49,6 +51,12 @@ public class Cutline extends ApplicationAdapter {
     private float saveAfter;
     private int scroll;
     private long settingsRepeat;
+    private Tape.Recorder recorder;
+    private Tape lastTape, bestTape;
+    private int bestTapeKey=-1;
+    private Page replayOrigin;
+    private int returnChoice;
+    protected ReplayViewer viewer;
 
     public Cutline(Path home,Options options,boolean silent) {
         this.home=home;
@@ -86,6 +94,7 @@ public class Cutline extends ApplicationAdapter {
         focused=on;
         if(!on){
             if(page==Page.PLAY) pausedByFocus=true;
+            if(viewer!=null) viewer.suspend();
             draggedSlider=-1;
             scroll=0;
             controls.lostFocus();
@@ -116,7 +125,9 @@ public class Cutline extends ApplicationAdapter {
             if(pressed(F11)) fullscreen();
             if(pressed(F3)) { options.showFps=!options.showFps; changed(); }
             if(pressed(L)) language();
-            if(pressed(F1) && page!=Page.QUIT && page!=Page.SETTINGS) {
+            if(page==Page.REPLAY) {
+                updateReplay(seconds);
+            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.SETTINGS) {
                 if(page==Page.HELP) back();
                 else showChild(Page.HELP);
             } else if(page==Page.PLAY) {
@@ -138,9 +149,13 @@ public class Cutline extends ApplicationAdapter {
     public void advance(double seconds,Commands commands) {
         if(page!=Page.PLAY) return;
         double used=min(.25,max(0,seconds));
-        if (seconds>used) game.skipTime(seconds-used);
+        if (seconds>used) {
+            if(recorder!=null) recorder.skip(game,seconds-used);
+            game.skipTime(seconds-used);
+        }
         accumulator+=used*Run.HZ;
         while (accumulator>=1 && !game.ended()) {
+            if(recorder!=null)recorder.capture(game,commands);
             game.step(commands);
             controls.consumed();
             accumulator-=1;
@@ -164,7 +179,9 @@ public class Cutline extends ApplicationAdapter {
         noticeTime=max(0,noticeTime-dt);
         boolean world=page==Page.PLAY||page==Page.RESULTS||page==Page.PAUSE||
                 ((page==Page.SETTINGS||page==Page.HELP)&&parent==Page.PAUSE);
-        if(world && game!=null) {
+        if(page==Page.REPLAY) {
+            renderer.draw(viewer.session(),options,null,viewer.visualSeconds());
+        } else if(world && game!=null) {
             renderer.draw(game,options,previous==null?null:previous.trace(),page==Page.PLAY?dt:0);
         } else {
             Gdx.gl.glClearColor(.04f,.04f,.08f,1);
@@ -172,6 +189,7 @@ public class Cutline extends ApplicationAdapter {
         }
         canvas.begin();
         if(page==Page.PLAY) hud.draw(this,renderer.camera,dt);
+        else if(page==Page.REPLAY)viewer.draw(this);
         else menu.draw(this);
         if(options.showFps) {
             canvas.rect(731,3,138,23,Canvas.BLACK,.84f);
@@ -182,7 +200,9 @@ public class Cutline extends ApplicationAdapter {
             canvas.centre(notice,800,109,20,Canvas.GOLD);
         }
         canvas.end();
-        sound.volume(dt,page==Page.PAUSE||page==Page.SETTINGS||page==Page.HELP||page==Page.RESULTS,focused);
+        boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.HELP||page==Page.RESULTS||
+                (page==Page.REPLAY&&viewer.paused());
+        sound.volume(dt,soft,focused);
     }
 
     public void start(int newMode,int course,boolean retry){
@@ -192,6 +212,8 @@ public class Cutline extends ApplicationAdapter {
         last[mode]=course;
         changed();
         game=Catalog.start(mode,course);
+        recorder=new Tape.Recorder();
+        lastTape=null;
         previous=scores.best(game.key());
         record=false;
         noticeTime=0;
@@ -206,6 +228,14 @@ public class Cutline extends ApplicationAdapter {
 
     public void finish() {
         record=scores.record(game);
+        lastTape=recorder==null?null:recorder.finish(game);
+        recorder=null;
+        if(record) {
+            bestTape=lastTape;
+            bestTapeKey=game.key();
+            if(lastTape!=null && scores.writable && !lastTape.save(home))
+                notify(t("Best time saved. Replay unavailable on disk.","纪录已保存，录像写入失败"));
+        }
         resultAge=0;
         if (!scores.writable) notify(t("Record held in memory only","成绩仅保存在本次运行中"));
         screen(Page.RESULTS,0);
@@ -213,6 +243,53 @@ public class Cutline extends ApplicationAdapter {
 
     public void pauseGame(){screen(Page.PAUSE,0);}
     public void resumeGame(){screen(Page.PLAY,0);newFrame=true;}
+
+    private Tape availableTape(){
+        if(page==Page.RESULTS)return lastTape;
+        if(page!=Page.COURSES)return null;
+        int key=mode*100+level;
+        if(bestTapeKey!=key){
+            bestTapeKey=key;
+            RecordBook.Best best=scores.best(key);
+            bestTape=best==null?null:Tape.load(home,key);
+            if(bestTape!=null && !bestTape.matches(best))bestTape=null;
+        }
+        return bestTape;
+    }
+
+    public boolean canReplay(){return availableTape()!=null;}
+
+    private void replay(){
+        Tape tape=availableTape();
+        if(tape==null) {
+            notify(t("No recording for this run","这次挑战没有可用的录像"));
+            return;
+        }
+        replayOrigin=page;
+        returnChoice=choice;
+        viewer=new ReplayViewer(canvas,tape,page==Page.COURSES);
+        renderer.seek(viewer.session(),options);
+        sound.stage(mode,level);
+        noticeTime=0;
+        screen(Page.REPLAY,0);
+        newFrame=true;
+    }
+
+    private void updateReplay(double seconds){
+        boolean stay=viewer.update(seconds,frame->{
+            for(Cue e:frame.events) {
+                renderer.emit(e,frame.mode);
+                sound.emit(e,frame);
+            }
+        });
+        if(!stay || !viewer.valid()){
+            if(!viewer.valid())notify(t("This replay no longer matches the course","此录像与当前关卡不兼容"));
+            viewer=null;
+            if(replayOrigin==Page.RESULTS)renderer.seek(game,options);
+            screen(replayOrigin,returnChoice);
+            newFrame=true;
+        } else if(viewer.clearEffects())renderer.seek(viewer.session(),options);
+    }
 
     protected void screen(Page next,int selected){
         if(page==Page.PLAY || next==Page.PLAY) {
@@ -305,6 +382,7 @@ public class Cutline extends ApplicationAdapter {
             if (hover>=0&&hover<count()) focusChoice(hover);
             lastX=x;lastY=y;
         }
+        if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES)) {replay();return;}
         if(pressed(R)&&(page==Page.RESULTS||page==Page.PAUSE)) {start(mode,level,true);return;}
         if(page==Page.PAUSE&&pressed(P)){resumeGame();return;}
         if(page==Page.COURSES||page==Page.HOME) {
@@ -348,6 +426,7 @@ public class Cutline extends ApplicationAdapter {
     private void activate(int id){
         sound.ui("confirm");
         if(id==BACK) {back();return;}
+        if(id==WATCH) {replay();return;}
         if(id==LANGUAGE) {language();return;}
         if(id==LEAVE) {screen(Page.QUIT,0);return;}
         if(id==OPTIONS) {showChild(Page.SETTINGS);return;}
