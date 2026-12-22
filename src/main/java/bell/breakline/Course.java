@@ -274,13 +274,13 @@ final class Course {
                     .road(94,14,123).low(94,14,91).rail(68,14,67,1).road(68,11,32);
             case 1 -> new Course(1, "Switchyard", "磁轨码头",
                     "Catch a blue rail. Jump off before the bend.", "踏上蓝色磁轨，在弯道前跳离。",
-                    21, 0x126dc0, 0xffeeb5, 0xffba37, 0xa3d6e6, 0x0854ba, 0x484581)
+                    21, 0x225ab0, 0xffddc0, 0xff8555, 0xb6c1da, 0x204a96, 0x363e79)
                     .start(54,17,189).road(54,12,161).rail(54,16,123,1)
                     .gap(87,16,103,-1).road(125,19,103).rail(125,19,66,-1)
                     .road(92,14,42).gap(52,14,42,1).rail(27,17,70,-1).low(27,17,110);
             case 2 -> new Course(2, "Sea Wall", "折潮堤",
                     "Run along the yellow wall or take the outer walk.", "贴着黄墙跑，也可选外围栈桥。",
-                    22, 0x42b4f4, 0xffebbb, 0xff6524, 0xbadcd5, 0x1455cd, 0x37558b)
+                    22, 0x008e95, 0xe9ffd8, 0xff7029, 0x7bcfc9, 0x007a86, 0x263f68)
                     .start(90,12,204).wall(90,12,173,1).road(90,12,141)
                     .road(65,11,119).wall(33,11,119,-1).low(33,11,84)
                     .gap(60,11,60,-1).wall(94,11,60,1).wall(124,11,83,-1)
@@ -302,7 +302,7 @@ final class Course {
                     .wall(143,22,90,-1).gap(143,22,52,1);
             case 5 -> new Course(5, "Eye of the Gale", "风眼尽头",
                     "Circle the harbor and climb above the rotor line.", "绕过海港，冲上风机之巅。",
-                    35, 0x1477e9, 0xffefad, 0xff7637, 0x80cbea, 0x1146c2, 0x3a477e)
+                    35, 0x130f58, 0x93edff, 0xff581f, 0x4274b3, 0x1e2a79, 0x25294f)
                     .start(47,22,237).road(47,13,200).gap(47,13,165,-1)
                     .lift(47,20,129).wall(74,20,103,-1).rail(112,25,103,-1)
                     .low(146,25,103).gap(174,25,132,1).road(174,19,169)
