@@ -70,6 +70,8 @@ Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/r
 
 **同一台电脑**　选中一关，按 **J → 回车**，P1 先跑。过关后交给 P2 按回车，追逐 P1 刚留下的幽灵。每人第一次过关就锁定成绩，失手可以按 R 重来。两人成绩显示到毫秒，相同即平局。回车再来一轮，双方交换先后。退出对决会清除本场胜场和路线，保留原来的个人纪录。
 
+双人对决直接拿屏幕上的两项成绩相减。单人复盘先用完整时间算差值，再把结果显示到毫秒。两处显示的差值有时会相差 1 毫秒。
+
 ![雪盲第四关双人对决，P2 快 3.683 秒，右侧比较两条路线](docs/images/duel.jpg)
 
 **各自用自己的电脑**　用一个小录像文件交换挑战。对方可以先看完整路线，再带着你的幽灵起跑。
@@ -170,6 +172,8 @@ With **Tab** held, **up / down** also selects a split. Click or press **Enter** 
 For free practice, pick a point on the timeline and press **B**. Look around before acting. The simulation resumes with the recorded velocity, equipment, cooldowns and opponent positions. In the last quarter second, **B** starts three seconds before the end, or at the beginning of a shorter tape. Practice never changes records or circuit time.
 
 For two people on one computer, highlight a course, press **J** and hit Enter. Take turns on the keyboard. The second player races the first player's ghost. The first successful run counts for each player. Enter swaps the order for a rematch. The local match keeps its own scores until you leave.
+
+Duels subtract the two times shown on screen. Matching milliseconds give a tie. Solo replays calculate the gap before rounding, so their displayed gap can differ by one millisecond.
 
 To race a friend on another computer, send them the exported `.ctape`. Drop a single file on the home or course screen and press **V** to race. The game checks a full playback before it offers the challenge. Imported routes stay separate from personal records. Files never leave your computer unless you share them.
 

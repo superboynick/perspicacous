@@ -1301,6 +1301,13 @@ public final class PlayerJourney extends Cutline {
             key(V);page(Page.REPLAY);
             key(END);key(R);key(COMMA);
             check(viewer.paused() && viewer.time()==0 && viewer.tickNumber()==0,"Before first tick");
+            if(world==Session.SNOW){
+                key(D);
+                check(viewer.tickNumber()==1 && viewer.session().trace.splits.size()==1,"Skipped opening hit");
+                key(PERIOD);key(A);
+                check(viewer.tickNumber()==1,"Missed previous split one tick back");
+                key(R);
+            }
             key(I);key(PERIOD);
             check(viewer.inputsVisible() && viewer.tickNumber()==1,"Inputs missing");
             saveImage("input-first-"+world);

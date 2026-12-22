@@ -83,7 +83,9 @@ public final class RaceSplits {
 
     /** Select the leg in progress rather than the one already completed. */
     public int current(double head){
-        for(int i=0;i<rows.size();i++)if(head+1e-7<rows.get(i).until())return i;
+        // A manual step lands at a double-precision tick. Split stamps use
+        // floats, so compare both sides at the same precision.
+        for(int i=0;i<rows.size();i++)if((float)head<(float)rows.get(i).until())return i;
         return rows.size()-1;
     }
 }

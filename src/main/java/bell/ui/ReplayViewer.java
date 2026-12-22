@@ -124,11 +124,16 @@ public final class ReplayViewer {
 
     private void split(int direction) {
         if(direction>0) {
-            for(Trace.Split s:tape.splits())if(s.time()>time()+.025){seek(s.time());return;}
-            seek(tape.duration());
+            // A first-tick hit is only 8 ms from the start. Count actual
+            // hits so the next jump includes it and groups same-tick hits.
+            int next=session().trace.splits.size();
+            seek(next<tape.splits().size()?tape.splits().get(next).time():tape.duration());
         } else {
+            // Use split precision when paused. During playback leave a
+            // grace period so repeated A presses can still rewind.
+            double before=paused?(float)time():time()-.18;
             double where=0;
-            for(Trace.Split s:tape.splits())if(s.time()<time()-.18)where=s.time();
+            for(Trace.Split s:tape.splits())if(s.time()<before)where=s.time();
             seek(where);
         }
     }
