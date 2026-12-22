@@ -126,6 +126,57 @@ public final class VisualChecks extends Cutline {
         System.out.println("Verified "+checks+" small-window reticles.");
     }
 
+    /** The first drone is directly ahead. Pitching past it must show a
+     * vertical arrow without leaving a false horizontal cue on either edge. */
+    private void guideDirections(){
+        int fov=options.fov,checks=0;
+        boolean guide=options.guide;
+        start(Session.SNOW,0,false);
+        int target=game.other.guideMarkers().get(0).rgb();
+        float[][] aims={{0,-1f},{0,1.1f},{1.52f,0},{-1.52f,0}};
+        String[] sides={"up","down","left","right"};
+        float[][] sample={{800,canvas.top+114},{800,canvas.bottom-264},
+                {canvas.left+55,450},{canvas.right-55,450}};
+        for(int degrees:new int[]{55,71,95}){
+            options.fov=degrees;
+            for(int i=0;i<aims.length;i++){
+                game.player.yaw=aims[i][0];
+                game.player.pitch=aims[i][1];
+                renderer.draw(game,options,null,0);
+                for(boolean visible:new boolean[]{true,false}){
+                    options.guide=visible;
+                    Gdx.gl.glClearColor(0,0,0,1);
+                    Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
+                    canvas.begin();
+                    hud.draw(this,renderer.camera,0);
+                    canvas.end();
+                    for(int j=0;j<sample.length;j++){
+                        int x=Math.round((sample[j][0]-canvas.left)*Gdx.graphics.getBackBufferWidth()/canvas.span);
+                        int y=Math.round((canvas.bottom-sample[j][1])*Gdx.graphics.getBackBufferHeight()/canvas.height);
+                        Pixmap pixels=Pixmap.createFromFrameBuffer(x-9,y-9,18,18);
+                        int lit=0;
+                        for(int u=0;u<18;u++)for(int v=0;v<18;v++){
+                            int rgb=pixels.getPixel(u,v)>>>8;
+                            if((rgb&0xfcfcfc)==(target&0xfcfcfc))lit++;
+                        }
+                        pixels.dispose();
+                        if((lit>3)!=(visible && i==j))
+                            throw new AssertionError("Arrow "+sides[j]+" looking for "+sides[i]+" fov="+degrees+
+                                    " guide="+visible+" pixels="+lit);
+                    }
+                    checks++;
+                }
+                if(output!=null && degrees==71){
+                    options.guide=true;
+                    shot("bearing-"+sides[i]);
+                }
+            }
+        }
+        options.fov=fov;
+        options.guide=guide;
+        System.out.println("Verified "+checks+" off-screen directions and guide toggles.");
+    }
+
     private void course(int m,int i) {
         options.zh=i%2==0;
         String id="race-"+m+(i+1);
@@ -166,6 +217,7 @@ public final class VisualChecks extends Cutline {
         if(complete)return;
         System.out.println("OpenGL renderer: "+Gdx.gl.glGetString(GL20.GL_RENDERER));
         smallReticles();
+        guideDirections();
         screens();
         for(int m=0;m<3;m++) for(int i=0;i<(all?Catalog.COUNTS[m]:1);i++) course(m,i);
         options.zh=true;

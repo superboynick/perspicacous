@@ -285,6 +285,43 @@ public final class PlayerJourney extends Cutline {
                 && disk.effects==0 && disk.music==100,"Persisted sliders");
     }
 
+    /** Menu navigation can overlap the next key press for several frames. */
+    private void heldMenuKeys() {
+        page(Page.HOME);
+        key(NUM_2);
+        held.add(S);pressed.add(S);frame();
+        key(ENTER);frame();page(Page.PLAY);
+        check(game.time()==0 && forward==0,"Course browsing began a backward run");
+        held.clear();frame();key(S);
+        check(game.time()>0 && forward==-1,"Released navigation key did not re-arm");
+
+        key(P);
+        held.add(S);pressed.add(S);frame();
+        key(ENTER);frame();page(Page.PLAY);
+        check(game.time()==0,"Pause selection moved during restart");
+        held.clear();frame();
+        key(P);key(UP);key(ENTER);page(Page.COURSES);
+        key(V);
+        held.add(D);pressed.add(D);frame();
+        key(V);frame();page(Page.PLAY);
+        check(game.time()==0,"Replay split key started the race");
+        held.clear();frame();
+        key(P);key(UP);key(ENTER);key(ESCAPE);page(Page.HOME);
+
+        options.keys.bind(KeyLayout.Action.PRIMARY,NUM_2);
+        held.add(NUM_2);pressed.add(NUM_2);frame();
+        key(NUM_1);frame();page(Page.PLAY);
+        check(game.time()==0,"World selection fired the remapped weapon");
+        held.add(W);pressed.add(W);held.add(G);pressed.add(G);frame();
+        Whiteout snow=(Whiteout)game.other;
+        check(forward==1 && snow.tool()==0,"Fresh W + G opening lost");
+        key(R);frame();
+        check(forward==1 && game.time()>0,"Keyboard retry interrupted held movement");
+        held.clear();frame();
+        options.keys.reset();
+        key(P);key(UP);key(ENTER);key(ESCAPE);page(Page.HOME);
+    }
+
     private void inputs() {
         key(NUM_1);
         page(Page.COURSES);
@@ -1455,6 +1492,7 @@ public final class PlayerJourney extends Cutline {
             menuTour();
             settings();
             rebindTour();
+            heldMenuKeys();
             inputs();
             focusLoss();
             results();

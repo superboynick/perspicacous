@@ -16,6 +16,14 @@ import static java.lang.Math.*;
 
 /** Race instrumentation in design pixels. All timers here are cosmetic. */
 public final class Hud {
+    /** A challenge may restrict the suggested moves without changing player input. */
+    public interface Advice {
+        String opening();
+        Aim.Hint allowed(Aim.Hint action);
+        boolean showWalkingRoute();
+        boolean watching();
+    }
+
     private final Canvas c;
     private final RouteMap map;
     private final CombatOverlay snow=new CombatOverlay();
@@ -62,21 +70,27 @@ public final class Hud {
     }
 
     public void draw(Cutline app, PerspectiveCamera camera, float dt) {
+        draw(app,camera,dt,null);
+    }
+
+    public void draw(Cutline app, PerspectiveCamera camera, float dt, Advice advice) {
         a=app;game=a.activeRun();p=game.player;
         this.camera=camera;
         zh=a.options.zh; ready=game.state()==Run.State.READY;
         panel=game.other==null ? null:game.other.panel(zh);
         accent=game.bell==null ? panel.accent() : p.powered()?RED:game.bell.open()?GOLD:ICE;
         if(game.bell!=null && p.pull>0) rope();
-        if (a.options.guide) targets();
+        if (a.options.guide && (advice==null || advice.showWalkingRoute())) targets();
         crosshair();
         timing();
         objective();
         course();
         meters();
         if(a.page==Cutline.Page.PRACTICE)practice();
-        else if(ready) launch();
-        else prompts();
+        else if(ready){
+            if(advice==null || !advice.watching())launch(advice);
+        }
+        else prompts(advice);
         if(a.tab) fullMap();
         hit=max(0,hit-dt);impact=max(0,impact-dt);damage=max(0,damage-dt);
         surge=max(0,surge-dt);locked=max(0,locked-dt);toast=max(0,toast-dt);
@@ -168,7 +182,7 @@ public final class Hud {
 
     private void practice(){
         if(!a.waitingForPractice() && !a.practiceDone()){
-            prompts();
+            prompts(null);
             return;
         }
         float y=c.bottom-181;
@@ -233,7 +247,7 @@ public final class Hud {
         };
     }
 
-    private void launch(){
+    private void launch(Advice advice){
         float y=c.bottom-175;
         c.slash(473,y,637,48,10,BLACK,.94f);
         c.slash(485,y+7,67,34,7,accent,1);
@@ -244,19 +258,22 @@ public final class Hud {
             case SNOW -> t("WASD  Run    LMB  Fire    RMB  Throw    E  Catch","WASD  跑动    左键  开火    右键  投掷    E  磁吸");
             default -> panel.hint();
         };
-        boolean opening=firstMoves && a.options.guide;
-        String line=opening?firstMove():a.options.keys.hint(keys,zh);
-        float width=opening?min(800,max(584,c.measure(LABEL,line,17)+29)):584;
+        String opening=advice==null?null:advice.opening();
+        if(opening==null && firstMoves && a.options.guide)opening=firstMove();
+        String line=opening!=null?opening:a.options.keys.hint(keys,zh);
+        float width=opening!=null?min(800,max(584,c.measure(LABEL,line,17)+29)):584;
         c.slash(785-width*.5f,y+48,width,39,8,accent,1);
         c.text(LABEL,line,790,y+67,17,BLACK,MID,width-29);
         c.slash(624,y+91,326,27,6,BLACK,.81f);
         c.centre(t("Move to start    /    F1  Controls","行动后开始计时    /    F1  操作说明"),790,y+104,14,WHITE);
     }
 
-    private void prompts() {
+    private void prompts(Advice advice) {
         if(game.bell==null) {
             if(!a.options.guide)return;
             String opening=game.other instanceof Breakline b?gateHint(b):null;
+            if(firstMoves && game.other instanceof Whiteout w)
+                opening=w.secondThrow(zh,a.options.keys.label(RUN_FORWARD),a.options.keys.label(SECONDARY));
             if(opening!=null)hint(opening,accent,c.bottom-66);
             else if(!panel.hint().isBlank())hint(a.options.keys.hint(panel.hint(),zh),accent,c.bottom-66);
             return;
@@ -264,21 +281,26 @@ public final class Hud {
         Run g=game.bell;
         if(toast>0) {
             String text=switch(last){
-                case EXIT -> t("SEALS DOWN   /   FIND THE GOLD BELL","封印已破   /   奔向金色钟门");
+                // The last seal can both fill the meter and unlock the exit on the same tick.
+                case EXIT -> p.charge>=1 && !p.powered() && a.options.guide ?
+                        a.options.keys.label(SPECIAL)+t("   TRANSFORM   /   RUSH THE GOLD BELL","   化魔   /   奔向金色钟门"):
+                        t("SEALS DOWN   /   FIND THE GOLD BELL","封印已破   /   奔向金色钟门");
                 case CHARGED -> a.options.keys.hint(t("E    /    BECOME THE DEMON","按 E   /   化魔"),zh);
                 case DEMON -> t("DEMON    /    DASH THROUGH SPIRITS","化魔   /   冲穿幽灵");
                 default -> hunterWarning(g);
             };
-            if(text!=null)hint(text,last==Cue.Kind.EXIT?GOLD:0xff6640,151);
+            int color=last==Cue.Kind.EXIT?GOLD:last==Cue.Kind.HUNT && canHunt()?MINT:0xff6640;
+            if(text!=null)hint(text,color,151);
         }
         if(g.chain>=2 && g.chainTimer>0) {
             c.slash(c.left+32,c.top+167,118,31,7,BLACK,.87f);
             c.centre(g.chain+t("x   CHAIN"," 连击"),c.left+93,c.top+182,16,GOLD);
         }
-        if(!a.options.guide) return;
+        if(!a.options.guide || advice!=null && advice.watching())return;
         if(g.lockedTimer>0 || locked>0) hint(t("Break every seal before entering","先击破全部青色封印"),GOLD,c.bottom-65);
         else {
             Aim.Hint action=Aim.hint(g);
+            if(advice!=null)action=advice.allowed(action);
             String s=switch(action){
                 case HOOK -> t("RMB   Hook","右键  钩索");
                 case BREAK_OR_HOOK -> t("LMB   Break     RMB   Hook","左键  击破     右键  钩索");
@@ -289,6 +311,9 @@ public final class Hud {
             if(s!=null) hint(a.options.keys.hint(s,zh),action==Aim.Hint.JUMP?GOLD:accent,523);
         }
     }
+
+    // Leave time to close the gap on the ground before the transformation ends.
+    private boolean canHunt(){return p.demon>=1.15f && p.y<2.3f;}
 
     /** Close threats can pass behind the player during a single slide.
      * Follow the current bearing while the warning is on screen. */
@@ -312,7 +337,7 @@ public final class Hud {
                 t("HUNTER   /   REAR LEFT","追猎者在左后方");
         if(abs(angle)>PI*.3)return right?t("HUNTER ON YOUR RIGHT","追猎者在右侧"):
                 t("HUNTER ON YOUR LEFT","追猎者在左侧");
-        return t("HUNTER AHEAD","追猎者在前方");
+        return canHunt()?t("RAM THE HUNTER AHEAD","向前撞碎追猎者"):t("HUNTER AHEAD","追猎者在前方");
     }
 
     private void hint(String text,int color,float y){
@@ -505,6 +530,15 @@ public final class Hud {
             // takes over. An arrow to the gate centre can point the other way.
             if(game.mode==PORT && front && py<c.top+98 && p.dist(x,z)<6 && abs(angle)<PI*.5)return;
             if(front && abs(angle)<.36 && p.dist(x,z)<10) return;
+            // Looking above or below a target should never tell the player to turn right.
+            if(front && px>=c.left+53 && px<=c.right-53){
+                boolean up=py<c.top+98;
+                float u=max(c.left+345,min(c.right-345,px));
+                float v=up?c.top+114:c.bottom-(ready?264:210);
+                verticalArrow(u,v,17,up,BLACK);
+                verticalArrow(u,v,11,up,color);
+                return;
+            }
             float line=right?c.right-55:c.left+55;
             c.arrow(line,450,17,right,BLACK);
             c.arrow(line,450,11,right,color);
@@ -523,5 +557,11 @@ public final class Hud {
             c.slash(px-26,py-34,48,20,4,BLACK,.8f);
             c.text(LABEL,round(p.dist(x,z))+" M",px,py-24,12,color,MID,43);
         }
+    }
+
+    private void verticalArrow(float x,float y,float r,boolean up,int color){
+        float sign=up?-1:1;
+        c.quad(x-r,y-r*sign,x-r,y,x,y+r*sign,x,y,color,1);
+        c.quad(x+r,y-r*sign,x+r,y,x,y+r*sign,x,y,color,1);
     }
 }
