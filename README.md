@@ -2,9 +2,23 @@
 
 **[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · [离线影片对比包 / All films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)
 
-解压整个文件夹，双击 **CUTLINE.exe**。已附带 Java。首次推荐按 **2 → 1** 进入雪盲，左键瞄准第一架无人机开火。按 **F1** 看操作，**R** 重试，**L** 切换语言。在选关页按 **V** 观看 S 级示范，再按 **V** 和示范幽灵竞速。
+解压整个文件夹，双击 **CUTLINE.exe**。已附带 Java。按 **2 → 1** 进入雪盲，等左上出现零计时，保持朝向，按住 **W + G** 投枪、接枪、翻过横木。按 **F1** 看操作，**R** 重试，**L** 切换语言。在选关页按 **V** 观看 S 级示范，再按 **V** 和示范幽灵竞速。
 
-Extract the whole folder and double-click **CUTLINE.exe**. Java is included. Keep the app and runtime folders beside the game. Start with **2 → 1** for Whiteout. Press **F1** for help, **R** to retry and **L** for English or Chinese. Press **V** in course select to watch an S-rank demonstration, then **V** again to race it.
+Extract the whole folder and double-click **CUTLINE.exe**. Java is included. Keep the app and runtime folders beside the game. Start with **2 → 1** for Whiteout. Wait for the timer, leave the mouse still and hold **W + G** to throw, catch and vault. Press **F1** for help, **R** to retry and **L** for English or Chinese. Press **V** in course select to watch an S-rank demonstration, then **V** again to race it.
+
+[35 秒上手视频 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [开局图解 / Openings](https://github.com/superboynick/perspicacous/blob/main/docs/START.md)
+
+## 迷宫工坊 / Maze Workshop
+
+双击 **Workshop.exe**，按 **J → 1 → 回车** 把钥匙孔载入当前槽位。再按回车试跑。看到计时器后，保持开局朝向，按住 **Shift 和 F**。第一枪打碎木障，第二枪穿过钟门打碎封印。成功后按 **X** 导出地图和整条录像，按 **O** 打开文件夹。
+
+把 `Challenges` 中的任意 `.mazerun` 拖到编辑器。确认槽位后按 **I** 复盘，按 **B** 接手练习，或按 **G** 从起点追逐对手。退格键回编辑器，**Z** 撤销修改。
+
+Launch **Workshop.exe** to edit a maze. Use **J** to open the three challenges. Try **1 → Enter → Enter** and hold **Shift + F** after the timer appears. Drop any included `.mazerun` into the editor, confirm, and press **I** to inspect the route. **B** lets you take over and **G** races the ghost. At the finish, **X** saves your challenge and **O** opens its folder.
+
+[三封挑战书 / Three challenges](Challenges/README.md) · [八条键盘路线 / Eight runs](Challenges/Routes.md) · [工坊指南 / Workshop](https://github.com/superboynick/perspicacous/blob/main/docs/WORKSHOP.md)
+
+## 与朋友竞速 / Racing together
 
 两人共用一台电脑时，选中一关按 **J**，再按回车。P1 完成后把键鼠交给 P2，按回车追逐 P1 的幽灵。再赛时交换顺序。
 
@@ -16,4 +30,4 @@ In a replay, press **I** to see inputs, then use `[` and `]` to move between act
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/61ae786893da01dd25e455c76007dcd82a5564d2) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/b4ef3ed23025391cc74a55940e5b807f25cfcd4f) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
