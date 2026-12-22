@@ -9,14 +9,17 @@ import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.Disposable;
 import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 import static java.lang.Math.*;
 
 /** Short effects are kept resident. Only the current music loop is streamed. */
 public final class Soundtrack implements Disposable {
     private final Map<String,Sound> sounds = new HashMap<>();
+    private final Set<Sound> played = new HashSet<>();
     private final Random random = new Random();
     private final Options options;
     private boolean enabled;
@@ -76,18 +79,31 @@ public final class Soundtrack implements Disposable {
     }
 
     public void volume(float dt,boolean soft,boolean focused) {
+        if(!focused || options.effects<=0) stopEffects();
         if(music==null) return;
         float target=focused?(soft?.29f:.70f)*options.music*.01f:0;
         musicMix+=(target-musicMix)*(1-(float)exp(-7*dt));
         music.setVolume(musicMix);
     }
 
-    public void ui(String id) { play(id,id.equals("ui")?.34f:.46f,1,0); }
+    /** A Sound can have several overlapping voices. Stop all instances of
+     * each effect used since the last transition, leaving the music in place. */
+    public void stopEffects() {
+        if(played.isEmpty()) return;
+        for(Sound s:played) s.stop();
+        played.clear();
+    }
+
+    public void ui(String id) {
+        if(id.equals("ready") || id.equals("restart")) stopEffects();
+        play(id,id.equals("ui")?.34f:.46f,1,0);
+    }
 
     private void play(String id,float gain,float pitch,float pan) {
         Sound s=sounds.get(id);
-        if(s!=null && enabled && options.effects>0)
-            s.play(gain*options.effects*.01f,pitch,pan);
+        if(s==null || !enabled || options.effects<=0) return;
+        long voice=s.play(gain*options.effects*.01f,pitch,pan);
+        if(voice>=0) played.add(s);
     }
 
     /** Shared by the desktop sound device and the offline movie exporter. */
@@ -137,6 +153,7 @@ public final class Soundtrack implements Disposable {
     @Override public void dispose() {
         if (music!=null) music.dispose();
         for(Sound s:sounds.values()) s.dispose();
+        played.clear();
         sounds.clear();
     }
 }

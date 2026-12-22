@@ -129,6 +129,7 @@ public class Cutline extends ApplicationAdapter {
     public void focus(boolean on) {
         focused=on;
         if(!on){
+            if(sound!=null)sound.stopEffects();
             if(page==Page.PLAY) pausedByFocus=true;
             if(page==Page.PRACTICE)waiting=true;
             if(viewer!=null) viewer.suspend();
@@ -356,7 +357,7 @@ public class Cutline extends ApplicationAdapter {
         start(mode,level,true,benchmark!=null);
     }
 
-    public void pauseGame(){screen(Page.PAUSE,0);}
+    public void pauseGame(){sound.stopEffects();screen(Page.PAUSE,0);}
     public void resumeGame(){screen(Page.PLAY,0);newFrame=true;}
 
     private Tape availableTape(){
@@ -406,6 +407,7 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void watch(Tape tape,boolean guide,boolean shared){
+        sound.stopEffects();
         replayOrigin=page;
         returnChoice=choice;
         viewer=new ReplayViewer(canvas,tape,page==Page.COURSES && !guide && !shared,guide,shared);
@@ -426,6 +428,7 @@ public class Cutline extends ApplicationAdapter {
     private void shareRace(){
         Path folder=home.resolve("races");
         viewer.suspend();
+        sound.stopEffects();
         try {
             if(viewer.exported()) openRaceFolder(folder);
             else {
@@ -448,6 +451,7 @@ public class Cutline extends ApplicationAdapter {
             start(tape.mode(),tape.index(),false,true);
             return;
         }
+        boolean wasPlaying=!viewer.paused();
         boolean stay=viewer.update(seconds,frame->{
             for(Cue e:frame.events) {
                 renderer.emit(e,frame.mode);
@@ -455,12 +459,16 @@ public class Cutline extends ApplicationAdapter {
             }
         });
         if(!stay || !viewer.valid()){
+            sound.stopEffects();
             if(!viewer.valid())notify(t("This replay no longer matches the course","此录像与当前关卡不兼容"));
             viewer=null;
             if(replayOrigin==Page.RESULTS || replayOrigin==Page.CIRCUIT)renderer.seek(game,options);
             screen(replayOrigin,returnChoice);
             newFrame=true;
-        } else if(viewer.clearEffects())renderer.seek(viewer.session(),options);
+        } else if(viewer.clearEffects()){
+            sound.stopEffects();
+            renderer.seek(viewer.session(),options);
+        } else if(wasPlaying && viewer.paused() && !viewer.session().ended())sound.stopEffects();
     }
 
     /** Practice borrows the camera and controls. The original session,
@@ -478,6 +486,7 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void restartPractice(){
+        sound.stopEffects();
         practiceRun=practice.restart();
         renderer.seek(practiceRun,options);
         noticeTime=0;
@@ -489,6 +498,7 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void returnToReplay(){
+        sound.stopEffects();
         practice=null;
         practiceRun=null;
         practiceGhost=null;

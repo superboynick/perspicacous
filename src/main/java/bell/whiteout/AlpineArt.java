@@ -81,14 +81,63 @@ final class AlpineArt {
         }
         m.glow(0);
         for (Magnet.Tool item : game.magnet.tools) tool(item);
+        m.glow(1);
         for (Magnet.Stripe ray : game.magnet.beams) {
-            float w=.035f*min(1,ray.life*26);
-            m.glow(1);
-            m.rod(ray.x,ray.y,ray.z,ray.tx,ray.ty,ray.tz,w*.45f,w,4,ray.rgb);
+            float age=1-ray.life/.075f;
+            float fade=min(1,ray.life*26);
+            tracer(ray.x,ray.y,ray.z,ray.tx,ray.ty,ray.tz,
+                    fade*.024f,fade*.054f,ray.rgb,.47f*age*age);
         }
         m.glow(0);
         flurry(time);
         m.mat(PLAIN);
+    }
+
+    /** Sprinting can overtake the muzzle before a tracer expires. Clip either
+     * end against the current view, including a link between two targets. */
+    private void tracer(float x,float y,float z,float tx,float ty,float tz,
+                        float r0,float r1,int color,float pull) {
+        float fx=p.fx(),fy=p.fy(),fz=p.fz();
+        float a=(x-p.x)*fx+(y-p.eyeY())*fy+(z-p.z)*fz;
+        float b=(tx-p.x)*fx+(ty-p.eyeY())*fy+(tz-p.z)*fz;
+        float near=1.12f;
+        if (a<=near && b<=near) return;
+        float from=a<near ? (near-a)/(b-a) : 0;
+        float to=b<near ? (a-near)/(a-b) : 1;
+        // Pull the tail into the impact while preserving distant arc links.
+        if (a<2.5f) from=max(from,pull*min(1,2.5f-a));
+        if (to<=from) return;
+        float dx=tx-x, dy=ty-y, dz=tz-z;
+        x+=dx*from; y+=dy*from; z+=dz*from;
+        dx*=to-from; dy*=to-from; dz*=to-from;
+        float d0=a+(b-a)*from, d1=a+(b-a)*to;
+        r0=min(r0,.007f*d0);
+        r1=min(r1,.006f*d1);
+        // Project onto the plane one metre ahead. If the line crosses the
+        // crosshair, map the two intersections back to the original segment.
+        float ax=(x-p.x)/d0-fx, ay=(y-p.eyeY())/d0-fy, az=(z-p.z)/d0-fz;
+        float u=(x+dx-p.x)/d1-fx-ax, v=(y+dy-p.eyeY())/d1-fy-ay, w=(z+dz-p.z)/d1-fz-az;
+        float len=u*u+v*v+w*w;
+        float along=-(ax*u+ay*v+az*w);
+        float gap=ax*ax+ay*ay+az*az-.024f*.024f;
+        float overlap=along*along-len*gap;
+        if (len<.0000001f && gap<0) return;
+        if (overlap>0 && len>=.0000001f) {
+            float half=(float)sqrt(overlap);
+            float lo=(along-half)/len, hi=(along+half)/len;
+            if (hi>0 && lo<1) {
+                if (lo>0) {
+                    float t=lo*d0/(d1+(d0-d1)*lo);
+                    m.rod(x,y,z,x+dx*t,y+dy*t,z+dz*t,r0,0,4,color);
+                }
+                if (hi<1) {
+                    float t=hi*d0/(d1+(d0-d1)*hi);
+                    m.rod(x+dx*t,y+dy*t,z+dz*t,x+dx,y+dy,z+dz,0,r1,4,color);
+                }
+                return;
+            }
+        }
+        m.rod(x,y,z,x+dx,y+dy,z+dz,r0,r1,4,color);
     }
 
     private void flurry(float t) {
@@ -133,7 +182,9 @@ final class AlpineArt {
         m.push();
         m.translate(item.x,item.y,item.z);
         if (item.thrown || item.returning) {
-            float scale=min(1,.35f+(range-.94f)*.55f);
+            // A point-blank catch should fit inside the open burst.
+            float scale=item.returning ? min(1,(range-.94f)*.23f)
+                                       : min(1,.35f+(range-.94f)*.55f);
             m.scale(scale,scale,scale);
         }
         m.rotateY(item.age*(item.thrown ? 880 : 116));
@@ -187,16 +238,9 @@ final class AlpineArt {
             // Targeting ribbon stops where the hostile shot would hit cover.
             float f=v.ray(d.x,d.y,d.z,d.aimX,d.aimY,d.aimZ);
             float dx=(d.aimX-d.x)*f, dy=(d.aimY-d.y)*f, dz=(d.aimZ-d.z)*f;
-            // Stop the ribbon just outside the camera, even when sliding
-            // through a frozen lock. The shot itself still travels normally.
-            float px=p.x-d.x, py=p.eyeY()-d.y, pz=p.z-d.z;
-            float length=max(.001f,dx*dx+dy*dy+dz*dz);
-            float t=(px*dx+py*dy+pz*dz)/length;
-            float r=.87f*.87f-(px*px+py*py+pz*pz-length*t*t);
-            float end=r>0 && t>0 ? min(1,max(0,t-(float)sqrt(r/length))) : 1;
             m.glow(.98f);
-            m.rod(d.x,d.y,d.z,d.x+dx*end,d.y+dy*end,d.z+dz*end,.029f+wind*.038f,.009f,4,
-                    wind>.74f ? 0xffbf35 : LENS);
+            tracer(d.x,d.y,d.z,d.x+dx,d.y+dy,d.z+dz,.029f+wind*.038f,.019f,
+                    wind>.74f ? 0xffbf35 : LENS,0);
             m.glow(0);
         }
         m.push();
@@ -226,7 +270,7 @@ final class AlpineArt {
                 m.tri(.71f,.06f,.15f,.39f,-.65f,.31f,.27f,-.21f,.51f,red);
                 m.rod(.15f,.24f,.13f,.55f,.84f,-.34f,.15f,.042f,5,INK);
                 if (ram) spikeWing(red,wind);
-                else rotorWing(red,heavy,d.hp,time,wind);
+                else rotorWing(red,d,time,wind);
                 m.glow(.48f);
                 m.pop();
             }
@@ -253,7 +297,7 @@ final class AlpineArt {
         m.rod(.78f,-.17f,.29f,.72f,-.23f,.63f,.051f,.03f,5,LENS);
     }
 
-    private void rotorWing(int red,boolean heavy,int hp,float t,float wind) {
+    private void rotorWing(int red,Drone d,float t,float wind) {
         m.rod(.32f,.11f,-.14f,1.16f,.25f,-.19f,.22f,.13f,6,RIM);
         m.box(.89f,.18f,-.12f,.77f,.22f,.31f,red);
         m.push(); m.translate(1.05f,.26f,-.13f);
@@ -272,23 +316,43 @@ final class AlpineArt {
         m.rod(.35f,.13f,.28f,.49f,.14f,.10f,.05f,.046f,5,WHITE);
         m.pop();
         m.glow(.48f);
-        if (heavy && hp==2) {
-            m.push(); m.translate(.88f,-.26f,.33f); m.rotateZ(-18+wind*19);
-            m.box(0,0,0,.64f,.93f,.32f,INK);
-            m.box(0,0,.14f,.58f,.83f,.11f,red);
-            m.box(0,0,.23f,.43f,.10f,.063f,WHITE);
-            m.box(0,0,.24f,.11f,.43f,.061f,WHITE);
-            m.pop();
-        }
-        if (heavy) {
+        if (d.type==3) {
+            if (d.hp==2 || d.flash>0) shield(d.hp==2 ? 0 : 1-d.flash/.115f,wind);
             m.rod(.34f,-.43f,.12f,.34f,-.49f,.88f,.16f,.13f,6,INK);
             m.glow(.88f); m.rod(.34f,-.49f,.86f,.34f,-.49f,.905f,.11f,.11f,6,LENS);
         }
     }
     private static final int STEEL_GRAY=0x829cb8;
 
+    /** Paired, pointed guards. The first light hit sheds both plates. */
+    private void shield(float broken,float wind) {
+        m.push();
+        m.translate(.91f+broken*.88f,-.24f-broken*broken*.72f,.36f-broken*.3f);
+        m.rotateZ(-9+wind*10-broken*81);
+        m.rotateY(6+broken*93);
+        float size=1-broken*broken;
+        m.scale(size,size,size);
+        m.box(0,.08f,0,.81f,.69f,.27f,BLACK);
+        m.tri(-.405f,-.26f,.135f,0,-.60f,.135f,.405f,-.26f,.135f,BLACK);
+        m.quad(-.405f,-.26f,.135f,0,-.60f,.135f,0,-.60f,-.135f,-.405f,-.26f,-.135f,INK);
+        m.quad(.405f,-.26f,.135f,0,-.60f,.135f,0,-.60f,-.135f,.405f,-.26f,-.135f,INK);
+        m.tri(-.405f,-.26f,-.135f,0,-.60f,-.135f,.405f,-.26f,-.135f,INK);
+        m.glow(.78f);
+        m.quad(-.35f,.37f,.14f,.35f,.37f,.14f,.35f,-.22f,.18f,-.35f,-.22f,.18f,RED);
+        m.tri(-.35f,-.22f,.18f,.35f,-.22f,.18f,0,-.51f,.24f,ORANGE);
+        m.quad(-.34f,.25f,.16f,.34f,.25f,.16f,.34f,-.16f,.19f,-.34f,-.16f,.19f,INK);
+        m.glow(1);
+        for (int i=0;i<2;i++) {
+            float x=-.31f+.285f*i;
+            m.quad(x,-.15f,.20f,x+.17f,-.15f,.20f,x+.335f,.24f,.17f,x+.165f,.24f,.17f,0xffcf24);
+        }
+        m.glow(.48f);
+        m.pop();
+    }
+
     private void shatter(Drone d) {
         float age=.37f-d.crash;
+        if (age<.105f) burst(d,age/.105f);
         float scale=d.crash/.37f;
         for (int i=0;i<9;i++) {
             float a=2.41f*i+d.id;
@@ -296,7 +360,7 @@ final class AlpineArt {
             float x=d.x+(float)cos(a)*r, y=d.y+age*(i-2)-age*age*16, z=d.z+(float)sin(a)*r;
             float dist=(float)hypot(p.dist(x,z),p.eyeY()-y);
             if (dist<.74f) continue;
-            float size=scale*min(1,1.4f*(dist-.74f));
+            float size=scale*min(1,min(.080f*dist,1.4f*(dist-.74f)));
             m.push();
             m.translate(x,y,z);
             m.rotateY(age*460); m.rotateZ(age*1120f);
@@ -304,5 +368,48 @@ final class AlpineArt {
             m.rod(0,-.16f,0,0,.37f,0,.24f,.032f,4,i%2==0 ? RED : INK);
             m.pop();
         }
+    }
+
+    /** A short, open fan of hot fragments. Limit its angular size during
+     * a close dash and leave a clear centre for the next shot. */
+    private void burst(Drone d,float age) {
+        float dx=d.x-p.x, dy=d.y-p.eyeY(), dz=d.z-p.z;
+        float depth=dx*p.fx()+dy*p.fy()+dz*p.fz();
+        if (depth<=1.1f) return;
+        float size=min(1.22f,.090f*depth)*min(1,(depth-1.1f)*1.5f);
+        float c=(float)cos(p.yaw), s=(float)sin(p.yaw);
+        float x=-(dx*c+dz*s)/size;
+        float y=-(dy*(float)cos(p.pitch)+(dz*c-dx*s)*p.fy())/size;
+        float clear=(.021f*depth+.06f)/size;
+        float spread=min(1,.50f+age*2.1f);
+        float start=.43f+.78f*age;
+        m.push();
+        m.translate(d.x,d.y,d.z);
+        m.rotateY((float)toDegrees(-p.yaw));
+        m.rotateX((float)toDegrees(p.pitch));
+        m.scale(size,size,size);
+        float angle=d.id*61+age*8;
+        m.rotateZ(angle);
+        m.glow(1);
+        for (int i=0;i<9;i++) {
+            float step=i%2==0 ? 33 : 48;
+            m.rotateZ(step);
+            angle+=step;
+            float length=(i%3==0 ? 1.52f : i%3==1 ? .89f : 1.13f)*spread*(1-age*age);
+            float tip=start+length;
+            // Thin only the blades passing directly beneath the reticle.
+            float u=(float)cos(toRadians(angle)),v=(float)sin(toRadians(angle));
+            float along=max(start,min(tip,x*u+y*v));
+            float width=min(.19f,(float)hypot(x-along*u,y-along*v)-clear)*(1-age*age);
+            if (width<.014f) continue;
+            float z=i%2==0 ? -.26f : .32f;
+            float bend=width*.64f;
+            m.tri(start,0,0, start+.31f*length,-width,z*.25f,tip,bend,z,ORANGE);
+            m.tri(start,0,0,tip,bend,z,start+.43f*length,width,z*.38f,0xffbf25);
+            if (i%3!=1) m.tri(start,-width*.12f,.014f, start+length*.83f,bend*.83f,z*.83f+.014f,
+                    start+.39f*length,width*.68f,z*.39f+.014f,0xfff3cb);
+        }
+        m.glow(0);
+        m.pop();
     }
 }
