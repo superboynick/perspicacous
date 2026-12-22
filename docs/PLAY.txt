@@ -28,6 +28,11 @@ CUTLINE     /     WINDOWS x64
 按 T 回看刚结束的一局，也可以在选关时回放个人最佳。录像上限为每局 15 分钟。
 回放中用空格暂停，左右键快退快进一秒，A 和 D 跳分段，上下键变速，H 隐藏界面。
 
+离线挑战同学时，打开自己通关的一局回放，按 X 导出，按 O 打开文件夹。
+把生成的 .ctape 文件交给同学，拖到对方的游戏主界面或选关页。全屏时可先按 F11。
+按 V 开始竞速，R 重试。导入和观看录像都不会改写个人纪录。
+录像保存在用户目录下的 .cutline\races，里面是游戏输入和计时数据。游戏不会自动上传。
+
 画面有卡顿时可先把渲染精度调低。可以在设置里关闭镜头动感、路线引导和最佳幽灵。
 游戏内可以随时按 Esc 暂停。移动画面让你不舒服时，请停下来休息。
 
@@ -65,6 +70,12 @@ Demonstrations never set your personal records.
 Press T to review an attempt or watch your personal best from course select.
 Recordings last up to 15 minutes. Space pauses playback. Left and right seek by
 one second. A and D jump between splits. Up and down change speed. H hides the UI.
+
+Open a replay of your own completed run. Press X to export and O to open the folder.
+Give the .ctape to a friend. Drop the file on the home or course screen, then press
+V to race it. Use F11 to leave fullscreen first if needed. Press R to try again.
+Shared races live in %USERPROFILE%\.cutline\races. There is no automatic upload.
+Watching another player's recording never replaces your personal best.
 
 Turn down render scale if the game stutters. Camera motion, navigation hints and
 personal-best ghosts can all be turned off. Pause and take a break if you feel unwell.

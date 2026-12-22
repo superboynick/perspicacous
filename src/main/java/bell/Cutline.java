@@ -9,6 +9,9 @@ import bell.ui.Menu;
 import bell.ui.ReplayViewer;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.graphics.GL20;
+import java.awt.Desktop;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import static com.badlogic.gdx.Input.Keys.*;
@@ -70,6 +73,10 @@ public class Cutline extends ApplicationAdapter {
     private Page replayOrigin;
     private int returnChoice;
     protected ReplayViewer viewer;
+    private String droppedTape;
+    private RaceExchange.Rival rival;
+
+    public boolean racingRival(){return rival!=null && benchmark==rival.best();}
 
     public Cutline(Path home,Options options,boolean silent) {
         this.home=home;
@@ -151,6 +158,8 @@ public class Cutline extends ApplicationAdapter {
         if (pausedByFocus){
             pausedByFocus=false;
             if(page==Page.PLAY) pauseGame();
+        } else if(droppedTape!=null && (page==Page.HOME || page==Page.COURSES)) {
+            loadSharedRace();
         } else if (focused && page==Page.KEYS && listening) {
             captureBinding();
         } else if (focused) {
@@ -264,7 +273,8 @@ public class Cutline extends ApplicationAdapter {
         recorder=new Tape.Recorder();
         lastTape=null;
         previous=scores.best(game.key());
-        benchmark=challenge?GuideRuns.best(mode,level):null;
+        if(!challenge || rival!=null && rival.tape().key()!=game.key())rival=null;
+        benchmark=rival!=null?rival.best():challenge?GuideRuns.best(mode,level):null;
         record=false;
         noticeTime=0;
         accumulator=0;
@@ -337,20 +347,71 @@ public class Cutline extends ApplicationAdapter {
             notify(guide?t("Guide unavailable","示范路线不可用"):t("No recording for this run","这次挑战没有可用的录像"));
             return;
         }
+        watch(tape,guide,false);
+    }
+
+    /** Defer file I/O to the render thread after the window is ready. */
+    void filesDropped(String[] files){
+        if(page!=Page.HOME && page!=Page.COURSES){
+            notify(t("Drop a race on the home or course screen","请在主界面或选关页拖入录像"));
+            return;
+        }
+        droppedTape=files.length==1 && files[0]!=null?files[0]:"";
+    }
+
+    private void loadSharedRace(){
+        String path=droppedTape;
+        droppedTape=null;
+        try {
+            rival=RaceExchange.read(Path.of(path));
+        } catch(IOException|IllegalArgumentException|SecurityException ex){
+            notify(t("Choose one valid .ctape from a finished race","请拖入一份完整有效的 .ctape 通关录像"));
+            return;
+        }
+        watch(rival.tape(),false,true);
+        if(!focused)viewer.suspend();
+    }
+
+    private void watch(Tape tape,boolean guide,boolean shared){
         replayOrigin=page;
         returnChoice=choice;
-        viewer=new ReplayViewer(canvas,tape,page==Page.COURSES && !guide,guide);
+        viewer=new ReplayViewer(canvas,tape,page==Page.COURSES && !guide && !shared,guide,shared);
         renderer.seek(viewer.session(),options);
-        sound.stage(mode,level);
+        sound.stage(tape.mode(),tape.index());
         noticeTime=0;
         screen(Page.REPLAY,0);
         newFrame=true;
     }
 
+    protected void openRaceFolder(Path directory) throws IOException {
+        if(!Files.isDirectory(directory) || !Desktop.isDesktopSupported()
+                || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN))
+            throw new IOException("Folder unavailable");
+        Desktop.getDesktop().open(directory.toFile());
+    }
+
+    private void shareRace(){
+        Path folder=home.resolve("races");
+        viewer.suspend();
+        try {
+            if(viewer.exported()) openRaceFolder(folder);
+            else {
+                Path file=RaceExchange.export(viewer.recording(),folder);
+                viewer.markExported(file.getFileName().toString());
+            }
+        } catch(IOException|IllegalArgumentException|SecurityException|UnsupportedOperationException ex) {
+            notify(viewer.exported()?t("Open ~/.cutline/races in your file manager","请在用户目录中打开 .cutline/races"):
+                    t("Could not export this race","无法导出本次挑战"));
+        }
+        newFrame=true;
+    }
+
     private void updateReplay(double seconds){
+        if(viewer.shareRequested()){shareRace();return;}
         if(viewer.challengeRequested()){
+            Tape tape=viewer.recording();
             viewer=null;
-            start(mode,level,false,true);
+            start(tape.mode(),tape.index(),false,true);
             return;
         }
         boolean stay=viewer.update(seconds,frame->{
@@ -376,7 +437,7 @@ public class Cutline extends ApplicationAdapter {
             captureMouse(next==Page.PLAY);
         }
         page=next;choice=selected;hover=-1;age=0;
-        if(next==Page.COURSES || next==Page.HOME)benchmark=null;
+        if(next==Page.COURSES || next==Page.HOME){benchmark=null;rival=null;}
         tab=false;scroll=0;draggedSlider=-1;
         lastX=Gdx.input.getX();lastY=Gdx.input.getY();
         if(menu!=null) menu.clear();
@@ -616,7 +677,7 @@ public class Cutline extends ApplicationAdapter {
                 if(game.state()==Run.State.LOST) { if(id==0)retry();else leaveCourse(); }
                 else if(id==0) {
                     if(circuit!=null)circuit.finishLeg(game);
-                    if(level+1<Catalog.COUNTS[mode]) start(mode,level+1,false,benchmark!=null);
+                    if(level+1<Catalog.COUNTS[mode]) start(mode,level+1,false,benchmark!=null&&!racingRival());
                     else screen(Page.HOME,mode);
                 } else if(id==1) retry();
                 else leaveCourse();

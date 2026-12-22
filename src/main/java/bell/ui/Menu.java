@@ -111,6 +111,7 @@ public final class Menu {
         c.text(MONO,"1   2   3",54,837,15,0xe8edf2,LEFT,0);
         for(int i=0;i<3;i++)target(i,35+52*i,812,49,48);
         c.label(t("PICK A WORLD","选择世界"),196,836,19,MUTED);
+        c.text(LABEL,t("Drop a .ctape file here to race a friend","拖入 .ctape 录像，挑战好友的路线"),801,837,18,MUTED,MID,684);
         c.text(LABEL,t("ENTER  /  SELECT","回车  /  进入"),1532,837,23,accent,RIGHT,320);
         c.arrow(1552,837,10,true,accent);
         target(a.choice,1320,809,260,53);
@@ -427,8 +428,11 @@ public final class Menu {
         c.text(LABEL,stats(s),889,582,21,WHITE,LEFT,615);
         if(a.benchmark!=null) {
             double rival=a.benchmark.time();
-            c.text(LABEL,t("WHITE   THIS RUN      GREY   S ROUTE","白线  本次路线     灰线  示范路线"),890,627,17,MUTED,LEFT,606);
-            c.text(LABEL,t("S ROUTE   ","示范用时   ")+time(rival),890,670,21,accent,LEFT,336);
+            String legend=a.racingRival()?t("WHITE   THIS RUN      GREY   RIVAL","白线  本次路线     灰线  对手路线"):
+                    t("WHITE   THIS RUN      GREY   S ROUTE","白线  本次路线     灰线  示范路线");
+            c.text(LABEL,legend,890,627,17,MUTED,LEFT,606);
+            String label=a.racingRival()?t("RIVAL   ","对手用时   "):t("S ROUTE   ","示范用时   ");
+            c.text(LABEL,label+time(rival),890,670,21,accent,LEFT,336);
             if(won)c.text(MONO,diff(s.time()-rival)+"s",1490,670,20,s.time()<=rival?MINT:RED,RIGHT,241);
         } else if (old>0)c.text(LABEL,t("WHITE   THIS RUN      GREY   BEST GHOST","白线  本次路线     灰线  之前的最佳路线"),890,627,17,MUTED,LEFT,606);
         String exit=a.circuit==null?t("COURSE SELECT","选择关卡"):t("END CIRCUIT","结束连跑，返回选关");

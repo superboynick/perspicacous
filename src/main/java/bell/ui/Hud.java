@@ -87,7 +87,8 @@ public final class Hud {
             c.label(t("S RANK","S 目标"),x+2,y+74,14,GOLD);
             c.mono(Catalog.time(game.target()),x+62,y+74,13,WHITE);
         } else {
-            c.label(a.benchmark==null?t("BEST","最佳"):t("GUIDE","示范"),x+3,y+74,14,accent);
+            String label=a.racingRival()?t("RIVAL","对手"):a.benchmark==null?t("BEST","最佳"):t("GUIDE","示范");
+            c.label(label,x+3,y+74,14,accent);
             c.mono(Catalog.time(opponent.time()),x+62,y+74,13,WHITE);
         }
         int n=game.trace.splits.size();

@@ -36,12 +36,14 @@ public final class ReplayViewer {
     private boolean paused,clean,scrubbing,wasPaused,seeked,showMap;
     private float visualSeconds;
     private Trace.Split latest;
-    public final boolean best, guide;
+    public final boolean best, guide, shared;
+    private String exportName;
 
-    public ReplayViewer(Canvas canvas,Tape tape,boolean best,boolean guide) {
+    public ReplayViewer(Canvas canvas,Tape tape,boolean best,boolean guide,boolean shared) {
         this.tape=tape;
         this.best=best;
         this.guide=guide;
+        this.shared=shared;
         player=tape.player();
         c=canvas;
         map=new RouteMap(c);
@@ -56,11 +58,19 @@ public final class ReplayViewer {
     public boolean valid(){return player.valid();}
     public void suspend(){paused=true;scrubbing=false;visualSeconds=0;}
     public boolean clearEffects(){boolean reset=seeked; seeked=false; return reset;}
-    public boolean challengeRequested(){
-        if(!guide || scrubbing)return false;
-        if(pressed(V))return true;
+    public Tape recording(){return tape;}
+    public boolean exported(){return exportName!=null;}
+    public void markExported(String name){exportName=name;clean=false;}
+    private boolean canShare(){return !guide && !shared && tape.state()==Run.State.CLEARED;}
+    private boolean raceButton(){
         return Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
                 && hit(c.mouseX(Gdx.input.getX()),c.mouseY(Gdx.input.getY()))==RACE;
+    }
+    public boolean challengeRequested(){
+        return (guide||shared) && !scrubbing && (pressed(V)||raceButton());
+    }
+    public boolean shareRequested(){
+        return canShare() && !scrubbing && (pressed(exported()?O:X)||raceButton());
     }
     private static boolean pressed(int key){return Gdx.input.isKeyJustPressed(key);}
 
@@ -70,7 +80,7 @@ public final class ReplayViewer {
 
     private int hit(float x,float y){
         if(clean)return 0;
-        if(guide && inside(x,y,c.right-547,c.top+25,295,48))return RACE;
+        if((guide||shared||canShare()) && inside(x,y,c.right-547,c.top+25,295,48))return RACE;
         if(inside(x,y,c.left+31,c.top+26,153,48))return RETURN;
         if(inside(x,y,c.right-227,c.top+25,185,46))return CLEAN;
         float b=c.bottom-138;
@@ -171,12 +181,23 @@ public final class ReplayViewer {
         c.slash(x,y,148,47,8,hover==RETURN?WHITE:BLACK,.97f);
         c.text(LABEL,a.t("ESC   BACK","Esc  返回"),x+77,y+23,18,hover==RETURN?BLACK:WHITE,MID,131);
         c.slash(x+159,y,189,47,8,accent,1);
-        String type=guide?a.t("S ROUTE","S 级示范"):best?a.t("PERSONAL BEST","最佳回放"):a.t("REPLAY","本局回放");
+        String type=shared?a.t("RIVAL","对手录像"):guide?a.t("S ROUTE","S 级示范"):
+                best?a.t("PERSONAL BEST","最佳回放"):a.t("REPLAY","本局回放");
         c.text(LABEL,type,x+257,y+23,20,BLACK,MID,167);
         c.text(LABEL,Catalog.number(s.index+1)+"   /   "+s.title(a.options.zh),x+373,y+23,21,WHITE,Canvas.LEFT,375);
-        if(guide) {
+        if(guide || shared || canShare()) {
             c.slash(c.right-547,y,287,46,8,hover==RACE?WHITE:accent,1);
-            c.text(LABEL,a.t("V   RACE THIS GHOST","V   和示范幽灵竞速"),c.right-399,y+22,20,BLACK,MID,260);
+            String action=guide?a.t("V   RACE THIS GHOST","V   和示范幽灵竞速"):
+                    shared?a.t("V   RACE THIS RIVAL","V   和对手竞速"):
+                    exported()?a.t("O   OPEN FOLDER","O   打开文件夹"):a.t("X   EXPORT RACE","X   导出挑战");
+            c.text(LABEL,action,c.right-399,y+22,20,BLACK,MID,260);
+        }
+        if(exported() && paused){
+            c.slash(c.right-661,y+64,613,74,11,BLACK,.93f);
+            c.text(LABEL,a.t("SAVED   ","已保存   ")+exportName,c.right-626,y+85,20,accent,Canvas.LEFT,568);
+            c.text(LABEL,a.t("Drop this .ctape file on the home screen to race it.",
+                    "把这份 .ctape 文件拖到另一台电脑的游戏主界面，即可竞速。"),
+                    c.right-626,y+116,17,WHITE,Canvas.LEFT,566);
         }
         c.slash(c.right-227,c.top+26,182,45,8,hover==CLEAN?WHITE:BLACK,.87f);
         c.text(LABEL,a.t("H   HIDE UI","H   隐藏界面"),c.right-130,y+21,16,hover==CLEAN?BLACK:WHITE,MID,165);

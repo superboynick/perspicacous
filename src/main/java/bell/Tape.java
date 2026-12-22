@@ -286,10 +286,8 @@ public final class Tape {
         return (int)crc.getValue();
     }
 
-    /** Save only a completed course. Call this when the separate record book
-     * actually accepted a new personal best. Failed attempts can be watched in memory. */
-    public boolean save(Path home) {
-        if (state != Run.State.CLEARED || splits.isEmpty()) return false;
+    /** One file format for personal bests and races shared between players. */
+    byte[] encoded() {
         int size = HEADER_BYTES + splits.size() * SPLIT_BYTES + input.remaining() + FOOTER_BYTES;
         ByteBuffer out = ByteBuffer.allocate(size);
         out.putInt(MAGIC).putInt(version).putInt(Run.HZ).putInt(key).putInt(ticks);
@@ -297,11 +295,18 @@ public final class Tape {
         for (Trace.Split s : splits) out.putInt(s.seal()).putFloat(s.time()).putFloat(s.x()).putFloat(s.z());
         out.put(input.duplicate());
         out.putInt(checksum(out.array(), out.position()));
+        return out.array();
+    }
+
+    /** Save only a completed course. Call this when the separate record book
+     * actually accepted a new personal best. Failed attempts can be watched in memory. */
+    public boolean save(Path home) {
+        if (state != Run.State.CLEARED || splits.isEmpty()) return false;
         Path target = path(home, key), temporary = null;
         try {
             Files.createDirectories(target.getParent());
             temporary = Files.createTempFile(target.getParent(), "race-" + key + "-", ".tmp");
-            Files.write(temporary, out.array());
+            Files.write(temporary, encoded());
             try { Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING); }
             catch (AtomicMoveNotSupportedException ignored) { Files.move(temporary, target, REPLACE_EXISTING); }
             return true;
@@ -312,10 +317,14 @@ public final class Tape {
         }
     }
 
+    private static boolean validKey(int key) {
+        return key >= 0 && key / 100 < Catalog.MODES && key % 100 < Catalog.COUNTS[key / 100];
+    }
+
     /** Read-only, bounded loading. Reject unknown versions, invalid controls,
      * inconsistent timings, truncated writes and unexpected trailing data. */
     public static Tape load(Path home, int key) {
-        if (key < 0 || key / 100 >= Catalog.MODES || key % 100 >= Catalog.COUNTS[key / 100]) return null;
+        if (!validKey(key)) return null;
         Path path = path(home, key);
         if (!Files.isRegularFile(path)) return null;
         try {
@@ -325,7 +334,8 @@ public final class Tape {
             try (InputStream in = Files.newInputStream(path)) {
                 bytes = in.readNBytes((int)size + 1);
             }
-            return bytes.length == size ? parse(bytes,key) : null;
+            Tape tape = bytes.length == size ? parse(bytes) : null;
+            return tape != null && tape.key == key ? tape : null;
         } catch (IOException e) {
             return null;
         }
@@ -334,14 +344,20 @@ public final class Tape {
     /** A classpath stream has no reliable size. Bound it before decoding,
      * using the same format and consistency checks as personal replays. */
     static Tape read(InputStream in, int key) throws IOException {
-        if (in == null || key < 0 || key / 100 >= Catalog.MODES || key % 100 >= Catalog.COUNTS[key / 100])
-            return null;
-        byte[] bytes = in.readNBytes(MAX_FILE + 1);
-        if (bytes.length < HEADER_BYTES + FOOTER_BYTES || bytes.length > MAX_FILE) return null;
-        return parse(bytes,key);
+        if (!validKey(key)) return null;
+        Tape tape = read(in);
+        return tape != null && tape.key == key ? tape : null;
     }
 
-    private static Tape parse(byte[] bytes, int key) {
+    /** Shared files identify the course in the header, independent of the file name. */
+    static Tape read(InputStream in) throws IOException {
+        if (in == null) return null;
+        byte[] bytes = in.readNBytes(MAX_FILE + 1);
+        if (bytes.length < HEADER_BYTES + FOOTER_BYTES || bytes.length > MAX_FILE) return null;
+        return parse(bytes);
+    }
+
+    private static Tape parse(byte[] bytes) {
         try {
             int length = bytes.length - FOOTER_BYTES;
             ByteBuffer source = ByteBuffer.wrap(bytes);
@@ -349,8 +365,9 @@ public final class Tape {
             source.limit(length);
             if (source.getInt() != MAGIC) return null;
             int version = source.getInt();
-            if ((version != ORIGINAL && version != VERSION)
-                    || source.getInt() != Run.HZ || source.getInt() != key) return null;
+            if ((version != ORIGINAL && version != VERSION) || source.getInt() != Run.HZ) return null;
+            int key = source.getInt();
+            if (!validKey(key)) return null;
             int ticks = source.getInt();
             double duration = source.getDouble();
             int stamp = source.getInt(), count = source.getInt();

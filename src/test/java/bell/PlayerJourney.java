@@ -32,6 +32,7 @@ public final class PlayerJourney extends Cutline {
     private float forward;
     private boolean right;
     private Path images;
+    private Path openedFolder;
 
     private PlayerJourney(Path profile) {
         super(profile,new Options(),true);
@@ -54,6 +55,8 @@ public final class PlayerJourney extends Cutline {
     }
 
     @Override protected void captureMouse(boolean on) { captured=on; }
+
+    @Override protected void openRaceFolder(Path directory) { openedFolder=directory; }
 
     // Simulate exact frame boundaries even when rendering much faster on a GPU.
     @Override public void advance(double seconds, Commands input) {
@@ -547,6 +550,8 @@ public final class PlayerJourney extends Cutline {
         check(choice==0,"Retry could not be reselected");
         key(T);
         page(Page.REPLAY);
+        key(X);
+        check(!viewer.exported() && !Files.exists(home.resolve("races")),"Failed run was exported");
         key(END);
         check(viewer.paused() && viewer.session().state()==Run.State.LOST,"Lost attempt ending changed");
         key(ESCAPE);
@@ -784,6 +789,76 @@ public final class PlayerJourney extends Cutline {
         key(ESCAPE);
     }
 
+    private void sharedRaces() {
+        page(Page.COURSES);
+        for(int i=0;i<6 && choice!=3;i++)key(DOWN);
+        check(mode==Session.SNOW && choice==3 && canReplay(),"Missing personal race for export");
+        key(T);
+        page(Page.REPLAY);
+        Path folder=home.resolve("races");
+        Path shared=folder.resolve(RaceExchange.filename(viewer.recording()));
+        key(X);
+        check(viewer.paused() && viewer.exported() && Files.isRegularFile(shared),"Replay export");
+        saveImage("share-export");
+        key(O);
+        check(folder.equals(openedFolder),"Open folder chose the wrong directory");
+        key(ESCAPE);
+        key(LEFT);
+        page(Page.COURSES);
+        check(mode==Session.BELL,"Need a different course browser");
+        int selected=level, finished=scores.finished();
+        double best=scores.time(103);
+        filesDropped(new String[]{shared.toString(),shared.toString()});
+        frame();
+        page(Page.COURSES);
+        check(noticeTime>0 && choice==selected,"Multiple files were not rejected");
+        filesDropped(new String[]{home.resolve("settings.properties").toString()});
+        frame();
+        page(Page.COURSES);
+        filesDropped(new String[]{shared.toString()});
+        frame();
+        page(Page.REPLAY);
+        check(viewer.shared && !viewer.guide && !viewer.best && viewer.session().key()==103,"Rival playback");
+        key(END);
+        check(viewer.valid() && scores.finished()==finished && scores.time(103)==best,"Drop changed player records");
+        saveImage("share-rival");
+        key(ESCAPE);
+        page(Page.COURSES);
+        check(mode==Session.BELL && level==selected && choice==selected,"Import lost the original selection");
+        filesDropped(new String[]{shared.toString()});
+        frame();key(V);
+        page(Page.PLAY);
+        check(racingRival() && game.key()==103 && benchmark!=previous && game.time()==0,"Wrong race target");
+        saveImage("share-start");
+        filesDropped(new String[]{shared.toString()});
+        frame();
+        page(Page.PLAY);
+        key(R);
+        check(racingRival() && opponent().time()==best,"Retry lost rival");
+        game=DemoRuns.visit(mode,level,s->s.events.clear());
+        frame();
+        page(Page.RESULTS);
+        check(racingRival() && !record && scores.time(103)==best,"Rival replaced personal record");
+        saveImage("share-results");
+        key(ENTER);
+        page(Page.PLAY);
+        check(!racingRival() && benchmark==null && game.key()==104,"Next course inherited a rival");
+        key(P);key(UP);key(ENTER);key(ESCAPE);
+        page(Page.HOME);
+        int world=choice;
+        try {
+            Path second=RaceExchange.export(TapeChecks.record(Session.BELL,4),folder);
+            focus(false);
+            filesDropped(new String[]{second.toString()});
+            frame();
+            page(Page.REPLAY);
+            check(viewer.shared && viewer.paused() && viewer.session().key()==4,"Unfocused drop");
+            focus(true);frame();key(ESCAPE);
+        }catch(IOException e){throw new AssertionError(e);}
+        page(Page.HOME);
+        check(mode==world && choice==world && scores.finished()==finished,"Home selection changed on import");
+    }
+
     @Override public void render() {
         if(complete) return;
         Input nativeInput=Gdx.input;
@@ -798,6 +873,7 @@ public final class PlayerJourney extends Cutline {
             theatre();
             guideTour();
             circuitTour();
+            sharedRaces();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
@@ -824,6 +900,13 @@ public final class PlayerJourney extends Cutline {
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(Tape.path(profile,103));
             Files.deleteIfExists(profile.resolve("replays"));
+            Path races=profile.resolve("races");
+            if(Files.isDirectory(races)) {
+                try(var generated=Files.newDirectoryStream(races,"*.ctape")){
+                    for(Path file:generated)Files.deleteIfExists(file);
+                }
+                Files.deleteIfExists(races);
+            }
             Files.deleteIfExists(profile.resolve("circuits/circuit-1.bin"));
             Files.deleteIfExists(profile.resolve("circuits"));
             Files.deleteIfExists(profile.resolve("settings.properties"));

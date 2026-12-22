@@ -27,6 +27,10 @@ public final class Launcher {
         }
         Cutline app=new Cutline(home,settings,silent);
         app.useDesktopFrameLimits();
+        String[] tapes=Arrays.stream(args)
+                .filter(arg->arg.toLowerCase(java.util.Locale.ROOT).endsWith(".ctape"))
+                .toArray(String[]::new);
+        if(tapes.length>0)app.filesDropped(tapes);
         new Lwjgl3Application(app,configuration(app,false,silent));
     }
 
@@ -41,6 +45,7 @@ public final class Launcher {
         config.setWindowListener(new Lwjgl3WindowAdapter() {
             @Override public void focusLost() { app.focus(false); }
             @Override public void focusGained() { app.focus(true); }
+            @Override public void filesDropped(String[] files){app.filesDropped(files);}
         });
         Graphics.DisplayMode desktop=Lwjgl3ApplicationConfiguration.getDisplayMode();
         int width=windowWidth(desktop);
