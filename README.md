@@ -38,6 +38,14 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 ## 跟着示范练一次
 
+**刚跑完就能练丢时间最多的一段。** 结算地图上的金线就是这一段。下图的第 5 门比个人最佳慢 2.500 秒。按 **B** 或点击黄色按钮，直接从上一门接手，过第 5 门自动停表。按 **R** 再试，按 **Esc** 返回原结算画面。这里的练习不会增加连跑用时。若把重试改到了 B，结算页会提示用 V 练习。
+
+![断层第一关结算。地图用金色画出第 4 门到第 5 门，左下方显示这一段慢了 2.500 秒](docs/images/training.jpg)
+
+计时差取自这次实际挑战的对手。普通单关会对比起跑前的个人最佳，第一次通关会对比内置示范。若没有慢于对照的分段，就不显示练习按钮。练习结束时显示的是你相对刚跑完这一局的进步。
+
+On the results screen, press **B** or click the gold bar to practice the leg where you lost the most time. The map marks it in gold. **R** restarts just that leg and **Esc** restores the result. Practice leaves your records and circuit clock untouched.
+
 **先看雪盲第一关的三次动作。** 回放时按 **I** 查看操作轨迹。按 **End** 暂停在终点，再按 **R** 回到开局。连按三次 `]` 就能看到第 1 步开火加冲刺、第 25 步投枪、第 46 步磁吸。按 `[` 回到上一个动作，逗号、句号逐步后退和前进。试试[六个可以跑赢示范的小练习](docs/DRILLS.md)。
 
 [![第 25 步投出武器，左上显示连续输入](docs/images/inputs.jpg)](docs/DRILLS.md)

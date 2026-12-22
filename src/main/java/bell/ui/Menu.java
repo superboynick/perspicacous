@@ -175,7 +175,9 @@ public final class Menu {
         boolean guide=a.hover==DEMO;
         c.slash(899,789,297,60,10,guide?WHITE:accent,1);
         c.tri(924,809,924,829,939,819,BLACK,1);
-        c.text(LABEL,t("V   S ROUTE  /  ","V   S 级示范  /  ")+course,958,819,20,BLACK,LEFT,217);
+        c.text(LABEL,t("V  S ROUTE ","V  S 示范 ")+course,942,819,17,BLACK,LEFT,105);
+        c.slash(1057,799,128,40,6,BLACK,.96f);
+        c.text(MONO,GuideRuns.clock(a.mode,a.level),1124,819,15,guide?WHITE:accent,MID,117);
         target(DEMO,899,789,307,60);
         if(a.canReplay())watchButton(1222,795,310,t("T   PERSONAL BEST  /  ","T   最佳回放  /  ")+course);
         else {
@@ -435,18 +437,24 @@ public final class Menu {
         else c.text(LABEL,t("BEST","个人纪录")+"   "+(old>0?time(old):"--:--.---"),96,452,23,WHITE,LEFT,390);
         if(won&&old>0)c.text(MONO,diff(s.time()-old)+"s",708,452,22,deltaColor(s.time()-old),RIGHT,224);
         c.text(LABEL,t("S TARGET","S 目标")+"   "+time(s.target()),96,513,22,MUTED,LEFT,475);
+        if(won && a.suggestedLeg()!=null)trainingLink(s,a.suggestedLeg());
         c.text(LABEL,t("ROUTE","路线复盘"),889,84,31,WHITE,LEFT,215);
         if(a.canReplay()) watchButton(1115,60,199,t("T   REPLAY","T   本局回放"));
         c.text(MONO,Math.round(s.player.travel)+" M",1495,87,20,theme,RIGHT,282);
-        maps.draw(s,a.opponent()==null?null:a.opponent().trace(),892,144,593,386,false,true);
+        maps.draw(s,a.resultOpponent(),892,144,593,386,false,true,a.suggestedRoute(),GOLD);
         c.text(LABEL,stats(s),889,582,21,WHITE,LEFT,615);
-        if(a.opponent()!=null){
-            String legend=a.racingRival()?t("RIVAL","对手路线"):a.benchmark!=null?
+        if(a.resultOpponent()!=null){
+            String legend=a.racingRival()?t("RIVAL","对手路线"):
+                    a.benchmark!=null || a.resultReference()==RaceSplits.Reference.GUIDE?
                     t("S ROUTE","示范路线"):t("PREVIOUS BEST","之前的最佳路线");
             c.line(894,627,939,627,3,WHITE,1);
             c.text(LABEL,t("THIS RUN","本次路线"),955,627,17,WHITE,LEFT,164);
             c.line(1130,627,1175,627,5,CourseChart.REFERENCE,1);
-            c.text(LABEL,legend,1191,627,17,CourseChart.REFERENCE,LEFT,294);
+            c.text(LABEL,legend,1191,627,17,CourseChart.REFERENCE,LEFT,147);
+            if(a.suggestedRoute()!=null){
+                c.line(1355,627,1396,627,6,GOLD,1);
+                c.text(LABEL,t("TRAIN","练习段"),1412,627,17,GOLD,LEFT,86);
+            }
         }
         if(a.benchmark!=null) {
             double rival=a.benchmark.time();
@@ -484,6 +492,20 @@ public final class Menu {
             else hint=t("Throw an empty tool at a drone to take its weapon.","把空枪掷向敌机，就能夺取下一把武器。");
             c.text(LABEL,hint,890,739,22,theme,LEFT,606);
         }
+    }
+
+    private void trainingLink(Session race,RaceSplits.Row row){
+        boolean hot=a.hover==TRAIN_LEG;
+        int bg=hot?WHITE:GOLD;
+        c.slash(88,549,619,53,10,hot?0x3c3f51:0x252738,1);
+        c.slash(88,549,172,53,10,bg,1);
+        String button=a.legBinding()+t("   TRAIN LEG","   练这段");
+        c.text(LABEL,button,178,575,20,BLACK,MID,146);
+        String leg=ReplaySplits.title(a,race,row);
+        String ref=ReplaySplits.reference(a,a.resultReference());
+        c.text(LABEL,leg+t("   vs   ","    对比   ")+ref,283,575,18,WHITE,LEFT,276);
+        c.text(MONO,diff(row.segmentDelta())+"s",687,575,19,GOLD,RIGHT,118);
+        targets.add(new Hit(TRAIN_LEG,88,549,619,53,10));
     }
 
     private String stats(Session s){

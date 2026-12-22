@@ -59,6 +59,8 @@ public final class GuideChecks {
         check(GuideRuns.get(-1, 0) == null && GuideRuns.get(Catalog.MODES, 0) == null
                 && GuideRuns.best(0, -1) == null && GuideRuns.best(1, Catalog.COUNTS[1]) == null,
                 "Missing course");
+        check(GuideRuns.clock(-1,0).equals("--:--.---") && GuideRuns.clock(0,-1).equals("--:--.---"),
+                "Invalid guide has a time");
     }
 
     public static void run() throws IOException {
@@ -68,12 +70,15 @@ public final class GuideChecks {
             for (int index = 0; index < Catalog.COUNTS[mode]; index++) {
                 int key = mode * 100 + index;
                 long start = System.nanoTime();
+                String clock=GuideRuns.clock(mode,index);
                 Tape guide = GuideRuns.get(mode, index);
                 long elapsed = System.nanoTime() - start;
                 loadTime += elapsed;
                 slowest = Math.max(slowest, elapsed);
                 check(guide != null && guide.key() == key, "Missing or obsolete guide " + key);
                 check(GuideRuns.get(mode, index) == guide, "Guide was not cached");
+                check(clock.equals(Catalog.time(guide.duration())) && clock.equals(GuideRuns.clock(mode,index)),
+                        "Wrong demonstration time on course " + key);
                 verifyRoute(guide);
                 RecordBook.Best ghost = GuideRuns.best(mode, index);
                 check(guide.matches(ghost), "Mismatch with guide ghost");

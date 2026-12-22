@@ -7,8 +7,6 @@ import bell.render.CameraOffset;
 import bell.workshop.AutoRoute;
 import bell.workshop.Challenges;
 import bell.workshop.MapReplay;
-import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.Input;
 
 import java.nio.file.Path;
 import java.util.EnumMap;
@@ -35,7 +33,7 @@ final class WorkshopRace implements AutoCloseable {
     MapReplay route, completed;
     Source source;
     int drillStart;
-    boolean waiting, continueFire;
+    boolean waiting;
     ChallengeProgress.Attempt goal;
     Mode mode=Mode.SOLO;
     final Controls keys;
@@ -136,8 +134,7 @@ final class WorkshopRace implements AutoCloseable {
     }
 
     void reset(boolean retry){
-        if(!retry || mode==Mode.DEMO)continueFire=false;
-        keys.resetActions(!retry);
+        keys.resetActions(!retry,retry && mode!=Mode.DEMO);
         if(!retry)keys.blockHeld();
         buffer.clear();
         camera.reset();
@@ -152,11 +149,6 @@ final class WorkshopRace implements AutoCloseable {
             return;
         }
         if(!demo)keys.read(game,options,(float)Math.min(.06,seconds));
-        // Only a shot that began in play may continue through a keyboard retry.
-        // A click on a pause or results button cannot start a new attempt.
-        if(!demo && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT) && keys.input.fire)
-            continueFire=Gdx.input.isButtonPressed(Input.Buttons.LEFT);
-        if(continueFire)keys.input.fire=true;
         if(waiting){
             if(!keys.input.active()){
                 if(keys.input.turn)game.player.look((float)Math.PI,0);
@@ -177,7 +169,6 @@ final class WorkshopRace implements AutoCloseable {
         accumulator+=used*Run.HZ;
         while(accumulator>=1 && !game.ended()){
             Commands in=demo?simulated:keys.input;
-            if(continueFire)in.fire=true;
             if(demo)active.apply(game.bell,in);
             else buffer.before(game,in);
             if(recorder!=null)recorder.capture(game.bell,in);

@@ -143,7 +143,6 @@ public class Workshop extends Cutline {
             if(review!=null)review.playing=false;
             if(page==Page.PLAY)pauseRace();
             race.keys.lostFocus();
-            race.continueFire=false;
             sound.stopEffects();
         }
     }
@@ -762,9 +761,7 @@ public class Workshop extends Cutline {
         my=canvas.mouseY(Gdx.input.getY());
         board.layout(slot.draft,mx,my);
         race.poll();
-        // A fresh click, even between two frames, ends the previous hold.
-        if(!Gdx.input.isButtonPressed(Input.Buttons.LEFT) || Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))
-            race.continueFire=false;
+        race.keys.observeTrigger();
         if(focused){
             // The OS may pass through the click used to bring this window back.
             boolean focusClick=refocusing && (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)

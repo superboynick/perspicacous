@@ -67,7 +67,7 @@ final class ReplaySplits {
         return focus<0?null:data.rows.get(focus);
     }
 
-    private String title(Cutline a,Session s,Row row){
+    static String title(Cutline a,Session s,Row row){
         String label=s.mode==Session.BELL?a.t("SEAL","封印"):
                 s.mode==Session.SNOW?a.t("DRONE","无人机"):a.t("GATE","计时门");
         return switch(row.event()) {
@@ -78,13 +78,17 @@ final class ReplaySplits {
         };
     }
 
-    void draw(Cutline a,RouteMap map,Session s,int accent,double time) {
-        String reference=switch(data.comparison){
+    static String reference(Cutline a,RaceSplits.Reference comparison){
+        return switch(comparison){
             case GUIDE -> a.t("S ROUTE","S 级示范");
             case BEST -> a.t("PERSONAL BEST","个人最佳");
             case RIVAL -> a.t("RIVAL","对手");
             case NONE -> "";
         };
+    }
+
+    void draw(Cutline a,RouteMap map,Session s,int accent,double time) {
+        String reference=reference(a,data.comparison);
         c.rect(68,97,710,550,BLACK,.97f);
         c.rect(LEFT_X,97,RIGHT_X-LEFT_X,550,BLACK,.97f);
         int now=data.current(time);

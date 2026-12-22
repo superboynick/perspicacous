@@ -2,6 +2,7 @@ package bell;
 
 import bell.game.Commands;
 import bell.game.Run;
+import bell.breakline.BreaklinePilot;
 import bell.whiteout.Whiteout;
 import bell.whiteout.WhiteoutPilot;
 import com.badlogic.gdx.Gdx;
@@ -290,6 +291,8 @@ public final class PlayerJourney extends Cutline {
         press(300,401,0);
         frame();
         check(game.time()==0 && game.bell.shots==0,"Held course click fired");
+        key(R);frame();
+        check(game.bell.shots==0 && game.time()==0,"Course click persisted through retry");
         release();
         key(TAB);
         check(tab && game.time()==0,"Map started the clock");
@@ -350,6 +353,14 @@ public final class PlayerJourney extends Cutline {
         key(F);
         check(game.bell.shots>=2,"Sustained fire lost");
         key(R);
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame();key(R);frame();
+        check(game.bell.shots==2,"Held left shot interrupted by retry");
+        key(P);key(R);key(R);frame();
+        check(game.bell.shots==2,"Held left shot interrupted by pause or double retry");
+        focus(false);frame();focus(true);frame();key(R);frame();
+        check(game.time()==0 && game.bell.shots==0,"Focus loss did not cancel continued fire");
+        release();key(R);
         elapsed=1.0/240;
         key(SPACE);
         key(P);
@@ -594,6 +605,7 @@ public final class PlayerJourney extends Cutline {
         waitForLoss();
         page(Page.RESULTS);
         check(game.state()==Run.State.LOST && scores.finished()==0,"Loss saved as a win");
+        check(suggestedLeg()==null && menu.hit(184,575)!=TRAIN_LEG,"Offered a split for a loss");
         check(canReplay(),"Failed attempts should be reviewable");
         saveImage("first-loss");
         button=buttonEdge=Input.Buttons.RIGHT;
@@ -693,6 +705,7 @@ public final class PlayerJourney extends Cutline {
         frame();
         page(Page.RESULTS);
         check(canReplay() && record && Files.exists(Tape.path(home,103)),"Fresh PB not recorded");
+        check(suggestedLeg()==null,"Suggested a leg against the identical guide");
         Session done=game;
         saveImage("theatre-result");
         click(1180,82,WATCH);
@@ -1348,6 +1361,91 @@ public final class PlayerJourney extends Cutline {
         key(ESCAPE);page(Page.COURSES);
     }
 
+    private void scenicRoute(){
+        int start=activeRun().other.ticks;
+        BreaklinePilot.coast(0,(original,in)->{
+            if(original.ticks<start || practiceDone())return;
+            activeRun().player.yaw=original.player.yaw;
+            activeRun().player.pitch=original.player.pitch;
+            Commands step=new Commands();
+            step.forward=in.forward;step.strafe=in.strafe;step.slide=in.slide;
+            step.jump=in.jump;step.heldJump=in.heldJump;step.dash=in.dash;step.heldShift=in.heldShift;
+            step.fire=in.fire;step.grapple=in.grapple;step.heldRight=in.heldRight;step.transform=in.transform;
+            super.advance(1./Run.HZ,step);
+        },original->original.events.clear());
+        frame();
+    }
+
+    private void resultsTraining(){
+        page(Page.COURSES);
+        options.zh=true;
+        key(NUM_1);
+        var best=scores.best(200);
+        scenicRoute();
+        page(Page.RESULTS);
+        var row=suggestedLeg();
+        Session finish=game;
+        check(row!=null && row.segmentDelta()>.1 && resultReference()==RaceSplits.Reference.BEST,
+                "Expected time loss against the personal best");
+        var route=suggestedRoute().points;
+        check(!route.isEmpty() && route.get(0).time()==(float)row.from()
+                && route.get(route.size()-1).time()==(float)row.until() && resultOpponent()==best.trace(),
+                "Wrong highlighted segment or reference");
+        key(DOWN);saveImage("train-link");
+        key(T);page(Page.REPLAY);
+        var comparison=viewer.splits();
+        check(comparison.rows.get(comparison.mostTimeLost).equals(row),"Finish and replay disagree about the split");
+        key(ESCAPE);
+        pointer(185,575);focus(false);frame();focus(true);
+        buttonEdge=button=Input.Buttons.LEFT;frame();release();
+        page(Page.RESULTS);
+        held.add(W);key(B);frame();
+        page(Page.PRACTICE);
+        check(waitingForPractice() && practiceLeg()==row && viewer==null,"Held movement started the exercise");
+        held.clear();frame();
+        check(Math.abs(practiceStart()-row.from())<.0001,"Wrong quick practice time");
+        for(int code:new int[]{F,G,W,SHIFT_LEFT,ESCAPE,R}){
+            held.add(code);pressed.add(code);focus(false);focus(true);frame();frame();
+            check(waitingForPractice() && activeRun().time()==practiceStart(),"Stale practice input after focus change");
+            held.clear();frame();
+        }
+        held.add(W);frame();
+        check(!waitingForPractice(),"New movement lost after refocus");
+        double stopped=activeRun().time();
+        key(F1);key(F1);frame();
+        check(waitingForPractice() && activeRun().time()==stopped,"Help resumed practice before a new action");
+        held.clear();key(R);
+        saveImage("train-start");
+        scenicRoute();
+        check(practiceDone() && Math.abs(activeRun().time()-row.until())<.0001,"Missed the quick practice target");
+        saveImage("train-done");
+        key(R);check(waitingForPractice(),"Could not repeat suggested leg");
+        key(F1);key(ESCAPE);page(Page.PRACTICE);
+        key(ESCAPE);page(Page.RESULTS);
+        check(game==finish && scores.best(200)==best && choice==1 && row==suggestedLeg(),"Result changed after training");
+        key(L);saveImage("train-link-en");
+        click(185,575,TRAIN_LEG);
+        check(waitingForPractice(),"Click started exercise");
+        key(ESCAPE);page(Page.RESULTS);
+        options.keys.bind(KeyLayout.Action.RETRY,B);
+        frame();saveImage("train-rebind");
+        key(V);page(Page.PRACTICE);
+        key(ESCAPE);key(B);page(Page.PLAY);
+        options.keys.reset();
+        check(suggestedLeg()==null && game.time()==0,"Rebound retry kept an old recommendation");
+        key(P);key(UP);key(ENTER);page(Page.COURSES);
+        key(M);key(ENTER);scenicRoute();page(Page.RESULTS);
+        Circuit original=circuit;
+        double elapsed=original.elapsed(game);
+        check(suggestedLeg()!=null,"Missing circuit training");
+        key(B);key(W);key(R);key(ESCAPE);page(Page.RESULTS);
+        check(circuit==original && original.elapsed(game)==elapsed && scores.best(200)==best,
+                "Training changed circuit or PB");
+        saveImage("train-circuit");
+        key(ENTER);page(Page.PLAY);
+        check(level==1 && circuit.elapsed(game)==elapsed,"Circuit charged for practice");
+    }
+
     @Override public void render() {
         if(complete) return;
         Input nativeInput=Gdx.input;
@@ -1367,6 +1465,7 @@ public final class PlayerJourney extends Cutline {
             sharedRaces();
             inputTimeline();
             concurrentFinishes();
+            resultsTraining();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
