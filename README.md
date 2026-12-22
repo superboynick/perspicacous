@@ -10,6 +10,8 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
 
+[自己画一关，进 3D 里试跑 / Maze Workshop](docs/WORKSHOP.md) · [课堂实验，拆掉一格墙能省几步？](docs/WORKSHOP-LAB.md)
+
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
 
 ## 选一个世界

@@ -1,0 +1,67 @@
+// Reuse the campaign's renderer and simulation without adding to its classpath.
+sourceSets {
+    studio {
+        java.srcDir 'workshop/src/main/java'
+        resources.srcDir 'workshop/src/main/resources'
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+    studioTest {
+        java.srcDir 'workshop/src/test/java'
+        compileClasspath += sourceSets.studio.output + sourceSets.main.output + sourceSets.test.output
+        runtimeClasspath += sourceSets.studio.output + sourceSets.main.output + sourceSets.test.output
+    }
+}
+configurations {
+    studioImplementation.extendsFrom implementation
+    studioRuntimeOnly.extendsFrom runtimeOnly
+    studioTestImplementation.extendsFrom studioImplementation
+    studioTestRuntimeOnly.extendsFrom studioRuntimeOnly
+}
+
+tasks.register('workshopJar', Jar) {
+    group = 'distribution'
+    description = 'Build the optional maze workshop, separate from the campaign.'
+    archiveBaseName = 'workshop'
+    from sourceSets.studio.output
+    from('src/main/resources') { include 'fonts/notosanssc-OFL.txt' }
+    reproducibleFileOrder = true
+    preserveFileTimestamps = false
+    manifest { attributes 'Main-Class': 'bell.Workshop' }
+}
+
+tasks.register('workshop', JavaExec) {
+    group = 'application'
+    description = 'Design and play custom Last Bell courses.'
+    dependsOn studioClasses
+    classpath = sourceSets.studio.runtimeClasspath
+    mainClass = 'bell.Workshop'
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+}
+
+def probes = ['DraftChecks', 'RouteChecks', 'PilotChecks']
+probes.each { probe ->
+    tasks.register("workshop" + probe, JavaExec) {
+        group = 'verification'
+        dependsOn studioTestClasses
+        classpath = sourceSets.studioTest.runtimeClasspath
+        mainClass = "bell.workshop." + probe
+        maxHeapSize = '256m'
+        systemProperty 'java.awt.headless', 'true'
+    }
+}
+tasks.register('checkWorkshop') {
+    group = 'verification'
+    description = 'Check maze generation, routing, file storage and playable starter layouts.'
+    dependsOn probes.collect { "workshop" + it }
+}
+
+tasks.register('verifyWorkshop', JavaExec) {
+    group = 'verification'
+    description = 'Exercise the optional editor and first-person races on a hidden OpenGL surface.'
+    dependsOn studioTestClasses
+    classpath = sourceSets.studioTest.runtimeClasspath
+    mainClass = 'bell.WorkshopJourney'
+    if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
+    args providers.gradleProperty('studioReport').orElse('build/workshop-report').get()
+}

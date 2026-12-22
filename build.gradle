@@ -129,3 +129,6 @@ tasks.register('classroomZip', Zip) {
         from(configurations.runtimeClasspath) { into 'lib' }
     }
 }
+
+// The workshop launches separately. Its classes and fonts never enter the campaign JAR.
+apply from: 'workshop/workshop.gradle'
