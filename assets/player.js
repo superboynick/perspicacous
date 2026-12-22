@@ -32,8 +32,8 @@ const prompts = [
   'The arrow shows aim and the solid line marks distance covered. Click a path to seek. The graph shows horizontal speed, split lines and a diamond for the drill. Slow replay begins 0.8 seconds before the action at half speed.'],
  ['按键亮起表示按住。鼠标图中的点表示当前帧的移动量。影片每秒 60 帧，每帧涵盖两个物理步，最后一帧可能只有一步。停在奇数步时显示包含这个动作的第一幅画面。短于半秒的分段循环会带上前后的动作。',
   'Lit keys are held. The dot shows mouse motion. Each video frame covers two ticks, except a possible last half-frame. Pausing on an odd tick shows the first frame containing that action. Loops shorter than half a second include context.'],
- ['把保存的 .ctape 文件或 ghosts 文件夹里的原件拖进 CUTLINE 主菜单，按 V 竞速。按 B 可以从当前录像接手练习。重按 R 回到同一练习点。',
-  'Drag a saved .ctape file or its original from ghosts onto the CUTLINE menu. Press V to race it, B to take over in a replay and R to retry the same practice point.']
+ ['把 .ctape 拖进 CUTLINE 主菜单。回放中按 B 接手练习，R 重试，Esc 回到录像。要从起点和幽灵竞速，回放时按 V。',
+  'Drop a .ctape on the CUTLINE menu. In replay press B to take over, R to retry and Esc to return. Press V in replay to race from the start.']
 ];
 const shortcuts = [
  ['Space','播放或暂停','Play or pause'],['[  ]','上一次或下一次按下','Previous or next key press'],

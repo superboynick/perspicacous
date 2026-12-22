@@ -10,8 +10,10 @@ Extract the complete pack and open `index.html` in Chrome or Edge. Press **L** t
 
 1. 点 **雪盲 → 03**，按「慢看动作」。第 743 步开火，一发电弧同时击落第 4、5 架无人机。两个目标共用一个分段。
 2. 点分段 **4–5** 查看起点。点「循环本段」，再到右侧选 **½×** 重复观察。点击地图路线、目标圆点或速度曲线可以定位。
-3. 点「保存幽灵」。把 `2-3.ctape` 拖进游戏主菜单。按 **I** 看输入，按 **V** 追逐这条路线。只想练这段时，在回放中按住 **Tab**，选择 4–5 这一段并按回车，松开 Tab 再按 **B**。
+3. 点「保存幽灵」。把 `2-3.ctape` 拖进游戏主菜单。在回放中按 **I** 看输入。只想练这段时，按住 **Tab**，选择 4–5 这一段并按回车，松开 Tab 再按 **B**。**Esc** 返回回放。想从头和幽灵竞速，回放时按 **V**。
 4. 想试纯键盘时，点 **断层 → 纯键盘**。观察同一关用方向键和鼠标走线的区别。六条纯键盘路线只用 **W、空格、Shift、←、→**。
+
+刚开始练习，可以先看[键盘首通教学](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4)。另有 [11 份纯键盘录像](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip)，其中四条路线用不同速度跑同一个雪盲关卡。另行下载的录像可直接拖进游戏。
 
 Try **Whiteout → 03 → Slow replay** for a two-drone Arc shot. Select the **4–5** leg and choose **Loop leg** to study the setup. Drop one `.ctape` on the game menu and press **V** to race it. For section practice, hold **Tab** in the replay, choose a row, press **Enter**, release Tab and press **B**. In Breakline, compare Mouse and Keys only on the same course.
 
