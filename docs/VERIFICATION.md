@@ -24,6 +24,12 @@
 
 ## 自己跑一次检查
 
+想核对发行版，可以下载[独立复验包](https://github.com/superboynick/perspicacous/archive/refs/heads/verification.zip)。同时解压 Windows 游戏包和复验包，在复验包里打开 PowerShell。下面的脚本会重现上面的两步操作，分别保存中英文版共八张截图。第二次运行请改用新的输出目录。[复验说明](https://github.com/superboynick/perspicacous/tree/verification)中也有三种玩法、工坊、分屏和按键实验。
+
+```powershell
+.\Versus\Display\Check-OneTick.ps1 -App ..\perspicacous-windows\app -Output .\TickRun
+```
+
 用 JDK 17 或 21，在完整源码根目录运行。首次运行 Gradle 需要下载依赖。图形测试会开隐藏窗口，需可用的 OpenGL 环境。
 
 ```powershell
@@ -68,3 +74,5 @@
 Open `Versus.exe`, press **2 → F6 → B**, and read the left time. Press **Backspace**, tap **period** once and press **B** again. At tick 855 the current hit still belongs to the previous leg. Tick 856 selects the next one. The target switches from 3.942 s to 0.975 s. Both players get the same starting state for each attempt.
 
 The [desk guide](CUTLINE-Desk.pdf) has English pages 3 and 4. In the classroom ZIP, set `from = 3` and `to = 4` in `VersusLab.java`, then run `.\Lab.cmd split`. Compare the fourth and fifth hits in the two recordings. The gap is 268 ticks, or about 2.233 s at 120 Hz. Use floating-point division to preserve fractions of a second.
+
+The [standalone release checks](https://github.com/superboynick/perspicacous/tree/verification) automate this experiment in both languages. The verification folder also contains the input, clock, graphics and audio comparisons and the source for the printed guide.
