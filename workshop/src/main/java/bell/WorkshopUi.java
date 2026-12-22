@@ -4,6 +4,7 @@ import bell.game.Run;
 import bell.ui.Canvas;
 import bell.workshop.Draft;
 import bell.workshop.RoutePlan;
+import bell.workshop.Challenges;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ final class WorkshopUi {
     private final Workshop a;
     private final Canvas c;
     private final MapBoard map;
+    final ReviewPanel review;
     private final List<Hit> buttons=new ArrayList<>(56);
     private boolean interactive;
     private record Hit(int action,float x,float y,float w,float h){
@@ -36,6 +38,7 @@ final class WorkshopUi {
         a=app;
         this.c=c;
         this.map=map;
+        review=new ReviewPanel(app,c,map,this);
     }
 
     void clear(){buttons.clear();}
@@ -43,27 +46,44 @@ final class WorkshopUi {
         for(Hit button:buttons)if(button.contains(x,y))return button.action;
         return -1;
     }
-    private boolean hit(int id,float x,float y,float w,float h){
+    boolean hit(int id,float x,float y,float w,float h){
         if(!interactive || id<0)return false;
         Hit b=new Hit(id,x,y,w,h);
         buttons.add(b);
         return b.contains(a.mx,a.my);
     }
     private String t(String en,String zh){return a.t(en,zh);}
-    private String name(){return (a.options.zh?NAMES_ZH:NAMES)[a.slot.index];}
+    String name(){
+        return switch(Challenges.find(a.slot.source())){
+            case 0 -> t("Keyhole","钥匙孔");
+            case 1 -> t("Fork","岔路");
+            case 2 -> t("Skyline","天际线");
+            default -> (a.options.zh?NAMES_ZH:NAMES)[a.slot.index];
+        };
+    }
 
-    private void logo(float x,float y,float h){
+    String tag(WorkshopRace.Source kind){
+        if(kind==null)return t("Guide","示范");
+        return switch(kind){
+            case AUTO -> t("Guide","示范");
+            case EXPERT -> t("Expert","高手");
+            case GUEST -> t("Rival","对手");
+            case LATEST -> t("Yours","本局");
+        };
+    }
+
+    void logo(float x,float y,float h){
         for(int i=0;i<3;i++)c.slash(x+i*h*.27f,y-h*.49f,h*.17f,h*.98f,h*.32f,ACCENTS[i],1);
         c.title("CUTLINE",x+h*1.16f,y,h,WHITE);
     }
 
-    private void control(int id,String label,float x,float y,float w,float h,boolean active){
+    void control(int id,String label,float x,float y,float w,float h,boolean active){
         boolean hot=hit(id,x,y,w,h);
         c.rect(x,y,w,h,active?CORAL:hot?WHITE:SLATE);
         c.text(LABEL,label,x+w*.5f,y+h*.5f,18,id<0?0x888998:hot||active?BLACK:WHITE,MID,w-12);
     }
 
-    private void command(int id,String key,String label,float x,float y,float w,float h,int color){
+    void command(int id,String key,String label,float x,float y,float w,float h,int color){
         boolean hot=hit(id,x,y,w,h);
         boolean main=color!=SLATE;
         c.rect(x,y,w,h,hot?WHITE:color);
@@ -92,7 +112,7 @@ final class WorkshopUi {
     }
 
     void board(){
-        interactive=a.page==HOME;
+        interactive=a.page==HOME || a.page==REPLAY;
         c.fill(BLACK,1);
         c.grain(0x83899f,.075f);
         header();
@@ -119,9 +139,10 @@ final class WorkshopUi {
         control(draft.canUndo()?UNDO:-1,t("Z   Undo","Z   撤销"),32,573,126,45,false);
         control(draft.canRedo()?REDO:-1,t("Y   Redo","Y   重做"),165,573,126,45,false);
         c.rect(32,636,259,2,GRAY);
-        command(RANDOM,"N",t("New maze","生成新图"),32,655,259,52,SLATE);
-        command(ORIGINAL,"B",t("Campaign map","载入原关"),32,716,259,52,SLATE);
-        command(RESTORE,"Home",t("Starter","恢复初始图"),32,777,259,52,SLATE);
+        command(RANDOM,"N",t("New maze","生成新图"),32,648,259,41,SLATE);
+        command(ORIGINAL,"B",t("Campaign map","载入原关"),32,695,259,41,SLATE);
+        command(RESTORE,"Home",t("Starter","恢复初始图"),32,742,259,41,SLATE);
+        command(GALLERY,"J",t("Challenges","挑战书"),32,789,259,41,GOLD);
     }
 
     private void routeChoices(){
@@ -169,14 +190,17 @@ final class WorkshopUi {
         var best=slot.best();
         c.text(LABEL,t("Personal best","个人最佳"),x,525,18,WHITE,LEFT,204);
         c.text(MONO,best==null?"--:--.---":time(best.time()),x+w,525,18,WHITE,RIGHT,218);
-        c.text(LABEL,t("Guide","试跑示范"),x,568,18,MUTED,LEFT,175);
-        String guide=a.race.planning()?t("Planning...","正在计算"):a.race.route==null?t("No guide","暂无示范"):
-                time(a.race.route.ticks()/(double)Run.HZ);
-        c.text(MONO,guide,x+w,568,18,a.race.route!=null?GOLD:MUTED,RIGHT,228);
-        command(TEST,"ENTER",t("PLAY MAP","亲自试跑"),x,610,w,68,CORAL);
         boolean ready=a.race.route!=null;
-        control(ready?GUIDE:-1,t("V    Watch guide","V    看示范"),x,688,207,55,false);
-        control(ready?CHALLENGE:-1,t("G    Race guide","G    竞速"),x+217,688,207,55,false);
+        boolean hot=hit(ready?INSPECT:-1,x,546,w,46);
+        c.rect(x,546,w,46,hot?GOLD:SLATE);
+        String label=tag(a.race.source);
+        String guide=ready?time(a.race.route.ticks()/(double)Run.HZ):
+                a.race.planning()?t("Planning...","正在计算"):t("No guide","暂无示范");
+        c.text(LABEL,t("I    Review  ","I    复盘")+label,x+14,569,18,hot?BLACK:ready?WHITE:MUTED,LEFT,203);
+        c.text(MONO,guide,x+w-14,569,18,hot?BLACK:ready?GOLD:MUTED,RIGHT,195);
+        command(TEST,"ENTER",t("PLAY MAP","亲自试跑"),x,610,w,68,CORAL);
+        control(ready?GUIDE:-1,t("V    Watch  ","V    看")+label,x,688,207,55,false);
+        control(ready?CHALLENGE:-1,t("G    Race  ","G    挑战")+label,x+217,688,207,55,false);
         control(EXPORT,t("X    Export map","X    导出地图"),x,777,207,52,false);
         control(FOLDER,t("O    Open folder","O    打开目录"),x+217,777,207,52,false);
     }
@@ -187,8 +211,8 @@ final class WorkshopUi {
             c.text(LABEL,a.notice,34,873,17,GOLD,LEFT,1515);
             return;
         }
-        String text=t("LMB  Paint      RMB  Erase      MMB  Pick      TAB  Route      Drop a .txt map to import",
-                "左键绘制      右键擦除      中键取样      Tab 切换路线      拖入 .txt 地图可导入");
+        String text=t("LMB  Paint      RMB  Erase      MMB  Pick      TAB  Route      Drop .txt / .maze / .mazerun",
+                "左键绘制      右键擦除      中键取样      Tab 切换路线      可拖入 .txt / .maze / .mazerun");
         c.text(LABEL,text,34,873,16,MUTED,LEFT,972);
         if(map.inside){
             char tile=a.slot.draft.at(map.col,map.row);
@@ -222,26 +246,51 @@ final class WorkshopUi {
 
     void inRace(){
         boolean demo=a.race.mode==WorkshopRace.Mode.DEMO;
+        boolean ready=a.game.state()==Run.State.READY;
         float x=c.right-348,y=c.top+22;
         c.slash(x,y,340,47,10,BLACK,.98f);
         c.text(LABEL,t("WORKSHOP","工坊")+"   "+number(a.level+1)+"   /   "+name(),c.right-26,
                 y+23,21,WHITE,RIGHT,289);
+        if(demo){
+            c.rect(c.right-304,c.top+69,304,24,BLACK);
+            c.text(LABEL,KeyLayout.name(a.menuRetry())+t("  Replay     Esc  Pause","  重播     Esc  暂停"),
+                    c.right-31,c.top+82,14,WHITE,RIGHT,269);
+        }
         if(a.opponent()==null){
             c.slash(c.left-18,c.top+85,239,33,8,BLACK,1);
             c.text(MONO,a.slot.code(),c.left+30,c.top+102,15,GOLD,LEFT,148);
-        }else if(a.race.mode==CHASE){
+        }else if(a.race.mode==CHASE || a.race.mode==DRILL){
             c.rect(c.left,c.top+86,92,31,BLACK,.97f);
-            c.text(LABEL,t("GHOST","示范"),c.left+32,c.top+102,14,GOLD,LEFT,53);
+            c.text(LABEL,tag(a.race.source),c.left+32,c.top+102,14,GOLD,LEFT,53);
         }
+        if(a.tab)return;
+        if(a.race.goal!=null && a.race.goal.id>=0){
+            var goal=a.race.goal;
+            String task=switch(goal.id){
+                case 0 -> t("Dash + fire only","只用冲刺和射击");
+                case 1 -> t("Both orders under 4.808 s","两种顺序跑进 4.808 秒");
+                default -> t("No shots   /   Guards ","不开枪   /   守卫 ")+a.game.bell.kills+" / 2";
+            };
+            boolean missed=goal.id==0 && !goal.onlyDashAndFire ||
+                    goal.id==1 && a.game.time()>=577./Run.HZ || goal.id==2 && a.game.bell.shots>0;
+            c.slash(c.right-312,c.top+108,302,35,7,BLACK,.88f);
+            c.text(LABEL,task,c.right-28,c.top+125,17,missed?CORAL:GOLD,RIGHT,262);
+        }
+        float foot=c.bottom-(ready?238:99);
         if(demo){
-            c.slash(530,c.bottom-89,544,58,11,BLACK,.98f);
-            c.text(LABEL,t("DEMO     Space  Pause     G  Race     Backspace  Edit",
-                    "试跑示范    空格暂停    G 竞速    退格编辑"),807,c.bottom-60,19,GOLD,MID,516);
+            c.slash(530,foot,544,54,11,BLACK,.98f);
+            c.text(LABEL,t("Space  Pause     I  Inputs     G  Race     Backspace  Edit",
+                    "空格暂停    I 复盘    G 竞速    退格编辑"),807,foot+27,19,GOLD,MID,516);
+        }else if(a.race.mode==DRILL){
+            c.slash(505,foot,590,56,11,BLACK,.98f);
+            String text=a.race.waiting?t("Take over     Move to start","接手练习    移动或使用能力开始"):
+                    t("Practice    Backspace to review","练习中    退格回到复盘");
+            c.text(LABEL,text+"     "+time(a.race.drillStart/(double)Run.HZ),805,foot+28,20,MINT,MID,551);
         }
     }
 
     void dialog(){
-        if(a.page==PLAY || a.page==HOME)return;
+        if(a.page==PLAY || a.page==HOME || a.page==REPLAY)return;
         clear();
         interactive=true;
         c.fill(BLACK,.74f);
@@ -251,41 +300,76 @@ final class WorkshopUi {
         c.poster(0,941,202,282,503,0,.655f,.73f);
         c.gradient(941,202,146,503,INK,1,0,false);
         c.text(MONO,"WORKSHOP   /   "+number(a.level+1)+"    "+a.slot.code(),423,252,18,CORAL,LEFT,474);
+        boolean drill=a.race.mode==DRILL;
+        String back=drill?t("Return to review","返回复盘"):t("Edit map","返回编辑");
         if(a.page==PAUSE){
             heading(t("PAUSED","暂停"));
             c.text(MONO,time(a.game.time()),425,391,27,WHITE,LEFT,425);
             command(GO,"ENTER",t("Resume","继续"),423,445,463,64,CORAL);
             command(AGAIN,KeyLayout.name(a.menuRetry()),t("Restart","重试"),423,521,463,58,SLATE);
-            command(EDIT,"ESC",t("Edit map","返回编辑"),423,591,463,57,SLATE);
+            command(EDIT,"ESC",back,423,591,463,57,SLATE);
         }else if(a.page==RESULTS){
             boolean demo=a.race.mode==WorkshopRace.Mode.DEMO, won=a.game.state()==Run.State.CLEARED;
-            heading(demo?t("GUIDE","试跑示范"):!won?t("CAUGHT","失手"):a.race.record?t("NEW BEST","个人最佳"):t("CLEARED","过关"));
+            heading(drill?t("PRACTICE","接手练习"):demo?tag(a.race.source):!won?t("CAUGHT","失手"):a.race.record?t("NEW BEST","个人最佳"):t("CLEARED","过关"));
             c.text(MONO,time(a.game.time()),425,397,32,GOLD,LEFT,456);
             String result=demo?t("Guide runs do not set records","示范不写入个人纪录"):
                     won?t("Seals","封印")+"   "+a.game.bell.count:
                             t("Try a different route","换一条路线试试");
             if(won&&!demo&&a.race.opponent!=null)result=t("Difference   ","本次差值   ")+diff(a.game.time()-a.race.opponent.time())+" s";
             if(a.race.record&&!a.race.persisted)result=t("Best kept in memory only","本次纪录仅在内存中保留");
-            c.text(LABEL,result,425,455,18,WHITE,LEFT,479);
-            command(demo?CHALLENGE:AGAIN,"ENTER",demo?t("Race guide","挑战示范"):t("Race again","再跑一次"),423,507,463,64,CORAL);
-            command(EDIT,"ESC",t("Edit map","返回编辑"),423,590,463,58,SLATE);
+            var goal=a.race.goal;
+            boolean challenge=goal!=null && goal.id>=0 && won;
+            c.text(LABEL,result,425,challenge?436:455,18,WHITE,LEFT,479);
+            if(challenge){
+                String mark=switch(goal.award){
+                    case 1 -> t("Goal met    Dash + fire","已完成    冲刺和射击");
+                    case 2 -> t("Left first    Under 4.808 s","左边优先    跑进 4.808 秒");
+                    case 4 -> t("Right first    Under 4.808 s","右边优先    跑进 4.808 秒");
+                    case 8 -> t("Goal met    Both guards, no shots","已完成    不开枪撞倒两名守卫");
+                    default -> t("Goal missed    Retry to try again","已过关，挑战目标还未达成");
+                };
+                if(goal.award!=0 && !goal.saved)mark+=t("    Unsaved","    未保存");
+                c.text(LABEL,mark,425,468,18,goal.award==0?GOLD:MINT,LEFT,484);
+            }
+            command(demo?CHALLENGE:AGAIN,"ENTER",demo?t("Race ","挑战")+tag(a.race.source):t("Race again","再跑一次"),423,495,463,59,CORAL);
+            command(EDIT,"ESC",back,423,562,463,55,SLATE);
+            if(a.race.completed!=null){
+                control(INSPECT,t("I    Review","I    复盘本局"),423,625,224,48,false);
+                control(EXPORT_RUN,t("X    Export race","X    导出挑战"),656,625,230,48,false);
+            }else if(won && !demo && !drill)c.text(LABEL,t("No replay. Time gap or run over 3 minutes.",
+                    "录像超出三分钟或有计时中断，无法导出。"),423,650,17,MUTED,LEFT,523);
+            if(a.noticeTime>0){
+                c.rect(376,714,848,59,INK);
+                c.text(LABEL,a.notice,401,743,17,GOLD,LEFT,795);
+            }
         }else{
             boolean quit=a.page==QUIT;
             int risk=a.maps.risk();
-            heading(quit?t("EXIT?","退出工坊？"):t("IMPORT?","导入地图？"));
+            boolean rival=a.incoming!=null, same=a.sameLayout();
+            heading(quit?t("EXIT?","退出工坊？"):rival?t("RIVAL","导入挑战？"):t("IMPORT?","导入地图？"));
             String line=quit?risk<0?t("Your drafts are safe.","改动已保存或导出。"):
-                    t("Unsaved map in slot ","这张地图还没有保存，槽位 ")+number(risk+1):
-                    t("Replace the current layout?","替换当前布局？");
+                    t("Unsaved slots","未保存的槽位")+riskList():
+                    rival?(same?t("Race in slot ","挑战槽位 "):t("Replace slot ","替换槽位 "))+
+                            number(a.incoming.slot()+1)+"     /     "+time(a.incoming.ticks()/(double)Run.HZ):
+                            same?t("Switch to the expert route?","切换到高手路线？"):t("Replace the current layout?","替换当前布局？");
             c.text(LABEL,line,425,400,20,risk>=0&&quit?CORAL:WHITE,LEFT,482);
             c.text(LABEL,quit?risk<0?t("Return any time to keep building.","下次可从当前布局继续。"):
-                    t("Go back and press X to export first.","可以先返回对应槽位，按 X 导出。"):
+                    t("Return to each slot and press X to export.","可返回这些槽位，逐张按 X 导出。"):
+                    same?t("Same layout. Your map will stay as it is.","布局相同，地图保持不变。"):
                     t("Z restores your previous map.","可按 Z 撤销，找回原图。"),425,443,18,MUTED,LEFT,484);
-            command(YES,"ENTER",quit?t("Exit","退出"):t("Import map","确认导入"),423,508,463,64,CORAL);
+            command(YES,"ENTER",quit?t("Exit","退出"):rival?t("Take challenge","接受挑战"):t("Import map","确认导入"),423,508,463,64,CORAL);
             command(Workshop.BACK,"ESC",t("Cancel","取消"),423,590,463,58,SLATE);
         }
     }
 
     private void heading(String text){c.text(TITLE,text,421,329,66,WHITE,LEFT,493);}
+
+    private String riskList(){
+        StringBuilder result=new StringBuilder();
+        int mask=a.maps.riskMask();
+        for(int i=0;i<6;i++)if((mask&(1<<i))!=0)result.append("  ").append(number(i+1));
+        return result.toString();
+    }
 
     private void help(){
         c.rect(163,74,1274,752,INK);
@@ -311,10 +395,12 @@ final class WorkshopUi {
         row(12,"T",t("Turn the preview. Races always start facing north.","转动预览。试跑时始终面朝北方。"));
         row(13,keys.label(KeyLayout.Action.RETRY),t("Retry a race. Backspace returns to the editor.","重试本局。退格键直接回到编辑器。"));
         c.rect(215,652,1164,2,GRAY);
-        c.text(LABEL,t("Drop a rectangular .txt or .maze file here in the editor. Each side must be 7 to 41 cells with a solid # border.",
-                "在编辑界面拖入 .txt 或 .maze 文本。宽高各 7 到 41 格，外圈用 # 封闭。"),216,696,18,WHITE,LEFT,786);
-        c.text(LABEL,t("Use one start (@), one exit (E) and one to eight seals (S). A missing walk does not rule out a jump.",
-                "保留一个起点 @、一个出口 E 和一至八枚封印 S。步行不通时可以尝试跳跃。"),216,747,18,MUTED,LEFT,786);
+        c.text(LABEL,t("J   Challenges      I   Review a race      B   Take over during review      X   Export the race",
+                "J 挑战书       I 复盘       复盘中按 B 接手练习，按 X 导出挑战"),216,686,18,GOLD,LEFT,787);
+        c.text(LABEL,t("Drop a .txt or .maze map or a .mazerun challenge onto the editor.",
+                "可拖入 .txt 或 .maze 地图，也可拖入 .mazerun 挑战。"),216,725,18,WHITE,LEFT,786);
+        c.text(LABEL,t("Maps need a # border, one @, one E, 1-8 seals (S) and 7 to 41 cells per side.",
+                "地图宽高各 7 到 41 格，外圈用 # 封闭。保留一个 @、一个 E 和一至八枚 S。"),216,764,18,MUTED,LEFT,786);
         command(Workshop.BACK,"ESC",t("Back","返回"),1051,687,317,68,CORAL);
     }
 

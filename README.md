@@ -72,6 +72,18 @@ Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/r
 
 按 **X** 导出的挑战放在 `~/.cutline/races`，个人最佳录像放在 `~/.cutline/replays`。录像仅包含游戏输入、计时和路线校验信息。游戏不会自行上传文件。打开录像时会在本机重演整局，核对分段和终点。这个检查能发现损坏或不兼容的路线，无法证明是谁操作的。导入不改个人纪录。
 
+## 迷宫工坊 / Maze Workshop
+
+解压 Windows 版后，双击 **Workshop.exe**。在第一张图按 **Tab** 比较步行和破障，按 **Enter** 跳进自己画的地图。按 **I** 看自动试跑的按键和第一人称画面，再按 **B** 从当前速度和位置接手。按 **J** 可以直接选三张手工挑战。
+
+[![三封挑战书，钥匙孔、岔路和天际线](docs/images/workshop-challenges.jpg)](docs/WORKSHOP.md)
+
+**先试钥匙孔**　按 **J → 1 → 回车** 载入地图。再按一次回车，等计时器出现，保持朝向，按住 **Shift 和 F**。第一枪破门，第二枪可以穿过钟门打碎后面的封印。成功后按 **X** 导出 `.mazerun`，同学把这一个文件拖进工坊就能拿到地图和你的幽灵。
+
+[工坊操作和分享方法](docs/WORKSHOP.md) · [八条带按键的路线](workshop/src/main/resources/challenges/Routes.md) · [最短路线课堂实验](docs/WORKSHOP-LAB.md)
+
+Launch **Workshop.exe** to draw, test and share your own maze. **J** opens three expert challenges. **I** shows a route, its first-person view and the actual controls. **B** lets you take over for practice. Drop a `.mazerun` file from the included `Challenges` folder onto the editor and press **G** after confirming to race its ghost.
+
 ## 离线 Java 课堂包 / Editable Java lab
 
 学校电脑有 JDK 17 或 21 的话，先下载并解压 **[离线 Java 课堂包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)**。包内包含源码和编译要用的库。在解压目录打开终端，用下表中的 Lab 脚本启动。`CUTLINE.exe` 仅随 Windows 免安装版提供。可以跟着[课堂导览](docs/CLASSROOM.md)改一行 Java，观察迷宫里的捷径是否还存在。
@@ -92,6 +104,8 @@ Use JDK 17 or 21 and a desktop with an OpenGL driver. The Gradle wrapper downloa
 .\gradlew.bat run
 .\gradlew.bat check
 .\gradlew.bat verifyGraphics
+.\gradlew.bat workshop
+.\gradlew.bat checkWorkshop verifyWorkshop
 .\gradlew.bat classroomZip
 ```
 

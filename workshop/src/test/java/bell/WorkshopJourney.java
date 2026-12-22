@@ -2,6 +2,8 @@ package bell;
 
 import bell.game.Run;
 import bell.workshop.DraftStore;
+import bell.workshop.Challenges;
+import bell.workshop.MapReplay;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
@@ -223,6 +225,25 @@ public final class WorkshopJourney extends Workshop {
         key(ESCAPE);verify(page==Page.PAUSE,"Help to pause");
         key(ESCAPE);
         verify(page==Page.HOME,"Pause to editor");
+        key(ENTER);press(Input.Buttons.LEFT);
+        key(R);step(.25);
+        verify(game.bell.shots==2,"Keep firing over retry");
+        key(P);key(R);step(.25);
+        verify(game.bell.shots==2,"Keep firing over paused retry");
+        key(R);key(R);step(.25);
+        verify(game.bell.shots==2,"Keep firing over repeated retries");
+        focus(false);step();focus(true);step();key(R);step(.25);
+        verify(game.bell.shots==0 && game.time()==0,"Lose focus to cancel a held shot");
+        release();press(Input.Buttons.LEFT);step(.25);
+        verify(game.bell.shots==2,"New shot after focus loss");
+        release();
+        focus(false);focus(true);key(G);
+        verify(page==Page.PAUSE && game.bell.shots==2,"Ignore stale input after rapid focus change");
+        key(ESCAPE);
+        cell(9,8);focus(false);focus(true);press(Input.Buttons.LEFT);release();
+        verify(slot.starter() && !dragging,"Focus click does not paint");
+        focus(false);step();step();focus(true);press(Input.Buttons.RIGHT);release();
+        verify(slot.starter() && !dragging,"Delayed focus click does not erase");
         options.keys.bind(KeyLayout.Action.RETRY,G);
         key(V);key(G);
         verify(page==Page.PLAY && race.mode==WorkshopRace.Mode.CHASE,"Demo navigation after rebinding retry");
@@ -230,6 +251,190 @@ public final class WorkshopJourney extends Workshop {
         key(ESCAPE);key(menuRetry());verify(page==Page.PLAY,"Menu retry");
         options.keys.reset();
         key(BACKSPACE);
+    }
+
+    private void seekDone(){
+        for(int i=0;i<200 && review.seeking();i++)step();
+        verify(!review.seeking() && review.tick()==review.target,"Seek");
+    }
+
+    private void reviewGuide(){
+        button(1222,572,INSPECT);
+        verify(page==Page.REPLAY && review.tick()==0 && review.keys()==0,"Route review");
+        key(RIGHT_BRACKET);
+        verify(review.tick()==1 && (review.keys()&WorkshopReview.HOOK)!=0,"Opening action");
+        key(D);seekDone();
+        verify(review.tick()==23 && review.scene.bell.count==1,"First seal");
+        save("analysis");
+        key(COMMA);seekDone();
+        verify(review.tick()==22 && review.scene.bell.count==0,"Undo a seal");
+        key(PERIOD);key(D);seekDone();
+        verify(review.tick()==197 && review.scene.bell.count==2,"Second seal");
+        key(A);seekDone();verify(review.tick()==23,"Previous seal");
+        key(END);seekDone();verify(review.tick()==368 && review.scene.ended(),"End");
+        key(SPACE);step(.10);
+        verify(review.playing && review.tick()>10 && review.tick()<32,"Restart");
+        focus(false);int when=review.tick();step(.25);focus(true);
+        verify(!review.playing && review.tick()==when,"Suspend review");
+        key(HOME);key(DOWN);key(DOWN);
+        verify(review.speed==0,"Quarter speed");
+        key(SPACE);int first=review.tick();step(.1);
+        verify(review.tick()==first+3,"Rate");
+        key(SPACE);
+        button(1050,809,RATE);
+        verify(review.speed==1,"Rate button");
+        point(439,806);press(Input.Buttons.LEFT);
+        point(715,805);step();release();seekDone();
+        verify(review.tick()==184 || Math.abs(review.tick()-184)<=1,"Timeline");
+        cell(6,12);press(Input.Buttons.LEFT);release();seekDone();
+        verify(review.tick()<=2,"Seek along route");
+        key(RIGHT);seekDone();
+        verify(review.tick()>=120 && review.tick()<=122,"Seek one second");
+        key(L);save("analysis-en");key(L);
+        key(HOME);key(D);seekDone();
+        float speed=review.scene.player.speed;
+        button(1236,728,TAKE_OVER);
+        verify(race.mode==WorkshopRace.Mode.DRILL && race.waiting && game.bell.ticks==23 &&
+                game.player.speed==speed && game.bell.count==1,"Exact practice entry");
+        step(.5);verify(game.bell.ticks==23,"Practice waits");
+        save("practice");
+        options.ghost=false;
+        key(TAB);verify(tab && waitingForPractice() && !options.ghost,"Practice clock on map");
+        save("practice-map");options.ghost=true;
+        key(W);verify(game.bell.ticks==25 && !race.waiting,"Practice play");
+        key(R);step();verify(race.waiting && game.bell.ticks==23,"Practice retry");
+        key(BACKSPACE);
+        verify(page==Page.REPLAY && review.tick()==23 && !review.playing,"Return to review");
+        key(G);verify(page==Page.PLAY && race.mode==WorkshopRace.Mode.CHASE && game.bell.ticks==0,"Full chase");
+        key(BACKSPACE);
+        key(V);step(.10);key(I);verify(page==Page.REPLAY,"From demo");
+        key(ESCAPE);
+        ready();
+    }
+
+    /** Feed real key transitions at 60 Hz for all four challenge objectives. */
+    private void hold(int frames,int... keys){
+        Set<Integer> next=new HashSet<>();
+        for(int code:keys)next.add(code);
+        down.retainAll(next);
+        for(int code:next)if(!down.contains(code))startKey(code);
+        for(int i=0;i<frames && page==Page.PLAY;i++)step();
+    }
+
+    private void fork(boolean right){
+        hold(34,right?RIGHT:LEFT);
+        hold(24,W,F,G);
+        hold(40,W,F,Q,SHIFT_LEFT);
+        hold(36,W,F,G);
+        int strafe=right?D:A;
+        hold(5,strafe,E,SHIFT_LEFT);
+        for(int i=1;i<4;i++){hold(17,strafe);hold(5,strafe,SHIFT_LEFT);}
+        if(right)hold(10,D);
+        else{
+            hold(7,A);
+            for(int i=0;i<5;i++){
+                hold(5,S,SHIFT_LEFT);
+                hold(17,S);
+            }
+        }
+        down.clear();
+        verify(page==Page.RESULTS && game.bell.ticks==(right?347:542) && race.goal.award==(right?4:2),
+                "Fork order "+right+" in "+game.bell.ticks);
+    }
+
+    private void earn(int id){
+        key(G);
+        if(id==0){
+            hold(15,W,SHIFT_LEFT,F);down.clear();
+            verify(page==Page.RESULTS && !maps.goals.complete(id),"Movement disallowed");
+            key(R);key(Q);key(Q);hold(15,SHIFT_LEFT,F);down.clear();
+            verify(page==Page.RESULTS && game.bell.ticks==26,"Shoot and dash");
+        }else if(id==1){
+            fork(true);
+            verify(!maps.goals.complete(id) && maps.goals.have(4),"Still need the second order");
+            key(R);fork(false);
+        }else{
+            hold(5,W,G);hold(35,W);hold(5,W,G);hold(65,W);
+            hold(6,W,G);hold(10,W);hold(6,W,G);hold(28,W);
+            hold(5,W,E,SHIFT_LEFT);hold(18,W);hold(5,W,SHIFT_LEFT);
+            hold(18,W);hold(5,W,SHIFT_LEFT);hold(18,W);
+            down.clear();
+            verify(page==Page.RESULTS && game.bell.ticks==442 && game.bell.shots==0,"Skyline no shots");
+        }
+        verify(race.goal.saved && maps.goals.complete(id),"Challenge mark");
+        save("goal-"+(id+1));
+        key(ESCAPE);
+    }
+
+    private void challenges(){
+        button(100,811,GALLERY);verify(page==Page.DUEL,"Challenge gallery");
+        save("challenges");key(L);save("challenges-en");key(L);
+        key(NUM_3);verify(page==Page.COURSES,"Confirm challenge");
+        key(ESCAPE);verify(page==Page.DUEL,"Back to challenges");
+        point(1466,66);press(Input.Buttons.LEFT);release();
+        verify(page==Page.HOME,"Exit gallery");
+        for(int i=0;i<3;i++){
+            key(J);
+            point(288+i*516,450);press(Input.Buttons.LEFT);release();
+            verify(page==Page.COURSES && slot.starter(),"Wait for confirmation");
+            key(ENTER);ready();
+            verify(Challenges.find(slot.source())==i && race.source==WorkshopRace.Source.EXPERT,"Expert available");
+            save("challenge-"+(i+1));
+            key(I);key(NUM_1);
+            verify(race.source==WorkshopRace.Source.AUTO,"Switch to simple route");
+            int guide=review.length();
+            button(124,254,SOURCE+1);
+            verify(race.source==WorkshopRace.Source.EXPERT && review.length()<guide,"Switch to expert shortcut");
+            key(RIGHT_BRACKET);
+            if(i==2){key(RIGHT_BRACKET);key(RIGHT_BRACKET);key(RIGHT_BRACKET);key(RIGHT_BRACKET);}
+            seekDone();
+            save("expert-"+(i+1));
+            key(END);seekDone();
+            verify(review.scene.state()==Run.State.CLEARED,"Replay expert");
+            if(i==0){
+                key(B);step();
+                verify(race.drillStart==0,"Practice short replay");
+                startKey(SHIFT_LEFT);startKey(F);
+                for(int j=0;j<14;j++)step();
+                down.clear();
+                verify(page==Page.RESULTS && game.bell.ticks==26 && game.state()==Run.State.CLEARED &&
+                        slot.best()==null && race.completed==null,"No record for drill");
+                key(ESCAPE);verify(page==Page.REPLAY,"Drill result");
+            }
+            key(ESCAPE);key(V);
+            for(int j=0;page==Page.PLAY && j<80;j++)step(.10);
+            verify(page==Page.RESULTS && game.bell.ticks==race.route.ticks() &&
+                    slot.best()==null && race.completed==null,"Expert ending");
+            verify(!maps.goals.complete(i),"An automatic demonstration earned a mark");
+            key(ESCAPE);
+            if(i==1){
+                key(I);float yaw=review.scene.player.yaw;
+                key(B);
+                verify(yaw>1.55f && game.player.yaw==yaw && game.bell.ticks==0,"Restore starting view");
+                hold(1,W,F,G);down.clear();
+                verify(game.bell.grapples==1,"Hook after takeover");
+                key(BACKSPACE);key(ESCAPE);
+            }
+            earn(i);
+            if(i==0){
+                key(G);startKey(SHIFT_LEFT);press(Input.Buttons.LEFT);
+                for(int j=0;j<20 && page==Page.PLAY;j++)step();
+                down.clear();
+                verify(page==Page.RESULTS,"Hold mouse over finish");
+                key(R);step(.25);
+                verify(game.bell.shots==2,"Keep firing on results retry");
+                key(R);startKey(SHIFT_LEFT);
+                for(int j=0;j<20 && page==Page.PLAY;j++)step();
+                down.clear();
+                verify(page==Page.RESULTS,"Finish on repeated mouse retry");
+                release();point(80,60);press(Input.Buttons.LEFT);step();key(R);step(.25);
+                verify(game.bell.shots==0 && game.time()==0,"Fresh menu click must not fire");
+                release();key(BACKSPACE);
+            }
+            key(Z);ready();verify(slot.starter(),"Undo challenge");
+        }
+        verify(new ChallengeProgress(home).count()==4,"Stored challenge marks");
+        key(J);save("goals");key(ESCAPE);
     }
 
     private void drop(Path path){filesDropped(new String[]{path.toString()});step();}
@@ -243,6 +448,8 @@ public final class WorkshopJourney extends Workshop {
         }
         Files.writeString(file,"\ufeff"+STRAIGHT.replace("\n","\r\n"));
         drop(file);verify(page==Page.COURSES,"Confirm drop");
+        focus(false);focus(true);key(ENTER);
+        verify(page==Page.COURSES && slot.source().equals(initial),"Stale key cannot confirm import");
         save("import");
         key(ESCAPE);verify(page==Page.HOME && slot.source().equals(initial),"Cancel import");
         drop(file);key(ENTER);ready();
@@ -264,6 +471,16 @@ public final class WorkshopJourney extends Workshop {
         verify(race.record && race.persisted && slot.best()!=null,"Write personal record");
         double fastest=game.time();
         save("winner");
+        button(760,650,EXPORT_RUN);
+        Path shared;
+        try(var files=Files.list(home.resolve("exports"))){
+            shared=files.filter(p->p.toString().endsWith(".mazerun")).findFirst().orElseThrow();
+        }
+        verify(MapReplay.load(shared).ticks()==game.bell.ticks,"Export a challenge");
+        button(520,651,INSPECT);
+        verify(page==Page.REPLAY && race.source==WorkshopRace.Source.LATEST,"Replay own run");
+        key(END);seekDone();
+        verify(review.scene.time()==fastest,"Replay time");
         key(ESCAPE);
         WorkshopMaps other=new WorkshopMaps(home);
         verify(other.slot().best()!=null && other.slot().best().time()==fastest && scores.finished()==0,
@@ -279,6 +496,35 @@ public final class WorkshopJourney extends Workshop {
         key(Z);verify(slot.best()!=null && slot.best().time()==fastest,"Undo restores ghost");
         key(HOME);ready();
         verify(slot.best()==null && Files.readString(file).startsWith("\ufeff"),"No write to imported file");
+
+        Path broken=Files.writeString(report.resolve("broken.mazerun"),"bad");
+        drop(broken);
+        for(int i=0;i<500 && notice.indexOf("无法复核")<0;i++)step();
+        verify(notice.contains("无法复核") && page==Page.HOME && slot.starter(),"Reject damaged file");
+        key(NUM_2);ready();drop(shared);
+        filesDropped(new String[]{broken.toString()});
+        for(int i=0;i<500 && page==Page.HOME;i++)step();
+        verify(page==Page.COURSES && level==1 && slot.starter(),"Imported target confirmed before layout changes");
+        save("accept");
+        key(ESCAPE);verify(slot.starter() && level==1,"Decline incoming ghost");
+        drop(shared);
+        for(int i=0;i<500 && page==Page.HOME;i++)step();
+        key(ENTER);ready();
+        verify(slot.index==0 && slot.source().equals(STRAIGHT) && race.source==WorkshopRace.Source.GUEST &&
+                race.route.ticks()/(double)Run.HZ==fastest,"Shared target matches");
+        drop(shared);
+        for(int i=0;i<500 && page==Page.HOME;i++)step();
+        verify(sameLayout(),"Recognize same map");
+        key(ENTER);
+        key(J);key(NUM_2);key(ENTER);ready();key(Z);ready();
+        verify(race.source==WorkshopRace.Source.GUEST,"Previous rival survives a trip to the gallery");
+        key(I);key(NUM_1);key(NUM_3);
+        verify(race.source==WorkshopRace.Source.GUEST,"Return to incoming run");
+        key(G);verify(opponent().time()==fastest,"Race incoming ghost");
+        key(BACKSPACE);key(Z);ready();
+        verify(slot.starter() && race.get(WorkshopRace.Source.GUEST)==null,"Undo imported course");
+        key(Y);ready();verify(race.get(WorkshopRace.Source.GUEST)!=null,"Redo imported course");
+        key(HOME);ready();
     }
 
     private void conflicts() throws IOException {
@@ -304,6 +550,19 @@ public final class WorkshopJourney extends Workshop {
         key(ESCAPE);verify(page==Page.QUIT,"Exit dialog");
         button(500,623,Workshop.BACK);
         verify(page==Page.HOME,"Cancel exit");
+
+        key(NUM_2);key(N);key(NUM_3);key(N);
+        key(ESCAPE);verify(page==Page.QUIT && maps.riskMask()==0,"Initial close is safe");
+        var outside=new WorkshopMaps(home);
+        for(int i=1;i<=2;i++){
+            var replacement=outside.select(i);
+            replacement.generate();replacement.save();
+        }
+        key(ENTER);
+        verify(page==Page.QUIT && maps.riskMask()==6 && slot.index==1,"Concurrent changes need another confirmation");
+        save("two-conflicts");
+        key(ESCAPE);key(X);key(NUM_3);key(X);
+        verify(closeWindow(),"All stale maps exported");
     }
 
     @Override public void render(){
@@ -315,6 +574,8 @@ public final class WorkshopJourney extends Workshop {
             editor();
             allGuides();
             timing();
+            reviewGuide();
+            challenges();
             importsAndRecords();
             conflicts();
             finished=true;

@@ -1,6 +1,8 @@
 package bell;
 
 import bell.game.Maze;
+import bell.game.Run;
+import bell.game.Trace;
 import bell.ui.Canvas;
 import bell.workshop.Draft;
 import bell.workshop.RoutePlan;
@@ -163,14 +165,25 @@ final class MapBoard {
             var a=path.get(i);
             var b=path.get(i+1);
             float x=cx(a)+(cx(b)-cx(a))*(j-i),z=cz(a)+(cz(b)-cz(a))*(j-i);
-            c.diamond(x,z,w*1.08f,BLACK,1);
-            c.diamond(x,z,w*.67f,WHITE,1);
+            float dx=signum(cx(b)-cx(a)),dz=signum(cz(b)-cz(a));
+            pointer(x,z,dx,dz,w*1.50f,BLACK);
+            pointer(x,z,dx,dz,w*.89f,WHITE);
         }
     }
 
     private static float clamp(float x,float low,float high){return max(low,min(high,x));}
 
+    private void pointer(float x,float z,float dx,float dz,float r,int color){
+        c.tri(x+dx*r,z+dz*r,
+                x-dx*r*.85f+dz*r*.82f,z-dz*r*.85f-dx*r*.82f,
+                x-dx*r*.85f-dz*r*.82f,z-dz*r*.85f+dx*r*.82f,color,1);
+    }
+
     void draw(WorkshopMaps.Slot slot,int routeMode,int tool,float time,boolean interactive){
+        draw(slot,routeMode,tool,time,interactive,null);
+    }
+
+    void draw(WorkshopMaps.Slot slot,int routeMode,int tool,float time,boolean interactive,WorkshopReview review){
         Draft d=slot.draft;
         float w=d.width()*size,h=d.height()*size;
         roof=ROOFS[slot.index];edge=BEVELS[slot.index];
@@ -200,10 +213,18 @@ final class MapBoard {
                 c.rect(cx(point)-.5f*size,cz(point)-.5f*size,size,size,0xfd4632);
             }
         }
+        Run run=review==null?null:review.scene.bell;
+        if(review!=null)trail(review);
         for(int z=1;z<d.height()-1;z++)for(int x=1;x<d.width()-1;x++){
-            char t=d.at(x,z);
+            char t=run==null?d.at(x,z):run.maze.at(x,z);
+            if(run!=null){
+                if(t=='H'||t=='W'||t=='@')continue;
+                if(t=='S' && run.taken[run.maze.seals.indexOf(new Maze.Point(x,z))])continue;
+                if(t=='+' && run.spent[run.maze.tokens.indexOf(new Maze.Point(x,z))])continue;
+            }
             if(t!='.'&&t!='#')glyph(t,x0+(x+.5f)*size,z0+(z+.5f)*size,size,false);
         }
+        if(run!=null)actors(run);
         if(inside && interactive){
             float x=x0+size*col,z=z0+size*row;
             boolean border=col==0||row==0||col==d.width()-1||row==d.height()-1;
@@ -213,6 +234,45 @@ final class MapBoard {
             c.rect(x+3,z+3,size-6,size-6,BLACK);
             glyph(TOOLS.charAt(tool),x+size/2,z+size/2,size*.78f,true);
         }
+    }
+
+    float mapX(float x){return x0+x*size/Maze.CELL;}
+    float mapZ(float z){return z0+z*size/Maze.CELL;}
+
+    private void trail(WorkshopReview review){
+        var samples=review.tape.trace().points;
+        float w=clamp(size*.19f,3,9);
+        float elapsed=(float)review.scene.time();
+        for(int pass=0;pass<2;pass++){
+            for(int i=1;i<samples.size();i++){
+                Trace.Sample a=samples.get(i-1),b=samples.get(i);
+                boolean future=a.time()>=elapsed;
+                float ax=mapX(a.x()),az=mapZ(a.z()),bx=mapX(b.x()),bz=mapZ(b.z());
+                if(pass==0)c.line(ax,az,bx,bz,w+3,BLACK,future?.75f:1);
+                else c.line(ax,az,bx,bz,future?w*.5f:w,future?WHITE:b.powered()?RED_INK:ICE,1);
+            }
+        }
+        for(Trace.Split s:review.tape.trace().splits){
+            if(s.time()>elapsed)continue;
+            c.diamond(mapX(s.x()),mapZ(s.z()),size*.26f,BLACK,1);
+            c.diamond(mapX(s.x()),mapZ(s.z()),size*.15f,MINT,1);
+        }
+    }
+
+    private void actors(Run run){
+        for(var enemy:run.shades)if(enemy.alive())glyph(enemy.hunter?'H':'W',
+                mapX(enemy.x),mapZ(enemy.z),size,false);
+        var p=run.player;
+        float x=mapX(p.x),z=mapZ(p.z),r=clamp(size*.5f,10,25);
+        float dx=(float)sin(p.yaw),dz=-(float)cos(p.yaw);
+        if(p.pull>0){
+            c.line(x,z,mapX(p.pullX),mapZ(p.pullZ),5,BLACK,1);
+            c.line(x,z,mapX(p.pullX),mapZ(p.pullZ),2,GOLD,1);
+        }
+        c.circle(x,z,r,4,BLACK,1);
+        c.circle(x,z,r,2,GOLD,1);
+        pointer(x,z,dx,dz,r*.86f,BLACK);
+        pointer(x,z,dx,dz,r*.56f,p.powered()?RED_INK:GOLD);
     }
 
     // Cover each intervening tile when a drag moves faster than the display rate.

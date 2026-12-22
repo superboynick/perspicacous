@@ -1,20 +1,25 @@
 # Run from a Windows x64 checkout with JDK 21. No installer or administrator rights needed.
 [CmdletBinding()]
-param([switch]$Offline)
+param([switch]$Offline, [switch]$CampaignOnly)
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 $version = "1.0.0"
 
-function Test-CutlineApplication([string]$Path) {
-    $executable = (Resolve-Path -LiteralPath (Join-Path $Path "CUTLINE.exe")).Path
-    $process = Start-Process -FilePath $executable -WorkingDirectory $Path -WindowStyle Hidden -PassThru -ArgumentList "--check"
-    if (!$process.WaitForExit(90000)) {
-        $process.Kill()
-        throw "CUTLINE failed to finish its desktop check in 90 seconds."
+function Test-CutlineApplication([string]$Path, [string]$Name = "CUTLINE.exe") {
+    $executable = (Resolve-Path -LiteralPath (Join-Path $Path $Name)).Path
+    $folder = [Management.Automation.WildcardPattern]::Escape($Path)
+    $process = Start-Process -FilePath $executable -WorkingDirectory $folder -WindowStyle Hidden -PassThru -ArgumentList "--check"
+    try {
+        if (!$process.WaitForExit(90000)) {
+            $process.Kill()
+            throw "$Name failed to finish its desktop check in 90 seconds."
+        }
+        if ($process.ExitCode -ne 0) { throw "$Name exited with code $($process.ExitCode)." }
+    } finally {
+        $process.Dispose()
     }
-    if ($process.ExitCode -ne 0) { throw "CUTLINE exited with code $($process.ExitCode)." }
 }
 
 Push-Location -LiteralPath $repo
@@ -24,6 +29,7 @@ try {
     if ($jdkVersion -notmatch '^21\.') { throw "Packaging requires the JDK 21 jpackage utility." }
     if (![Environment]::Is64BitOperatingSystem) { throw "A Windows x64 host is required." }
     $gradle = @("--console", "plain", "check", "installDist")
+    if (!$CampaignOnly) { $gradle += @("workshopJar", "checkWorkshop", "verifyWorkshop") }
     if ($Offline) { $gradle += "--offline" }
     & .\gradlew.bat @gradle
     if ($LASTEXITCODE -ne 0) { throw "Gradle verification failed." }
@@ -70,6 +76,12 @@ try {
     Copy-Item -LiteralPath "notices" -Destination (Join-Path $app "notices") -Recurse
     Copy-Item -LiteralPath "docs\PLAY.txt" -Destination $app
     Test-CutlineApplication -Path $app
+    if (!$CampaignOnly) {
+        $combined = Join-Path $temp "combined\CUTLINE"
+        & .\workshop\Add-Workshop.ps1 -Player $app -Jar ".\build\libs\workshop-$version.jar" -Output $combined
+        $app = $combined
+        Copy-Item -LiteralPath "workshop\src\main\resources\challenges" -Destination (Join-Path $app "Challenges") -Recurse
+    }
     Compress-Archive -LiteralPath $app -DestinationPath $staged -CompressionLevel Optimal
 
     # Verify what the player receives, including a path with spaces and Chinese characters.
@@ -77,6 +89,14 @@ try {
     Expand-Archive -LiteralPath $staged -DestinationPath $testPath
     $unpacked = Join-Path $testPath "CUTLINE"
     Test-CutlineApplication -Path $unpacked
+    if (!$CampaignOnly) { Test-CutlineApplication -Path $unpacked -Name "Workshop.exe" }
+    foreach ($item in Get-ChildItem -LiteralPath $app -Recurse -Force -File) {
+        $relative = $item.FullName.Substring($app.Length + 1)
+        $received = Join-Path $unpacked $relative
+        if ((Get-FileHash -LiteralPath $received).Hash -ne (Get-FileHash -LiteralPath $item.FullName).Hash) {
+            throw "Extraction changed $relative."
+        }
+    }
     if (!(Test-Path -LiteralPath (Join-Path $unpacked "notices\README.md"))) {
         throw "The archive is missing the third-party notice index."
     }

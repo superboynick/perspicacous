@@ -39,7 +39,7 @@ tasks.register('workshop', JavaExec) {
     if (System.getProperty('os.name').startsWith('Mac')) jvmArgs '-XstartOnFirstThread'
 }
 
-def probes = ['DraftChecks', 'RouteChecks', 'PilotChecks']
+def probes = ['DraftChecks', 'RouteChecks', 'PilotChecks', 'ReplayChecks', 'ChallengeChecks']
 probes.each { probe ->
     tasks.register("workshop" + probe, JavaExec) {
         group = 'verification'

@@ -6,6 +6,7 @@ import bell.game.Stage;
 import bell.workshop.Draft;
 import bell.workshop.DraftStore;
 import bell.workshop.MazeMaker;
+import bell.workshop.MapReplay;
 import bell.workshop.RoutePlan;
 
 import java.io.IOException;
@@ -20,11 +21,13 @@ final class WorkshopMaps {
     static final long FIRST_SEED=42L;
     enum Storage { READY, STORED, DIRTY, CONFLICT, UNREADABLE, UNWRITABLE }
     final DraftStore store;
+    final ChallengeProgress goals;
     final Slot[] slots=new Slot[DraftStore.SLOTS];
     private int selected;
 
     WorkshopMaps(Path home){
         store=new DraftStore(home);
+        goals=new ChallengeProgress(home);
         select(0);
     }
 
@@ -43,6 +46,7 @@ final class WorkshopMaps {
         private Storage status=Storage.READY;
         long lastSeed=FIRST_SEED;
         RoutePlan walk, open;
+        MapReplay latest, guest;
 
         Slot(int index){
             this.index=index;
@@ -94,6 +98,11 @@ final class WorkshopMaps {
             return records.record(run);
         }
         boolean scoreSaved(){return records.writable;}
+        void mark(ChallengeProgress.Attempt goal,Session run){
+            if(run!=started || !source().equals(startLayout))return;
+            goal.award=goal.evaluate(run.bell);
+            if(goal.award!=0)goal.saved=goals.mark(goal.award);
+        }
         Session newRace(){
             startLayout=source();
             started=new Session(new Run(stage,new Maze(startLayout)));
@@ -167,11 +176,16 @@ final class WorkshopMaps {
         }
     }
 
-    Slot select(int index){
+    Slot peek(int index){
         if(index<0 || index>=slots.length)throw new IllegalArgumentException("Slot");
         if(slots[index]==null)slots[index]=new Slot(index);
+        return slots[index];
+    }
+
+    Slot select(int index){
+        Slot selectedSlot=peek(index);
         selected=index;
-        return slot();
+        return selectedSlot;
     }
 
     Slot slot(){return slots[selected];}
@@ -181,5 +195,10 @@ final class WorkshopMaps {
     int risk(){
         for(Slot slot:slots)if(slot!=null && slot.atRisk())return slot.index;
         return -1;
+    }
+    int riskMask(){
+        int mask=0;
+        for(Slot slot:slots)if(slot!=null && slot.atRisk())mask|=1<<slot.index;
+        return mask;
     }
 }

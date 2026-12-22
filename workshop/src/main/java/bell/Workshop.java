@@ -1,8 +1,10 @@
 package bell;
 
 import bell.render.SceneRenderer;
+import bell.workshop.Challenges;
 import bell.workshop.Draft;
 import bell.workshop.DraftStore;
+import bell.workshop.MapReplay;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
@@ -16,6 +18,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Locale;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 import static bell.Controls.pressed;
 import static bell.WorkshopRace.Mode.*;
@@ -27,13 +32,17 @@ public class Workshop extends Cutline {
     static final int SLOT=10, TILE=20, UNDO=40, REDO=41, RANDOM=42, ORIGINAL=43,
             RESTORE=44, WALK=45, OPEN=46, EXPORT=47, FOLDER=48, TEST=49,
             GUIDE=50, CHALLENGE=51, INFO=52, LANG=53, EXIT=54, BACK=55,
-            YES=56, AGAIN=57, GO=58, EDIT=59, CAMERA=60, SILENCE=61;
+            YES=56, AGAIN=57, GO=58, EDIT=59, CAMERA=60, SILENCE=61,
+            GALLERY=62, INSPECT=63, EXPORT_RUN=64, TAKE_OVER=65, TOGGLE=66, BEFORE=67, AFTER=68,
+            RATE=69, SOURCE=70, SCRUB=74, LAST_SEAL=75, NEXT_SEAL=76;
 
     final WorkshopMaps maps;
     final WorkshopRace race;
     final boolean hidden;
     WorkshopUi ui;
     MapBoard board;
+    ChallengeMenu gallery;
+    WorkshopReview review;
     WorkshopMaps.Slot slot;
     int brush, routeMode=1, direction;
     float mx,my;
@@ -49,13 +58,18 @@ public class Workshop extends Cutline {
     private boolean skip=true;
     private Page from;
     private String pending;
+    private Future<MapReplay> loading;
+    MapReplay incoming;
+    private boolean scrubbing, following;
+    private boolean challenge;
     private String[] dropped;
     private final Options previewOptions=new Options();
     private FrameBuffer preview;
     private SpriteBatch picture;
     private final Matrix4 projection=new Matrix4();
     private boolean hasPicture;
-    private boolean exiting;
+    private boolean exiting, discardEdges, refocusing;
+    private int warned;
 
     public static void main(String[] args) throws IOException {
         var list=Arrays.asList(args);
@@ -91,6 +105,7 @@ public class Workshop extends Cutline {
         volumeFx=settings.effects;
         previewOptions.quality=0;
         previewOptions.motion=0;
+        previewOptions.fov=settings.fov;
         race=new WorkshopRace(settings);
         maps=new WorkshopMaps(root);
         slot=maps.slot();
@@ -102,6 +117,7 @@ public class Workshop extends Cutline {
         super.create();
         board=new MapBoard(canvas);
         ui=new WorkshopUi(this,canvas,board);
+        gallery=new ChallengeMenu(this,canvas);
         preview=new FrameBuffer(Pixmap.Format.RGBA8888,768,432,false);
         picture=new SpriteBatch();
         picture.disableBlending();
@@ -119,9 +135,14 @@ public class Workshop extends Cutline {
         focused=on;
         skip=true;
         if(!on && ui!=null){
+            discardEdges=true;
+            refocusing=true;
             releaseBrush();
+            scrubbing=following=false;
+            if(review!=null)review.playing=false;
             if(page==Page.PLAY)pauseRace();
             race.keys.lostFocus();
+            race.continueFire=false;
             sound.stopEffects();
         }
     }
@@ -130,8 +151,12 @@ public class Workshop extends Cutline {
         if(!hidden)race.keys.capture(capture);
     }
 
+    @Override public boolean waitingForPractice(){
+        return page==Page.PLAY && race.mode==DRILL && race.waiting;
+    }
+
     @Override void filesDropped(String[] files){
-        if(files!=null)dropped=files.clone();
+        if(files!=null && page==Page.HOME && loading==null && dropped==null)dropped=files.clone();
     }
 
     // Windows can request a close mid-stroke or after another window replaced a slot.
@@ -145,11 +170,16 @@ public class Workshop extends Cutline {
     }
 
     private void askExit(){
-        pending=null;
+        cancelImport();
         if(page!=Page.HOME)edit();
         int risk=maps.risk();
+        warned=maps.riskMask();
         if(risk>=0 && slot.index!=risk)select(risk);
         switchPage(Page.QUIT);
+    }
+
+    boolean sameLayout(){
+        return pending!=null && pending.equals(incoming==null?slot.source():maps.peek(incoming.slot()).source());
     }
 
     private void receive(){
@@ -160,7 +190,13 @@ public class Workshop extends Cutline {
         }
         releaseBrush();
         try{
-            String source=DraftStore.read(Path.of(files[0]));
+            Path path=Path.of(files[0]);
+            if(files[0].toLowerCase(Locale.ROOT).endsWith(".mazerun")){
+                loading=race.read(path);
+                message("Checking the run...  Esc  Cancel","正在复核路线，按 Esc 取消");
+                return;
+            }
+            String source=DraftStore.read(path);
             if(source.equals(slot.source())){
                 message("This map is already open","当前就是这张地图");return;
             }
@@ -169,6 +205,41 @@ public class Workshop extends Cutline {
         }catch(IOException | IllegalArgumentException | SecurityException error){
             message("Invalid map. Press F1 for file rules","无法载入地图。按 F1 查看文本规则");
         }
+    }
+
+    private void cancelImport(){
+        if(loading!=null)loading.cancel(true);
+        loading=null;
+        pending=null;
+        incoming=null;
+        challenge=false;
+        dropped=null;
+    }
+
+    private void checkImport(){
+        if(pressed(ESCAPE)){cancelImport();noticeTime=0;return;}
+        if(!loading.isDone())return;
+        try{incoming=loading.get();}
+        catch(InterruptedException e){Thread.currentThread().interrupt();}
+        catch(ExecutionException invalid){incoming=null;}
+        loading=null;
+        if(incoming==null)message("The run could not be verified","无法复核这条路线");
+        else{
+            pending=incoming.source();
+            switchPage(Page.COURSES);
+        }
+    }
+
+    private void confirmImport(){
+        if(incoming!=null && incoming.slot()!=level)select(incoming.slot());
+        switchPage(Page.HOME);
+        if(slot.draft.replace(pending))commit();
+        else if(challenge && !race.choose(WorkshopRace.Source.EXPERT))race.request(slot,true);
+        if(incoming!=null){
+            race.attach(slot,incoming);
+            if(!slot.atRisk())message("Rival loaded. I to review, G to race","已载入对手，按 I 复盘，G 竞速");
+        }
+        cancelImport();
     }
 
     private void switchPage(Page next){
@@ -189,7 +260,7 @@ public class Workshop extends Cutline {
     }
 
     private void edited(boolean immediate){
-        race.request(slot);
+        race.request(slot,challenge);
         rebuilding=true;
         countdown=immediate?0:.15f;
     }
@@ -267,6 +338,8 @@ public class Workshop extends Cutline {
         if(pressed(ESCAPE))return EXIT;
         for(int i=0;i<6;i++)if(pressed(NUM_1+i))return SLOT+i;
         if(pressed(N))return RANDOM;
+        if(pressed(J))return GALLERY;
+        if(pressed(I))return INSPECT;
         if(pressed(HOME))return RESTORE;
         if(pressed(B))return ORIGINAL;
         if(pressed(X))return EXPORT;
@@ -281,9 +354,10 @@ public class Workshop extends Cutline {
         return -1;
     }
 
-    private void export(){
+    private void export(MapReplay run){
         try{
-            String file=slot.export().getFileName().toString();
+            Path path=run==null?slot.export():run.export(maps.store.folder().resolve("exports"));
+            String file=path.getFileName().toString();
             notify(t("Exported  ","已导出  ")+file+t("    O  Open folder","    O 打开目录"));
         }catch(IOException | SecurityException failed){
             message("Could not export. Check folder access","导出失败，请检查文件夹写入权限");
@@ -295,7 +369,7 @@ public class Workshop extends Cutline {
         try{
             Path path=maps.store.folder().resolve("exports");
             Files.createDirectories(path);
-            if(!Gdx.net.openURI(path.toUri().toString()))throw new IOException();
+            openRaceFolder(path);
         }catch(IOException | RuntimeException error){
             message("Open .cutline/workshop/exports in your home folder",
                     "请在用户目录打开 .cutline/workshop/exports");
@@ -321,7 +395,26 @@ public class Workshop extends Cutline {
             case RESTORE -> {if(d.replace(slot.starter))commit();}
             case WALK -> routeMode=routeMode==1?0:1;
             case OPEN -> routeMode=routeMode==2?0:2;
-            case EXPORT -> export();
+            case EXPORT -> export(null);
+            case EXPORT_RUN -> {
+                MapReplay tape=page==Page.RESULTS?race.completed:race.route;
+                if(tape!=null)export(tape);
+            }
+            case GALLERY -> {maps.goals.refresh();switchPage(Page.DUEL);}
+            case INSPECT -> inspect();
+            case TAKE_OVER -> {
+                race.drillStart=review.target==review.length()?Math.max(0,review.length()-360):review.target;
+                review.playing=false;
+                start(DRILL);
+            }
+            case TOGGLE -> review.toggle();
+            case RATE -> review.speed=(review.speed+1)%WorkshopReview.SPEEDS.length;
+            case BEFORE,AFTER -> review.jump(false,id==AFTER);
+            case LAST_SEAL,NEXT_SEAL -> review.jump(true,id==NEXT_SEAL);
+            case SOURCE,SOURCE+1,SOURCE+2,SOURCE+3 -> {
+                if(race.choose(WorkshopRace.Source.values()[id-SOURCE]))
+                    review=new WorkshopReview(race.route,0);
+            }
             case FOLDER -> folder();
             case CAMERA -> {direction=(direction+1)%4;rebuilding=true;countdown=0;}
             case TEST -> start(SOLO);
@@ -346,28 +439,64 @@ public class Workshop extends Cutline {
             case EXIT -> {maps.verifyCopies();askExit();}
             case GO -> resumeRace();
             case AGAIN -> start(race.mode);
-            case EDIT -> edit();
+            case EDIT -> leaveRace();
             case BACK -> {
                 if(page==Page.HELP)switchPage(from);
-                else if(page==Page.PAUSE || page==Page.RESULTS)edit();
-                else {pending=null;switchPage(Page.HOME);}
+                else if(page==Page.PAUSE || page==Page.RESULTS)leaveRace();
+                else if(page==Page.REPLAY)edit();
+                else {
+                    boolean gallery=challenge;
+                    cancelImport();
+                    switchPage(gallery?Page.DUEL:Page.HOME);
+                }
             }
             case YES -> {
-                if(page==Page.QUIT){exiting=true;Gdx.app.exit();return;}
-                if(page==Page.COURSES){
-                    String source=pending;
-                    pending=null;
-                    switchPage(Page.HOME);
-                    if(d.replace(source))commit();
+                if(page==Page.QUIT){
+                    maps.verifyCopies();
+                    if((maps.riskMask()&~warned)!=0){askExit();return;}
+                    exiting=true;
+                    Gdx.app.exit();
+                    return;
                 }
+                if(page==Page.COURSES)confirmImport();
             }
             default -> {}
         }
     }
 
+    private void leaveRace(){
+        if(race.mode==DRILL && review!=null){
+            captureMouse(false);
+            previous=null;
+            sound.stopEffects();
+            sound.browse(0);
+            switchPage(Page.REPLAY);
+            review.changed=true;
+            return;
+        }
+        edit();
+    }
+
+    private void inspect(){
+        if(page==Page.RESULTS && race.completed!=null)race.choose(WorkshopRace.Source.LATEST);
+        if(race.route==null){
+            message("No recording yet. Try a run with Enter","还没有录像，可按回车试跑");return;
+        }
+        boolean demo=page==Page.PLAY && race.mode==WorkshopRace.Mode.DEMO;
+        captureMouse(false);
+        previous=null;
+        sound.stopEffects();
+        sound.browse(0);
+        switchPage(Page.REPLAY);
+        review=new WorkshopReview(race.route,demo?game.bell.ticks:0);
+        scrubbing=following=false;
+        rebuilding=false;
+    }
+
     void start(WorkshopRace.Mode kind){
         releaseBrush();
-        boolean retry=page==Page.PLAY && kind==race.mode;
+        boolean retry=kind==race.mode && (page==Page.PLAY ||
+                (page==Page.RESULTS || page==Page.PAUSE) && pressed(menuRetry()));
         game=race.start(slot,kind,retry);
         ensureLayout();
         previous=race.opponent;
@@ -393,6 +522,8 @@ public class Workshop extends Cutline {
     }
 
     private void edit(){
+        review=null;
+        scrubbing=following=false;
         captureMouse(false);
         switchPage(Page.HOME);
         sound.stopEffects();
@@ -405,8 +536,11 @@ public class Workshop extends Cutline {
     private void play(double seconds){
         if(pressed(ESCAPE)||pressed(P)||race.mode==WorkshopRace.Mode.DEMO && pressed(SPACE)){pauseRace();return;}
         if(race.mode==WorkshopRace.Mode.DEMO&&pressed(G)){start(CHASE);return;}
-        if(race.keys.tapped(KeyLayout.Action.RETRY)){start(race.mode);return;}
-        if(pressed(BACKSPACE)){edit();return;}
+        if(race.mode==WorkshopRace.Mode.DEMO&&pressed(I)){inspect();return;}
+        if(race.mode==WorkshopRace.Mode.DEMO?pressed(menuRetry()):race.keys.tapped(KeyLayout.Action.RETRY)){
+            start(race.mode);return;
+        }
+        if(pressed(BACKSPACE)){leaveRace();return;}
         tab=race.keys.down(KeyLayout.Action.MAP);
         race.drive(seconds,options);
         drainEvents();
@@ -422,6 +556,11 @@ public class Workshop extends Cutline {
         boolean enter=pressed(ENTER)||pressed(NUMPAD_ENTER);
         if(page==Page.HELP && (enter||pressed(F1))){command(BACK);return;}
         if(page==Page.RESULTS || page==Page.PAUSE){
+            if(page==Page.RESULTS && race.completed!=null){
+                if(pressed(X)){command(EXPORT_RUN);return;}
+                if(pressed(I)){inspect();return;}
+                if(pressed(O)){folder();return;}
+            }
             if(pressed(BACKSPACE)){command(EDIT);return;}
             if(page==Page.PAUSE && (enter||pressed(P)||pressed(SPACE))){command(GO);return;}
             if(page==Page.RESULTS && enter){command(race.mode==WorkshopRace.Mode.DEMO?CHALLENGE:AGAIN);return;}
@@ -431,11 +570,52 @@ public class Workshop extends Cutline {
         if(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))command(ui.at(mx,my));
     }
 
-    private void readInput(double seconds){
-        if(dropped!=null){
-            if(page!=Page.PLAY){receive();return;}
-            dropped=null;
+    private void galleryKeys(){
+        int id=-1;
+        if(pressed(ESCAPE)||pressed(J))id=3;
+        else if(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))id=gallery.at(mx,my);
+        else for(int i=0;i<3;i++)if(pressed(NUM_1+i))id=i;
+        if(id==3)command(BACK);
+        else if(id>=0){
+            pending=Challenges.source(id);
+            challenge=true;
+            switchPage(Page.COURSES);
         }
+    }
+
+    private void reviewKeys(){
+        if(pressed(ESCAPE)||pressed(I)||pressed(BACKSPACE)){command(BACK);return;}
+        if(pressed(SPACE)){command(TOGGLE);return;}
+        if(pressed(HOME)){review.seek(0);return;}
+        if(pressed(END)){review.seek(review.length());return;}
+        if(pressed(COMMA)||pressed(PERIOD)){review.seek(review.target+(pressed(COMMA)?-1:1));return;}
+        if(pressed(LEFT)||pressed(RIGHT)){review.seek(review.target+(pressed(LEFT)?-120:120));return;}
+        if(pressed(UP)||pressed(DOWN)){review.changeRate(pressed(UP)?1:-1);return;}
+        if(pressed(LEFT_BRACKET)||pressed(RIGHT_BRACKET)){command(pressed(LEFT_BRACKET)?BEFORE:AFTER);return;}
+        if(pressed(A)||pressed(D)){command(pressed(A)?LAST_SEAL:NEXT_SEAL);return;}
+        if(pressed(B)){command(TAKE_OVER);return;}
+        if(pressed(G)){command(CHALLENGE);return;}
+        if(pressed(X)){command(EXPORT_RUN);return;}
+        if(pressed(O)){folder();return;}
+        for(int i=0;i<4;i++)if(pressed(NUM_1+i)){command(SOURCE+i);return;}
+        if(Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)){
+            int id=ui.at(mx,my);
+            scrubbing=id==SCRUB;
+            following=board.inside;
+            if(!scrubbing && !following){command(id);return;}
+        }else if(!Gdx.input.isButtonPressed(Input.Buttons.LEFT)){scrubbing=following=false;}
+        if(scrubbing)review.seek(ReviewPanel.tickAt(mx,review.length()));
+        else if(following && board.inside){
+            float x=(mx-board.x0)*bell.game.Maze.CELL/board.size;
+            float z=(my-board.z0)*bell.game.Maze.CELL/board.size;
+            review.seek(review.nearest(x,z));
+        }
+    }
+
+    private void readInput(double seconds){
+        if(loading!=null){checkImport();return;}
+        if(dropped!=null && page==Page.HOME){receive();return;}
+        dropped=null;
         if(pressed(F11)&&!hidden){
             var display=Gdx.graphics.getDisplayMode();
             int w=Launcher.windowWidth(display);
@@ -444,6 +624,8 @@ public class Workshop extends Cutline {
             if(page!=Page.PLAY){skip=true;return;}
         }
         if(pressed(L)){command(LANG);if(page!=Page.PLAY)return;}
+        if(page==Page.DUEL){galleryKeys();return;}
+        if(page==Page.REPLAY){reviewKeys();return;}
         if(pressed(F1) && page!=Page.QUIT && page!=Page.COURSES){command(INFO);return;}
         if(page==Page.PLAY)play(seconds);
         else if(page==Page.HOME){
@@ -455,7 +637,7 @@ public class Workshop extends Cutline {
 
     int menuRetry(){
         int key=options.keys.menuRetry();
-        return key==G?R:key;
+        return key==G || key==X || key==I || key==O?R:key;
     }
 
     private void ensureLayout(){
@@ -481,14 +663,27 @@ public class Workshop extends Cutline {
     }
 
     private void drawEditor(float dt){
-        if(rebuilding && !dragging && (countdown-=dt)<=0)renderPreview();
+        boolean analysis=page==Page.REPLAY;
+        if(analysis && review.changed){
+            ensureLayout();
+            renderer.seek(review.scene,previewOptions);
+            renderer.draw(review.scene,previewOptions,null,0,null,preview);
+            hasPicture=true;
+            review.changed=false;
+        }else if(!analysis && page!=Page.DUEL && rebuilding && !dragging && (countdown-=dt)<=0)renderPreview();
         int w=Gdx.graphics.getBackBufferWidth(),h=Gdx.graphics.getBackBufferHeight();
         Gdx.gl.glViewport(0,0,w,h);
         Gdx.gl.glClearColor(.055f,.055f,.09f,1);
         Gdx.gl.glClear(GL_COLOR_BUFFER_BIT);
         Gdx.gl.glDisable(GL_DEPTH_TEST);
         canvas.begin();
-        ui.board();
+        if(page==Page.DUEL){
+            gallery.draw();
+            canvas.end();
+            return;
+        }
+        if(analysis)ui.review.draw();
+        else ui.board();
         canvas.end();
         if(hasPicture){
             projection.setToOrtho2D(canvas.left,canvas.top,canvas.span,canvas.height);
@@ -499,24 +694,27 @@ public class Workshop extends Cutline {
             picture.end();
         }
         canvas.begin();
-        ui.preview();
-        ui.dialog();
+        if(analysis)ui.review.preview();
+        else {ui.preview();ui.dialog();}
         canvas.end();
     }
 
     private void drawRace(float dt){
-        float passed=page==Page.PLAY?dt:0;
+        float passed=page==Page.PLAY && !waitingForPractice()?dt:0;
         boolean initial=options.ghost;
-        if(race.mode==CHASE)options.ghost=true;
-        renderer.draw(game,options,race.ghost(),passed,race.camera);
-        options.ghost=initial;
-        canvas.begin();
-        if(page==Page.PLAY){
-            hud.draw(this,renderer.camera,passed);
-            if(!tab)ui.inRace();
+        if(race.mode==CHASE || race.mode==DRILL)options.ghost=true;
+        try{
+            renderer.draw(game,options,race.ghost(),passed,race.camera);
+            canvas.begin();
+            if(page==Page.PLAY){
+                hud.draw(this,renderer.camera,passed);
+                ui.inRace();
+            }
+            ui.dialog();
+            canvas.end();
+        }finally{
+            options.ghost=initial;
         }
-        ui.dialog();
-        canvas.end();
     }
 
     @Override public void render(){
@@ -536,7 +734,19 @@ public class Workshop extends Cutline {
         my=canvas.mouseY(Gdx.input.getY());
         board.layout(slot.draft,mx,my);
         race.poll();
-        if(focused)readInput(seconds);
+        // A fresh click, even between two frames, ends the previous hold.
+        if(!Gdx.input.isButtonPressed(Input.Buttons.LEFT) || Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))
+            race.continueFire=false;
+        if(focused){
+            // The OS may pass through the click used to bring this window back.
+            boolean focusClick=refocusing && (Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
+                    || Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)
+                    || Gdx.input.isButtonJustPressed(Input.Buttons.MIDDLE));
+            if(!discardEdges && !focusClick)readInput(seconds);
+            refocusing=false;
+        }
+        discardEdges=false;
+        if(page==Page.REPLAY)review.advance(focused?seconds:0);
         if(Gdx.graphics.getWidth()<1 || Gdx.graphics.getHeight()<1)return;
         if(!hidden){
             int limit=!focused?30:page==Page.PLAY?240:60;
@@ -552,6 +762,7 @@ public class Workshop extends Cutline {
 
     @Override public void dispose(){
         if(ui!=null)releaseBrush();
+        cancelImport();
         race.close();
         if(picture!=null)picture.dispose();
         if(preview!=null)preview.dispose();
