@@ -1,0 +1,479 @@
+package bell.render;
+
+/**
+ * The courier's bell caster. Camera space looks down -Z. After placement, all the
+ * parts use centimetres, with the origin at the breech and the barrel down -Z.
+ * The mask, hands, moving rails and pendant are actual geometry, built without
+ * per-frame collections. No simulation state is owned by the view model.
+ */
+public final class Gauntlet {
+    private static final int INK = 0x15111d, BLACK = 0x221e29, IRON = 0x393746;
+    private static final int SLEEVE = 0x373c59, CLOTH = 0x21243a, FOLD = 0x555d79;
+    private static final int VERMILION = 0xe5361b, RED = 0xa51e16, OXBLOOD = 0x571721;
+    private static final int BRASS = 0xdf8937, GOLD = 0xffbd50, SUN = 0xffe096;
+    private static final int IVORY = 0xffe7bc, BONE = 0xebc493, CORD = 0xc88754;
+    private static final int TEAL = 0x31ffeb, WHITE = 0xe2fffe;
+
+    private InkMesh m;
+    private float time, stride, run, slide, kick, demon, rush, sway;
+    private int mask, edge, trim, shell, light, core, skin;
+
+    public void draw(InkMesh mesh, float time, float stride, float run, float slide,
+                     float kick, float tether, float demon, float swayX, float swayY, float speed) {
+        this.m = mesh;
+        this.time = time;
+        this.stride = stride;
+        this.run = run;
+        this.slide = slide;
+        this.kick = kick;
+        this.demon = demon;
+        rush = Math.max(0, Math.min(1, (speed - 10) * .075f));
+        sway = swayX;
+        mask = mix(IVORY, 0x3b2030, demon);
+        edge = mix(BONE, 0x231626, demon);
+        trim = mix(BRASS, 0xffad33, demon);
+        shell = mix(VERMILION, 0x810f22, demon);
+        light = mix(TEAL, 0xff4c17, demon);
+        core = mix(WHITE, 0xffef8a, demon);
+        skin = mix(0xf5aa75, 0x913127, demon);
+
+        float step = sin(stride) * run;
+        float bob = sin(2 * stride - .6f) * run;
+        float lift = kick * (2 - kick);
+        m.push();
+        glow(0);
+        m.translate(.240f + .008f * step + .007f * swayX - .018f * slide,
+                    -.135f + .006f * bob + .002f * sin(2.8f * time) + .006f * swayY
+                        - .020f * slide - .009f * rush + .006f * lift,
+                    -.439f + .016f * lift + .008f * step + .007f * rush);
+        m.rotateY(7 + 1.6f * swayX + 1.2f * step + .6f * lift - 1.1f * slide);
+        m.rotateX(1.6f + 6.8f * lift + 1.8f * swayY - 1.8f * rush);
+        m.rotateZ(8 + 1.8f * step + 3 * swayX + 25 * slide + 3.5f * lift);
+        m.scale(.01f, .01f, .01f);
+        grip();
+        barrel();
+        receiver();
+        foxMask();
+        if (demon > .01f) talons();
+        charm();
+        if (kick > .58f) flash();
+        m.pop();
+
+        if (tether > .001f || demon > .001f) leftHand(tether);
+        this.m = null;
+    }
+
+    /** The frame is rigid in the hand. The ivory rail and its claws travel back. */
+    private void barrel() {
+        // The cut corners carry thin, uninterrupted lines toward the front sight.
+        oct(0, -.35f, -32, -1, 4.25f, 3.65f, 1.25f, INK);
+        oct(0, 0, -34.4f, -32, 4.5f, 4.2f, 1.4f, BLACK);
+        oct(0, 0, -34, -33.35f, 4.65f, 4.35f, 1.45f, trim);
+        glow(1);
+        oct(0, 0, -32.8f, -32.4f, 4.6f, 4.3f, 1.45f, light);
+        glow(0);
+        // Short underslung resonance chamber, visible below the side plates.
+        m.rod(0, -3.8f, -31, 0, -3.8f, -12, 2.1f, 2.5f, 8, IRON);
+        for (int i = 0; i < 3; i++) {
+            float z = -28 + 1.25f * i;
+            m.rod(0, -3.8f, z, 0, -3.8f, z + .68f, 2.44f, 2.44f, 8, i == 1 ? trim : INK);
+        }
+
+        m.push();
+        m.translate(0, 0, 3.7f * kick * kick);
+        oct(0, 0, -31.65f, -12.5f, 4.5f, 4, 1.2f, IRON);
+        oct(0, 0, -31.3f, -29.2f, 4.8f, 4.45f, 1.4f, shell);
+        oct(0, 0, -29.2f, -28.7f, 4.85f, 4.45f, 1.4f, GOLD);
+        // Top shrine rail, tapering toward the muzzle.
+        m.box(0, 4.2f, -21, 6.1f, .54f, 15.6f, mask);
+        m.box(0, 4.57f, -21, 3.65f, .4f, 15.6f, INK);
+        m.box(0, 4.8f, -21.4f, 2.52f, .22f, 13.6f, mix(0x12515c, OXBLOOD, demon));
+        glow(1);
+        m.box(0, 4.98f, -21.8f, .76f, .19f, 13, light);
+        m.box(0, 5.09f, -22.2f, .22f, .06f, 11.8f, core);
+        glow(0);
+        for (int s = -1; s <= 1; s += 2) {
+            m.push();
+            m.scale(s, 1, 1);
+            // Twin blades around the luminous rail and a notched front sight.
+            m.box(2.15f, 4.68f, -21.15f, .48f, .55f, 14.75f, trim);
+            m.box(1.72f, 4.95f, -29.6f, 1.12f, 1.72f, 2.5f, BLACK);
+            m.box(1.72f, 5.92f, -29.6f, 1.1f, .28f, 2.51f, GOLD);
+            // Cream and red cheek panels are stepped so the vent core remains visible.
+            m.quad(4.65f, 2.75f,-28.6f, 4.65f, 2.75f,-14.2f,
+                   4.65f, 1.25f,-15.7f, 4.65f, 1.25f,-27.5f, mask);
+            m.quad(4.51f, 2.81f,-28.6f, 3.31f, 4.1f,-28.6f,
+                   3.31f, 4.1f,-14.2f, 4.51f, 2.81f,-14.2f, mask);
+            m.box(4.58f, -.4f, -21.65f, .26f, 2.75f, 13.4f, INK);
+            glow(1);
+            m.box(4.74f, -.2f, -21.65f, .18f, 1.22f, 11.7f, light);
+            glow(0);
+            m.box(4.45f, -2.32f, -21.4f, .33f, 1.2f, 14.6f, shell);
+            // Five angled vent fins with a single brass edge on the leading fin.
+            for (int i = 0; i < 5; i++) {
+                m.push();
+                m.translate(4.82f, -.14f, -26.7f + i * 2.7f);
+                m.rotateX(-27);
+                m.box(0, 0, 0, .5f, 3.86f, 1.14f, i == 0 ? trim : shell);
+                m.pop();
+            }
+            // Forward-pointing talon. Its wrapped base anchors into the shoulder.
+            float y = 1.7f + 2 * demon;
+            m.rod(4.5f, .72f, -30.3f, 5.18f, y, -33.95f, 1.35f, .96f, 5, edge);
+            m.rod(5.18f, y, -33.95f, 4.8f, y + .28f, -37.6f - 4 * demon, .96f, .025f, 5, mask);
+            m.pop();
+        }
+        m.pop();
+    }
+
+    private void receiver() {
+        // A prayer wheel spins in its cradle with every discharge.
+        m.push();
+        m.translate(0, -.25f, -10.4f);
+        m.rotateZ(kick * kick * 45);
+        m.rod(0, 0, -4.3f, 0, 0, 4.5f, 5.85f, 5.85f, 8, BLACK);
+        for (int i = 0; i < 8; i++) {
+            m.rotateZ(45);
+            m.box(0, 5.42f, 0, 3.94f, .52f, 7.6f, IRON);
+            m.box(0, 5.71f, 0, 3.27f, .16f, 6.25f, INK);
+            glow(.95f);
+            m.box(0, 5.84f, 0, .61f, .15f, 5.98f, light);
+            m.quad(0,5.97f,-1.99f, 1.06f,5.97f,0, 0,5.97f,1.99f, -1.06f,5.97f,0, core);
+            glow(0);
+        }
+        m.pop();
+        oct(0, -.25f, -15.9f, -14.1f, 5.9f, 5.85f, 3.25f, INK);
+        oct(0, -.25f, -15.65f, -14.6f, 6.07f, 6.04f, 3.25f, trim);
+        oct(0, -.25f, -6.75f, -6, 6.17f, 5.98f, 3.25f, trim);
+        oct(0, 0, -6.15f, 3, 5.13f, 5.12f, 1.73f, BLACK);
+        oct(0, 0, -5.65f, -.18f, 5.47f, 5.33f, 1.75f, shell);
+        oct(0, 0, -1.18f, -.73f, 5.55f, 5.46f, 1.8f, GOLD);
+        // A black-and-gold enamel lozenge runs across the housing.
+        m.quad(-3.6f,5.36f,-3, 0,5.36f,-4.96f, 3.6f,5.36f,-3, 0,5.36f,-1.39f, OXBLOOD);
+        m.quad(-2.65f,5.4f,-3, 0,5.4f,-4.4f, 2.65f,5.4f,-3, 0,5.4f,-1.85f, GOLD);
+        m.quad(-1.4f,5.44f,-3, 0,5.44f,-3.89f, 1.4f,5.44f,-3, 0,5.44f,-2.32f, RED);
+        // The winding pin and gold retaining bolt on the thumb side.
+        m.rod(-5.31f, -.27f, -3,-5.74f, -.27f,-3, 1.91f, 1.91f, 8, INK);
+        m.rod(-5.72f, -.27f, -3,-5.92f, -.27f,-3, 1.44f, 1.31f, 8, trim);
+        m.rod(-5.91f, -.27f, -3,-6.08f, -.27f,-3, .76f, .76f, 6, BLACK);
+        m.rod(-6, -.27f, -3,-6.11f, -.27f,-3, .4f, .4f, 6, GOLD);
+    }
+
+    /** Mirrored porcelain planes around an angular eye and a raised muzzle. */
+    private void foxMask() {
+        m.push();
+        m.translate(0, .18f, 2.66f);
+        // Point the mask toward the eye even though the caster itself points forward.
+        m.rotateY(-12);
+        for (int s = -1; s <= 1; s += 2) {
+            m.push();
+            m.scale(s, 1, 1);
+            // Main planes project forward from the sides to the nose.
+            m.tri(0, 5.36f, 1.92f, 5.18f, 4.59f, 0, 0, 1.84f, 3.83f, mask);
+            m.quad(0,5.36f,1.92f, 0,5.33f,-3.1f, 4.12f,4.92f,-2.47f, 5.18f,4.59f,0, edge);
+            m.tri(0, 1.84f, 3.83f, 5.18f, 4.59f, 0, 5.21f, 1.98f, .68f, mask);
+            // Broad socket under the brow. The eye itself is a sharp stroke.
+            m.quad(0,1.84f,3.83f, 5.21f,1.98f,.68f, 4.36f,-1.81f,.88f, 0,-2.25f,3.94f, INK);
+            m.quad(.36f,.52f,3.96f, 4.94f,2.28f,1.11f, 3.67f,.3f,1.85f, .78f,-.98f,3.72f, 0x222333);
+            glow(1);
+            m.quad(.96f,-.45f,3.87f, 2.79f,.83f,2.87f, 4.44f,1.68f,1.69f, 3.16f,.08f,2.6f, light);
+            m.tri(1.75f,-.13f,3.66f, 3.18f,.67f,2.63f, 2.72f,.12f,2.99f, core);
+            glow(0);
+            m.quad(0,1.84f,4.02f, 5.18f,3.5f,.61f, 4.18f,2.32f,1.64f, .45f,.29f,4.2f, mask);
+            m.tri(.41f,1.18f,4.23f, 4.86f,3.41f,1.1f, 3.9f,2.57f,1.99f, shell);
+            m.tri(2.04f,2.14f,3.17f, 4.58f,3.93f,1.24f, 3.06f,3.38f,2.48f, shell);
+            // Cheek cuts and enamel marks.
+            m.quad(.68f,-1.31f,4.05f, 4.98f,.02f,1.24f, 4.28f,-2.91f,1.39f, 1.06f,-4.34f,3.45f, edge);
+            m.tri(.64f,-1.09f,4.1f, 4.98f,.29f,1.25f, 1.95f,-2.17f,3.4f, mask);
+            m.tri(1.42f,-2.69f,3.7f, 4.84f,-.84f,1.72f, 4.21f,-2.4f,1.72f, shell);
+            m.tri(0,1.9f,4.29f, 1.04f,-3.5f,4.09f, 0,-5.32f,4.28f, mask);
+            m.tri(0,1.9f,4.29f, .89f,-.89f,3.97f, 1.04f,-3.5f,4.09f, edge);
+            m.tri(0,1.9f,4.29f, .23f,4.98f,2.94f, 1.25f,4.06f,2.97f, trim);
+            m.tri(0,-3.73f,4.53f, 1.04f,-3.49f,4.38f, 0,-4.69f,4.62f, INK);
+            // The two horns swing apart as the demon form takes over.
+            float dx = demon * 1.7f, dy = demon * 2.7f;
+            m.rod(3.77f,3.5f,.24f, 4.6f,5.6f,.63f, 1.61f,1.34f,6, INK);
+            m.rod(4.29f,4.78f,.48f, 4.6f,5.56f,.67f, 1.52f,1.51f,6, trim);
+            m.rod(4.6f,5.39f,.63f, 5.68f+dx,7.9f+dy,.41f, 1.4f,.72f,6, BLACK);
+            m.rod(5.42f+dx,7.29f+dy,.47f, 5.48f+dx,8.85f+dy*1.3f,.08f, .87f,.51f,6, INK);
+            glow(.87f*demon);
+            m.rod(5.51f+dx,8.71f+dy*1.3f,.14f, 4.95f+dx,10.34f+dy*1.6f,-1.17f, .59f,.01f,6, mix(INK,SUN,demon));
+            glow(0);
+            m.tri(3.71f,5.63f,1.82f, 5.24f+dx,7.72f+dy,1.37f, 4.43f,5.7f,2.03f,
+                  mix(IRON, GOLD, demon));
+            m.pop();
+        }
+        // Forehead inlay.
+        m.quad(0,5.65f,2.64f, 1.23f,4.11f,3.29f, 0,2.25f,4.53f, -1.23f,4.11f,3.29f, INK);
+        glow(.95f);
+        m.quad(0,5.22f,2.98f, .68f,4.12f,3.53f, 0,3.01f,4.23f, -.68f,4.12f,3.53f, light);
+        glow(0);
+        m.pop();
+    }
+
+    /** In demon form, three lacquered claws unfold on either side of the wheel. */
+    private void talons() {
+        for (int s = -1; s <= 1; s += 2) {
+            m.push();
+            m.scale(s, 1, 1);
+            m.translate(3.95f, .18f, -4.82f);
+            m.scale(demon, demon, demon);
+            for (int i = 0; i < 3; i++) {
+                m.push();
+                m.translate(.25f, 3.2f - i * 2.2f, -i * 3.9f);
+                m.rotateY(-14 + 2 * i);
+                m.rotateX(23 - 18 * i + 3 * sin(time * 8 + i) + 9 * kick);
+                // One joint, edged in gold, sweeps into the hooked tip.
+                m.rod(0,0,0, 2.87f,1.59f,-3.4f, 1.4f,1.19f,6, BLACK);
+                m.rod(2.37f,1.34f,-2.83f, 2.91f,1.63f,-3.45f, 1.35f,1.27f,6, GOLD);
+                m.rod(2.83f,1.57f,-3.33f, 3.65f,1.84f,-7.42f, 1.2f,.86f,5, RED);
+                m.rod(3.63f,1.83f,-7.22f, 1.36f,1.27f,-13.1f, .91f,.015f,5, trim);
+                glow(.83f);
+                m.tri(3.81f,2.46f,-3.22f, 4.46f,2.46f,-7.41f, 2.02f,1.46f,-12.52f, core);
+                glow(0);
+                m.pop();
+            }
+            m.pop();
+        }
+    }
+
+    private void grip() {
+        m.rod(0,-3,-3, 1,-15,.65f, 3.48f,3.02f,7, BLACK);
+        m.rod(0,-6,-2, .92f,-13,.41f, 3.43f,3.36f,7, OXBLOOD);
+        // Knuckles, curled finger pads and thumb of the right hand.
+        m.rod(1,-9.9f,-2.6f, .4f,-8.85f,4.5f, 4.31f,4.74f,8, CLOTH);
+        for (int i = 0; i < 4; i++) {
+            float y = -6.16f - i * 1.86f, z = -4.06f + i * .36f;
+            float x = -3.06f + i * .21f;
+            m.rod(2,y,z+.34f, x+.7f,y,z-1.19f, 1.28f,1.15f,6, BLACK);
+            m.rod(x+.85f,y,z-1.21f, x-.57f,y,z+.11f, 1.1f,1,6, skin);
+            m.rod(x-.57f,y,z+.11f, x-.35f,y+.08f,z+1.83f, 1,.81f,6, skin);
+        }
+        m.rod(-1,-8.39f,3.7f, -3.4f,-7.65f,.33f, 2.92f,2.11f,7, INK);
+        m.rod(-3.35f,-7.65f,.48f, -4.46f,-6.06f,-2, 2.1f,1.53f,7, BLACK);
+        m.rod(-4.46f,-6.06f,-2, -4.42f,-5.58f,-4.11f, 1.53f,1.34f,7, skin);
+        m.rod(-4.42f,-5.58f,-4.11f, -3.62f,-5.45f,-5.4f, 1.34f,.62f,6, skin);
+        // Wrist line recedes diagonally into the padded sleeve at bottom right.
+        m.push();
+        m.translate(.93f, -9.1f, 4.27f);
+        m.rotateY(-25 - 17 * slide);
+        m.rotateX(28);
+        cuff();
+        m.pop();
+    }
+
+    private void cuff() {
+        m.rod(0,0,-1.3f, 0,0,7, 4.34f,4.75f,9, BLACK);
+        for (int i = 0; i < 3; i++) {
+            m.push();
+            m.translate(0,0,1.63f*i);
+            m.rotateY(i == 1 ? -9 : 7);
+            m.rod(0,0,0, 0,0,1.61f, 4.68f+i*.16f,4.73f+i*.16f,10, i == 1 ? edge : CORD);
+            m.pop();
+        }
+        m.rod(0,0,4.54f, 0,0,6.28f, 5.12f,5.36f,10, RED);
+        m.rod(0,0,5.9f, 0,0,7.88f, 5.83f,6.51f,9, INK);
+        m.rod(0,0,7.52f, 0,0,12.16f, 6.71f,7.49f,9, SLEEVE);
+        m.rod(0,0,12.16f, 0,0,15.66f, 7.49f,6.91f,9, CLOTH);
+        m.rod(0,0,15.4f, 0,0,26, 7.06f,9.6f,9, SLEEVE);
+        for (int i = 0; i < 5; i++) {
+            m.rotateZ(72);
+            m.tri(0,6.94f,7.76f, 2.87f,6.57f,11.91f, -.41f,7.65f,13.5f, FOLD);
+            m.tri(-.3f,6.79f,8, -1.6f,7.45f,12.3f, -3.47f,6.88f,11.71f, CLOTH);
+        }
+    }
+
+    /** Cord and clapper hang toward the floor even while the caster tilts. */
+    private void charm() {
+        float swing = sin(5 * time) * 2.6f + sin(stride - .8f) * run * 9 + 9 * sway;
+        m.rod(-5.77f,-2.61f,-13.7f, -7.54f,-3.01f,-13.21f, .54f,.49f,6, GOLD);
+        m.push();
+        m.translate(-7.54f, -3.01f, -13.21f);
+        m.rotateZ(-23 + swing - 26 * slide - 11 * kick);
+        m.rotateX(-12 - 13 * rush - 17 * run - 26 * kick);
+        // Split loop, knot and stem.
+        for (int i = -1; i <= 1; i += 2) {
+            m.rod(0,.36f,0, .58f*i,-.79f,0, .28f,.27f,5, RED);
+            m.rod(.58f*i,-.79f,0, 0,-2.17f,0, .27f,.24f,5, VERMILION);
+        }
+        m.rod(0,-1.83f,0, 0,-2.71f,0, .89f,.91f,7, OXBLOOD);
+        m.rod(0,-2.06f,0, 0,-2.52f,0, .94f,.95f,7, VERMILION);
+        m.rod(0,-2.7f,0, 0,-3.34f,0, .51f,.74f,7, GOLD);
+        // Rounded temple bell, pronounced brass lip, central slot and clapper.
+        m.rod(0,-3.22f,0, 0,-4.32f,0, .74f,1.85f,10, SUN);
+        m.rod(0,-4.32f,0, 0,-5.46f,0, 1.85f,2.11f,10, GOLD);
+        m.rod(0,-5.44f,0, 0,-5.91f,0, 2.23f,2.29f,10, INK);
+        m.rod(0,-5.43f,0, 0,-5.69f,0, 2.29f,2.31f,10, SUN);
+        m.rod(0,-5.91f,0, 0,-7.3f,0, 2.07f,.82f,10, trim);
+        m.rod(-.52f,-4.81f,1.55f, -.63f,-4.81f,2.04f, .38f,.45f,8, INK);
+        m.quad(-.79f,-4.91f,2.08f, -.56f,-4.91f,2.08f, -.64f,-5.44f,2.08f, -.87f,-5.44f,2.08f, INK);
+        m.tri(-1.77f,-4.19f,.66f, -1.53f,-4.34f,1.27f, -1.73f,-4.99f,1.23f, IVORY);
+        m.rod(0,-7.29f,0, 0,-7.79f,0, .74f,.41f,7, INK);
+        m.translate(0,-7.71f,0);
+        m.rotateZ(-14 + 1.25f * swing);
+        m.rotateX(-14 - 17 * rush);
+        m.rod(0,0,0, 0,-1.09f,0, .68f,.45f,7, RED);
+        // Two separate strips let the end lag behind the mass of the bell.
+        for (int i = -1; i <= 1; i += 2) {
+            float end = i * (.9f + .27f * sin(13 * time));
+            m.quad(0,-1,0, .42f*i,-1,0, 1.36f*i,-3.57f,.52f, .24f*i,-3.31f,.71f,
+                   i < 0 ? VERMILION : RED);
+            m.tri(.24f*i,-3.31f,.71f, 1.36f*i,-3.57f,.52f, end,-6.21f+i,1.68f,
+                  i < 0 ? RED : VERMILION);
+        }
+        m.pop();
+    }
+
+    /** The transformed hand rests in a low guard. Reaching for a tether
+     * straightens the wrist and puts its mark back under the drawn line. */
+    private void leftHand(float amount) {
+        float reach = amount * (2 - amount);
+        float guard = (1 - reach) * demon;
+        float open = reach + guard * (2 - demon);
+        float step = run * sin(stride + .71f);
+        m.push();
+        m.translate(-.187f - .11f * (1 - open) + guard * (-.011f + .006f * sway),
+                    -.137f - .31f * (1 - open) - guard * (.073f + .008f * step + .006f * slide),
+                    -.513f + .135f * (1 - open) + guard * (.023f - .011f * step));
+        m.rotateY(-14 - 4 * guard);
+        m.rotateZ(-16 + 17 * (1 - open) - guard * (3 + 4 * step - 5 * kick));
+        m.rotateX(-16 + guard * (21 - 5 * kick));
+        m.scale(.01f,.01f,.01f);
+        m.push();
+        m.translate(0,-4.3f,2.19f);
+        m.rotateY(9);
+        m.rotateX(62);
+        m.scale(.93f,.93f,1);
+        cuff();
+        m.pop();
+
+        m.rod(0,-4,2.23f, 0,3.13f,0, 4,4.7f,7, CLOTH);
+        // Knuckles fan out and flex; the thumb opposes the fingers.
+        for (int i = 0; i < 4; i++) {
+            float length = i == 0 ? .79f : i == 2 ? 1.08f : .97f;
+            float flex = guard * (9 - 2.7f * i + 3 * step + 8 * kick);
+            m.push();
+            m.translate(-3.28f + 2.12f*i, 2.67f, .25f);
+            float spread = (1.54f-i) * (4 + 10 * open + 4.5f * guard);
+            m.rotateZ(i == 0 ? spread + 8 * guard : spread);
+            m.rotateX(-25 + 23 * open + (i-1) * 3 - flex);
+            m.scale(1, length, 1);
+            m.rod(0,0,0, 0,3.57f,0, 1.27f,1.04f,6, BLACK);
+            if (demon > .01f) {
+                m.push();
+                m.translate(0,.32f,1.13f);
+                m.scale(demon,demon,demon);
+                m.quad(-.77f,.25f,.18f, .04f,-1.5f,.27f, .72f,.18f,.18f,
+                        .06f,2.48f,.34f, VERMILION);
+                m.tri(-.33f,.1f,.35f, .02f,-.67f,.43f, .11f,1.64f,.52f, SUN);
+                m.pop();
+            }
+            m.rod(0,3.13f,0, 0,3.66f,0, 1.14f,1.12f,6, trim);
+            m.translate(0,3.53f,0);
+            m.rotateX(-42 + 16 * open + 9 * guard - flex);
+            m.rod(0,0,0, 0,2.5f,0, 1.02f,.82f,6, skin);
+            m.translate(0,2.42f,0);
+            m.rotateX(-30 + 9 * guard);
+            m.rod(0,0,0, 0,1.98f,.18f, .82f,.44f,6, skin);
+            if (demon > .01f) claw(guard, i);
+            m.pop();
+        }
+        m.rod(2.72f,-2.54f,1.21f, 6,-.45f,.37f, 2.55f,1.73f,7, BLACK);
+        m.rod(5.78f,-.72f,.45f, 8.94f,1.45f,-.81f, 1.69f,1.23f,7, skin);
+        m.rod(8.57f,.91f,-.62f, 9.54f,3.5f,-1.67f, 1.23f,.59f,6, skin);
+        if (demon > .01f) {
+            m.push();
+            m.translate(9.53f,3.29f,-1.56f);
+            m.rotateZ(-17);
+            m.rotateX(-22);
+            m.scale(demon,demon,demon);
+            m.rod(0,0,0, .11f,1.35f,-.24f, .86f,.62f,5,GOLD);
+            m.rod(.1f,1.21f,-.18f, -.33f,2.85f,-1.42f, .65f,.014f,5,IVORY);
+            m.pop();
+        }
+        // A rotating set of interrupted arcs frames the tether mark.
+        m.translate(0, .36f, 4.66f);
+        m.rod(0,0,-1.13f, 0,0,.27f, 3.16f,2.98f,8, BRASS);
+        m.rod(0,0,.24f, 0,0,.63f, 2.64f,2.64f,8, BLACK);
+        glow(1);
+        m.rod(0,0,.56f, 0,0,.88f, 2.16f,1.26f,4, light);
+        m.rod(0,0,.87f, 0,0,.96f, 1.06f,.97f,4, core);
+        m.rotateZ(185*time);
+        for (int i = 0; i < 4; i++) {
+            m.rotateZ(90);
+            m.quad(-2,3.28f,1, 1.36f,3.52f,1, 3.14f,2.06f,1, 1.28f,3.94f,1, light);
+        }
+        glow(0);
+        m.pop();
+    }
+
+    /** A folded ivory ridge catches the light above the brass finger cuff. */
+    private void claw(float guard, int finger) {
+        m.translate(0,1.42f,.12f);
+        m.rotateX(32 + 6 * guard);
+        m.rotateZ(6 * (finger - 1.5f));
+        m.scale(demon,demon * (.79f + .28f * guard),demon);
+        m.rod(0,-.47f,0, 0,.7f,.04f, .89f,.87f,6,INK);
+        m.rod(0,.47f,0, 0,1.06f,.03f, .96f,.89f,6,GOLD);
+        m.rod(0,1,.02f, 0,2.94f,-.24f, .89f,.63f,5,VERMILION);
+        glow(.78f);
+        m.rod(0,2.75f,-.19f, .07f,4.35f,-1.04f, .68f,.41f,5,IVORY);
+        m.rod(.06f,4.2f,-.96f, -.29f,5.23f,-3.35f, .45f,.014f,5,SUN);
+        m.tri(-.51f,.97f,.73f, .42f,1.84f,.74f, .01f,3.44f,.21f, IVORY);
+        glow(0);
+    }
+
+    private void flash() {
+        float a = (kick - .58f) / .42f;
+        m.push();
+        m.translate(0, 0, -34.6f);
+        m.rotateZ(-23 * slide);
+        m.scale(.71f,1,1);
+        m.rotateZ(32 * a);
+        glow(1);
+        m.rod(0,0,0, 0,0,-.5f-22*a, 4.2f, .02f, 7, core);
+        for (int i = 0; i < 7; i++) {
+            m.rotateZ(360f/7);
+            float reach = 3.5f + a*(i%2 == 0 ? 6.7f : 10.4f);
+            m.tri(-3.7f,1,0, 0,reach,-4-a*8, 2.52f,2,-.61f, light);
+            m.tri(-2.8f,2,.17f, 0,reach*.78f,-3-a*5, 2.1f,2,0, core);
+            if (i%2 == 0) m.tri(.41f,reach,-8, 1.61f,reach+2*a,-8, 1.09f,reach,-8, GOLD);
+        }
+        glow(0);
+        m.pop();
+    }
+
+    /** A chamfered rectangular prism, with independent height and width. */
+    private void oct(float x, float y, float z1, float z2, float w, float h, float cut, int color) {
+        float a=x-w, b=x+w, d=y-h, e=y+h;
+        m.quad(a+cut,d,z1, b-cut,d,z1, b-cut,d,z2, a+cut,d,z2, color);
+        m.quad(b-cut,d,z1, b,d+cut,z1, b,d+cut,z2, b-cut,d,z2, color);
+        m.quad(b,d+cut,z1, b,e-cut,z1, b,e-cut,z2, b,d+cut,z2, color);
+        m.quad(b,e-cut,z1, b-cut,e,z1, b-cut,e,z2, b,e-cut,z2, color);
+        m.quad(b-cut,e,z1, a+cut,e,z1, a+cut,e,z2, b-cut,e,z2, color);
+        m.quad(a+cut,e,z1, a,e-cut,z1, a,e-cut,z2, a+cut,e,z2, color);
+        m.quad(a,e-cut,z1, a,d+cut,z1, a,d+cut,z2, a,e-cut,z2, color);
+        m.quad(a,d+cut,z1, a+cut,d,z1, a+cut,d,z2, a,d+cut,z2, color);
+        for (int i=0; i<2; i++) {
+            float z=i==0 ? z1 : z2;
+            m.quad(a,d+cut,z, b,d+cut,z, b,e-cut,z, a,e-cut,z, color);
+            m.quad(a+cut,d,z, b-cut,d,z, b,d+cut,z, a,d+cut,z, color);
+            m.quad(a,e-cut,z, b,e-cut,z, b-cut,e,z, a+cut,e,z, color);
+        }
+    }
+
+    private void glow(float value) {
+        m.glow(value);
+    }
+
+    private static float sin(float value) {
+        return (float) Math.sin(value);
+    }
+
+    private static int mix(int from, int to, float t) {
+        int r = Math.round((1-t) * (from >> 16) + t * (to >> 16));
+        int g = Math.round((1-t) * (from >> 8 & 255) + t * (to >> 8 & 255));
+        int b = Math.round((1-t) * (from & 255) + t * (to & 255));
+        return r << 16 | g << 8 | b;
+    }
+}
