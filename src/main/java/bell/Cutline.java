@@ -88,7 +88,9 @@ public class Cutline extends ApplicationAdapter {
 
     public boolean racingRival(){return rival!=null && benchmark==rival.best();}
     public Session activeRun(){return page==Page.PRACTICE?practiceRun:game;}
-    public boolean waitingForPractice(){return page==Page.PRACTICE && waiting;}
+    public boolean practiceDone(){return page==Page.PRACTICE && (practiceRun.ended() || practice.reached(practiceRun));}
+    public boolean waitingForPractice(){return page==Page.PRACTICE && waiting && !practiceDone();}
+    public RaceSplits.Row practiceLeg(){return practice.leg();}
     public double practiceStart(){return practice.from();}
     public boolean practicingFinish(){return viewer.recording().state()==Run.State.CLEARED;}
 
@@ -150,7 +152,7 @@ public class Cutline extends ApplicationAdapter {
 
     private void updateFrameLimit(){
         if(frameLimit<0)return;
-        boolean active=page==Page.PLAY || page==Page.PRACTICE && !practiceRun.ended()
+        boolean active=page==Page.PLAY || page==Page.PRACTICE && !practiceDone()
                 || page==Page.REPLAY && !viewer.paused();
         int desired=!focused?30:active?240:60;
         if(frameLimit==desired)return;
@@ -195,11 +197,11 @@ public class Cutline extends ApplicationAdapter {
                 } else if(controls.tapped(KeyLayout.Action.RETRY)){
                     if(page==Page.PRACTICE)restartPractice();
                     else retry();
-                } else if(!activeRun().ended() || page==Page.PLAY) {
+                } else if(!practiceDone()) {
                     controls.read(activeRun(),options,dt);
                     tab=controls.down(KeyLayout.Action.MAP);
                     advance(seconds,controls.input);
-                }
+                } else tab=controls.down(KeyLayout.Action.MAP);
             } else menuInput(dt);
         }
         // Keep configuration file I/O outside timed movement and playback.
@@ -211,7 +213,7 @@ public class Cutline extends ApplicationAdapter {
     /** Reconcile real time with constant physics steps. Stalls charge the timer,
      * but never turn into a giant displacement or unbounded catch-up work. */
     public void advance(double seconds,Commands commands) {
-        if(!page.controlsRunner())return;
+        if(!page.controlsRunner() || practiceDone())return;
         Session run=activeRun();
         if(page==Page.PRACTICE && waiting){
             if(!commands.active()){
@@ -237,6 +239,7 @@ public class Cutline extends ApplicationAdapter {
             dashBuffer.after(run);
             controls.consumed();
             accumulator-=1;
+            if(practiceDone()){accumulator=0;break;}
         }
         eyeOffset.sample(run.player,accumulator);
         drainEvents();
@@ -262,7 +265,7 @@ public class Cutline extends ApplicationAdapter {
         if(page==Page.REPLAY) {
             renderer.draw(viewer.session(),options,null,viewer.visualSeconds(),viewer.eyeOffset());
         } else if(page==Page.PRACTICE){
-            renderer.draw(practiceRun,options,practiceGhost.trace(),waiting||practiceRun.ended()?0:dt,eyeOffset);
+            renderer.draw(practiceRun,options,practiceGhost.trace(),waiting||practiceDone()?0:dt,eyeOffset);
         } else if(world && game!=null) {
             RecordBook.Best ghost=opponent();
             renderer.draw(game,options,ghost==null?null:ghost.trace(),page==Page.PLAY?dt:0,
@@ -286,7 +289,7 @@ public class Cutline extends ApplicationAdapter {
         }
         canvas.end();
         boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.KEYS||page==Page.HELP||page==Page.RESULTS||page==Page.END_CIRCUIT||
-                (page==Page.REPLAY&&viewer.paused());
+                (page==Page.REPLAY&&viewer.paused()) || practiceDone();
         sound.volume(dt,soft,focused);
     }
 
@@ -498,7 +501,7 @@ public class Cutline extends ApplicationAdapter {
     private void beginPractice(){
         viewer.suspend();
         try {
-            practice=new Practice(viewer.recording(),viewer.time());
+            practice=new Practice(viewer.recording(),viewer.time(),viewer.selectedLeg());
         } catch(IllegalArgumentException e){
             notify(t("Cannot practice from this recording","此录像无法进入练习"));
             return;

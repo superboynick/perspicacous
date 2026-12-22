@@ -35,6 +35,14 @@ public final class SplitChecks {
                     "The map highlight cuts off the beginning or end of a leg");
             player.seek(row.from());
             check(player.valid() && player.session().trace.splits.size()==objectives,"Wrong tick on seek");
+            Practice exercise=new Practice(tape,row.from(),row);
+            Session attempt=exercise.restart();
+            check(!exercise.reached(attempt) && attempt.trace.splits.size()==objectives
+                    && attempt.time()==player.session().time(),"Already scored before takeover");
+            player.seek(row.until());
+            check(exercise.reached(player.session()) && !exercise.reached(attempt)
+                    && abs(row.duration()-(player.session().time()-attempt.time()))<.0001,
+                    "Leg did not stop on its last target");
             if(row.event()==OBJECTIVE){
                 check(row.first()==objectives+1 && row.number()>=row.first(),"Broken group");
                 objectives=row.number();

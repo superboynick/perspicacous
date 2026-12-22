@@ -135,6 +135,14 @@ public final class Hud {
             c.slash(x-278,y+78,278,34,8,GOLD,1);
             c.text(LABEL,t("PRACTICE","练习"),x-259,y+95,17,BLACK,LEFT,104);
             c.text(MONO,Catalog.time(a.practiceStart()),x-12,y+94,15,BLACK,RIGHT,143);
+            RaceSplits.Row leg=a.practiceLeg();
+            if(leg!=null){
+                String label=leg.event()==RaceSplits.Event.EXIT?t("EXIT","出口"):
+                        t("REACH #","完成目标 ")+Catalog.number(leg.number());
+                c.slash(x-286,y+112,279,34,8,BLACK,.93f);
+                c.text(LABEL,label,x-267,y+129,15,GOLD,LEFT,112);
+                c.text(MONO,Catalog.time(leg.duration()),x-20,y+128,15,WHITE,RIGHT,143);
+            }
         } else if(a.circuit!=null){
             c.slash(x-301,y+78,301,34,8,BLACK,.94f);
             c.text(LABEL,t("CIRCUIT ","连跑 ")+(game.index+1)+"/"+Catalog.COUNTS[game.mode],
@@ -144,25 +152,29 @@ public final class Hud {
     }
 
     private void practice(){
-        if(!a.waitingForPractice() && !game.ended()){
+        if(!a.waitingForPractice() && !a.practiceDone()){
             prompts();
             return;
         }
         float y=c.bottom-181;
         String retry=a.options.keys.label(RETRY);
-        boolean won=game.state()==Run.State.CLEARED;
+        boolean won=a.practiceDone() && game.state()!=Run.State.LOST;
+        RaceSplits.Row leg=a.practiceLeg();
         String heading;
         String text;
-        if(game.ended()){
-            heading=(won?t("CLEARED","练习完成"):t("CAUGHT","练习结束"))
-                    +"    /    "+Catalog.time(game.time()-a.practiceStart());
-            if(won && a.practicingFinish())heading+="     "+Catalog.diff(game.time()-a.opponent().time())+"s";
+        if(a.practiceDone()){
+            double duration=game.time()-a.practiceStart();
+            heading=(won?leg==null?t("CLEARED","练习完成"):t("LEG TIME","分段用时"):t("CAUGHT","练习结束"))
+                    +"    /    "+Catalog.time(duration);
+            if(won && leg!=null)heading+="     "+Catalog.diff(duration-leg.duration())+"s";
+            else if(won && a.practicingFinish())heading+="     "+Catalog.diff(game.time()-a.opponent().time())+"s";
             text=retry+t("   Try again      Esc   Return to the recording","   从练习点再来一次     Esc   返回录像");
         }else{
-            heading=t("Move or act to continue","移动或使用能力，接手这一段");
+            heading=leg==null?t("Move or act to continue","移动或使用能力，接手这一段"):
+                    t("Move to start    /    Stops at the selected split","行动后开始计时，完成选定目标时停表");
             text=retry+t("  Reset      Esc  Back to replay      No scores saved","  重练     Esc  返回录像     练习不计入纪录");
         }
-        c.slash(473,y,640,48,9,game.ended()&&!won?RED:GOLD,1);
+        c.slash(473,y,640,48,9,a.practiceDone()&&!won?RED:GOLD,1);
         c.text(LABEL,heading,800,y+24,22,BLACK,MID,585);
         c.slash(463,y+48,641,40,9,BLACK,.95f);
         c.text(LABEL,text,793,y+68,18,WHITE,MID,592);
@@ -323,7 +335,7 @@ public final class Hud {
         }
         String key=a.options.keys.label(MAP);
         String close=zh?"松开 "+key+" 关闭":"Release "+key+" to close";
-        String clock=a.waitingForPractice()?t("Practice paused","练习暂停"):
+        String clock=a.practiceDone()?t("Practice over","练习结束"):a.waitingForPractice()?t("Practice paused","练习暂停"):
                 ready?t("Clock not started","尚未计时"):t("Clock is live","计时继续");
         if(other!=null) {
             c.line(508,778,547,778,4,CourseChart.REFERENCE,1);

@@ -46,21 +46,25 @@ public final class RaceSplits {
         double from=0,otherFrom=0;
         List<Trace.Split> points=tape.splits();
         boolean finished=tape.state()==Run.State.CLEARED;
-        boolean gateFinish=finished && tape.mode()==Session.PORT;
+        // A long-range last hit while already in the exit area can win
+        // on the same tick. Such a run has no independent exit leg.
+        boolean combinedFinish=finished && !points.isEmpty()
+                && points.get(points.size()-1).time()==(float)tape.duration();
         for(int i=0;i<points.size();i++) {
             // An arc shot can drop two drones on the same simulation tick.
             // Treat these as one playable leg. There is no frame between them.
             int first=i+1;
             while(i+1<points.size() && points.get(i+1).time()==points.get(i).time())i++;
-            boolean last=gateFinish && i+1==points.size();
+            boolean last=combinedFinish && i+1==points.size();
             double until=last?tape.duration():Math.min(points.get(i).time(),tape.duration());
             double target=reference!=null && i<reference.splits.size()?
                     (last?other.time():reference.splits.get(i).time()):Double.NaN;
-            result.add(new Row(Event.OBJECTIVE,first,i+1,from,until,until-from-(target-otherFrom),until-target));
+            Event event=last && tape.mode()!=Session.PORT?Event.EXIT:Event.OBJECTIVE;
+            result.add(new Row(event,first,i+1,from,until,until-from-(target-otherFrom),until-target));
             from=until;
             otherFrom=target;
         }
-        if(!gateFinish){
+        if(!combinedFinish){
             double target=finished && other!=null?other.time():Double.NaN;
             result.add(new Row(finished?Event.EXIT:Event.LOSS,0,0,from,tape.duration(),
                     tape.duration()-from-(target-otherFrom),tape.duration()-target));

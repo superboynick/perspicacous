@@ -41,10 +41,10 @@ final class ReplaySplits {
         }
     }
 
-    double point(float x,float y){
+    Row point(float x,float y){
         int row=(int)floor((y-FIRST)/stride);
         hover=x>=LEFT_X && x<RIGHT_X && row>=0 && row<data.rows.size()?row:-1;
-        return hover<0?-1:data.rows.get(hover).from();
+        return hover<0?null:data.rows.get(hover);
     }
 
     private String title(Cutline a,Session s,Row row){
@@ -53,7 +53,7 @@ final class ReplaySplits {
         return switch(row.event()) {
             case OBJECTIVE -> label+"  "+(row.first()!=row.number()?Catalog.number(row.first())+"-":"")
                     +Catalog.number(row.number());
-            case EXIT -> a.t("EXIT","出口");
+            case EXIT -> a.t("EXIT","出口")+(row.number()>0?" + "+Catalog.number(row.number()):"");
             case LOSS -> a.t("CAUGHT","失手");
         };
     }
@@ -109,8 +109,10 @@ final class ReplaySplits {
             c.text(MONO,totals[i],1507,cy,17,compare?deltaColor(row.totalDelta()):accent,RIGHT,151);
         }
         c.rect(68,657,1464,54,BLACK,.97f);
-        c.text(LABEL,a.t("CLICK A LEG   Jump to its start.   B   Practice from there.",
-                "点击分段，跳到这一段的起点。按 B 从这里练习。"),94,683,20,WHITE,LEFT,810);
+        String instruction=data.rows.get(selected).event()==RaceSplits.Event.LOSS?
+                a.t("CLICK   Jump before the loss.   B   Take over.","点击跳回失手前。按 B 接手练习。"):
+                a.t("CLICK A LEG   Pause at its start.   B   Time that leg.","点击分段，暂停在起点。按 B 单独计时练习。");
+        c.text(LABEL,instruction,94,683,20,WHITE,LEFT,810);
         if(data.mostTimeLost>=0) {
             int i=data.mostTimeLost;
             String loss=a.t("BIGGEST TIME LOSS   ","失时最多   ")+title(a,s,data.rows.get(i))+"   "+segments[i]+" s";

@@ -89,23 +89,36 @@ final class SnowLandscape {
         random.setSeed(s.seed);
         if (s.kind==Valley.Kind.RIDGE) {
             if(v.hasIce() && abs(v.riverX(s.z)-s.x)<26)IceFace.ridge(m,v,s);
-            else cliff(s.halfX,s.halfZ,s.top-s.floor);
+            else cliff(s);
         }
         else if (s.kind==Valley.Kind.PINE || s.kind==Valley.Kind.SPRING)
             pine(s.halfX,s.top-s.floor,s.kind==Valley.Kind.SPRING);
         else if (s.kind==Valley.Kind.LOG) log(s.halfX);
     }
 
-    private void cliff(float w,float d,float h) {
+    private void cliff(Solid s) {
+        float w=s.halfX, d=s.halfZ, h=s.top-s.floor;
         m.mat(PLAIN);
         int stone=colors.stone(), snow=colors.paving();
-        m.box(0,h*.5f-1,0,2*w-.04f,h+1.4f,2*d-.04f,tint(stone,.59f));
+        m.box(0,h*.5f-1,0,2*w-.4f,h+1.6f,2*d-.4f,tint(stone,.59f));
         m.box(0,h-.12f,0,2*w,.23f,2*d,snow);
         for (int face=0;face<4;face++) {
             m.push();
             m.rotateY(90*face);
             float width=face%2==0 ? w : d, depth=face%2==0 ? d : w;
             int count=max(4,(int)(width*.91f));
+            // Keep the sharp corner exactly on the sight line used by Valley.
+            // Leave room behind it for the raised facets on both faces.
+            for (int side=-1;side<=1;side+=2) {
+                float end=side*width;
+                m.quad(end,-1.7f,depth,end,h-.12f,depth,
+                        end-side*.56f,h-.12f,depth-.24f,end-side*.38f,-1.7f,depth-.24f,
+                        tint(stone,side==1 ? .69f : 1.08f));
+            }
+            float angle=(float)toRadians(s.yaw+90*face);
+            float sin=sn(angle), cos=cs(angle);
+            width-=.16f;
+            depth-=.18f;
             for (int i=0;i<count;i++) {
                 float segment=2*width/count;
                 float l=-width+segment*i-.05f, x=l+segment+.12f;
@@ -140,10 +153,12 @@ final class SnowLandscape {
                                 r(.03f,.087f),0,4,0xb0e7ff);
                     }
                 }
+                // On the downhill side the snow can be 1.5 m below the centre.
+                float foot=v.ground(s.x+tipX*cos+depth*sin,s.z-tipX*sin+depth*cos)-s.floor;
                 float size=r(.25f,.6f);
-                m.rod(tipX-.6f,-1.2f,depth,tipX,size,depth+.14f,
+                m.rod(tipX-.6f,foot-1.2f,depth,tipX,foot+size,depth+.14f,
                         r(.75f,1.38f),.34f,5,slate);
-                m.rod(tipX-.1f,size*.65f,depth+.13f,tipX+.03f,size+.13f,depth+.16f,
+                m.rod(tipX-.1f,foot+size*.65f,depth+.13f,tipX+.03f,foot+size+.13f,depth+.16f,
                         .43f,.23f,5,snow);
                 if (random.nextBoolean()) {
                     float rise=r(.13f,.35f);
@@ -199,10 +214,12 @@ final class SnowLandscape {
         }
         if (striped) {
             m.mat(CLOTH);
+            // Each half of a chevron follows a 30-degree panel of the wrap.
+            float span=trunk*sn(TAU/12), edge=trunk*cs(TAU/12);
+            float b=trunk-.012f;
             for (int i=0;i<4;i++) {
                 float y=.83f+i*.39f;
-                float b=trunk+.025f;
-                m.rod(0,y,0,0,y+.36f,0,b,b,10,i%2==0 ? HOT : AMBER);
+                m.rod(0,y,0,0,y+.39f,0,b,b,12,i%2==0 ? HOT : AMBER);
             }
             m.glow(.82f);
             for (int i=0;i<4;i++) {
@@ -210,8 +227,8 @@ final class SnowLandscape {
                 for (int j=0;j<2;j++) {
                     float y=1.15f+j*.44f;
                     for (int side=-1;side<=1;side+=2)
-                        m.quad(0,y+.34f,trunk+.04f,side*.3f,y+.07f,trunk+.04f,
-                                side*.3f,y-.11f,trunk+.04f,0,y+.12f,trunk+.04f,WHITE);
+                        m.quad(0,y+.34f,trunk,side*span,y+.07f,edge,
+                                side*span,y-.11f,edge,0,y+.12f,trunk,WHITE);
                 }
                 m.pop();
             }

@@ -29,7 +29,8 @@ CUTLINE     /     WINDOWS x64
 回放中用空格暂停，左右键快退快进一秒，A 和 D 跳分段，上下键变速，H 隐藏界面。
 按住 Tab 看线路与分段表。把鼠标移到某一行可查看这段路线，点击会暂停在该段起点。
 本段差表示这一段损失或节省的秒数，累计差从起跑算起。负数表示比对照路线更快。
-按 B 从回放当前时刻接手练习，移动或使用能力才继续。R 重练这一段，Esc 返回录像。
+点选一行后按 B，达到该段目标时停表，显示相对原录像的用时差。按 R 重练这一段。
+也可以在时间轴上选好位置按 B，一路练到终点。移动或使用能力才继续。Esc 返回录像。
 如果录像已播完，按 B 可重练最后 3 秒。练习不会更新单关或连跑纪录。
 
 离线挑战同学时，打开自己通关的一局回放，按 X 导出，按 O 打开文件夹。
@@ -76,9 +77,11 @@ Recordings last up to 15 minutes. Space pauses playback. Left and right seek by
 one second. A and D jump between splits. Up and down change speed. H hides the UI.
 Hold Tab for the map and split table. Hover over a row to trace that leg.
 Click to pause at its start. Negative times mean you gained time on the reference.
-Press B to practice from the current point, then move or act to resume. Press R to
-retry that section or Esc to return to the paused recording. At the end, B starts
-three seconds earlier. Practice is separate from course and circuit records.
+After clicking a split, press B to time that leg. The timer stops at the selected
+goal and shows your difference from the recording. For free practice, choose a
+point on the timeline and press B. Move or act to resume. R retries the section.
+Esc returns to the paused recording. At the end, B starts three seconds earlier.
+Practice is separate from course and circuit records.
 
 Open a replay of your own completed run. Press X to export and O to open the folder.
 Give the .ctape to a friend. Drop the file on the home or course screen, then press

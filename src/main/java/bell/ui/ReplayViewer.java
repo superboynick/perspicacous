@@ -36,6 +36,7 @@ public final class ReplayViewer {
     private final RouteMap map;
     private final ReplaySplits sheet;
     private final RaceSplits splits;
+    private RaceSplits.Row selected;
     private int rate=2, hover;
     private boolean paused,clean,scrubbing,wasPaused,seeked,showMap;
     private float visualSeconds;
@@ -66,6 +67,7 @@ public final class ReplayViewer {
     public boolean clearEffects(){boolean reset=seeked; seeked=false; return reset;}
     public Tape recording(){return tape;}
     public RaceSplits splits(){return splits;}
+    public RaceSplits.Row selectedLeg(){return selected;}
     public boolean exported(){return exportName!=null;}
     public void markExported(String name){exportName=name;clean=false;}
     private boolean canShare(){return !guide && !shared && tape.state()==Run.State.CLEARED;}
@@ -108,6 +110,7 @@ public final class ReplayViewer {
     }
 
     private void seek(double seconds) {
+        selected=null;
         player.seek(max(0,min(tape.duration(),seconds)));
         offset.reset();
         seeked=true;visualSeconds=0;
@@ -146,14 +149,17 @@ public final class ReplayViewer {
             return true;
         }
         if(showMap && !clean) {
-            double point=sheet.point(x,y);
-            if(point>=0 && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
-                seek(point);
+            RaceSplits.Row row=sheet.point(x,y);
+            if(row!=null && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+                seek(row.from());
+                if(!player.finished() && row.duration()>0 && row.event()!=RaceSplits.Event.LOSS)
+                    selected=row;
                 paused=true;
                 return true;
             }
         }
         if(pressed(SPACE)||pressed(P)||pressed(ENTER)||button==PLAY) {
+            selected=null;
             if(player.finished()){seek(0);paused=false;}
             else paused=!paused;
         }
@@ -166,6 +172,7 @@ public final class ReplayViewer {
         if(pressed(DOWN)||button==SLOW)rate=max(0,rate-1);
         if(pressed(UP)||button==FAST)rate=min(RATES.length-1,rate+1);
         if(pressed(PERIOD)){
+            selected=null;
             paused=true;
             offset.reset();
             if(player.step()){events.accept(session());visualSeconds=1/120f;}
@@ -211,7 +218,8 @@ public final class ReplayViewer {
         c.text(LABEL,type,x+257,y+23,20,BLACK,MID,167);
         c.text(LABEL,Catalog.number(s.index+1)+"   /   "+s.title(a.options.zh),x+373,y+23,21,WHITE,Canvas.LEFT,375);
         c.slash(c.right-784,y,200,46,8,hover==PRACTICE?accent:WHITE,1);
-        String practice=time()>=tape.duration()-.25?a.t("B   PRACTICE END","B   练最后一段"):
+        String practice=selected!=null?a.t("B   PRACTICE LEG","B   计时练这段"):
+                time()>=tape.duration()-.25?a.t("B   PRACTICE END","B   练最后一段"):
                 a.t("B   TAKE OVER","B   从这里练习");
         c.text(LABEL,practice,c.right-680,y+22,19,BLACK,MID,182);
         if(guide || shared || canShare()) {

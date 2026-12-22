@@ -703,9 +703,42 @@ public final class PlayerJourney extends Cutline {
         key(B);page(Page.PRACTICE);
         check(waitingForPractice() && Math.abs(practiceStart()-time)<.0001
                 && activeRun().trace.splits.size()==1,"Split takeover shifted a tick");
+        check(practiceLeg().number()==2 && !practiceDone(),"Missing exercise target");
+        saveImage("leg-ready-en");
+        followWhiteout();
+        frame();
+        check(practiceDone() && !activeRun().ended() && activeRun().trace.splits.size()==2
+                && Math.abs(activeRun().time()-practiceLeg().until())<.0001,"Practice missed the stop tick");
+        double last=activeRun().time();
+        key(W);key(SPACE);key(L);saveImage("leg-time");
+        key(TAB);frame();key(L);
+        check(!tab && activeRun().time()==last,"Finished leg advanced or map stuck");
+        key(R);
+        check(waitingForPractice() && !practiceDone() && practiceLeg().number()==2,
+                "The same split could not restart");
         key(ESCAPE);page(Page.REPLAY);
         check(viewer.paused() && viewer.time()==time && game==result,"Split practice mutated replay");
+        key(RIGHT);
+        check(viewer.selectedLeg()==null,"Manual seek kept a stale goal");
         key(L);
+    }
+
+    /** Keep sending the pilot's input after a chosen goal. The desktop
+     * loop must stop exactly at the split, even mid-frame. */
+    private void followWhiteout(){
+        int startTick=activeRun().other.ticks;
+        WhiteoutPilot.play(activeRun().index,(original,in)->{
+            if(original.ticks<startTick)return;
+            if(!practiceDone()){
+                activeRun().player.yaw=original.player.yaw;
+                activeRun().player.pitch=original.player.pitch;
+            }
+            Commands cmd=new Commands();
+            cmd.forward=in.forward;cmd.strafe=in.strafe;cmd.fire=in.fire;cmd.slide=in.slide;
+            cmd.jump=in.jump;cmd.dash=in.dash;cmd.grapple=in.grapple;cmd.turn=in.turn;
+            cmd.transform=in.transform;cmd.heldJump=in.heldJump;cmd.heldRight=in.heldRight;cmd.heldShift=in.heldShift;
+            super.advance(1./Run.HZ,cmd);
+        },original->original.events.clear());
     }
 
     private void practiceTour() {
@@ -732,17 +765,7 @@ public final class PlayerJourney extends Cutline {
         check(activeRun().time()==at && activeRun().player.yaw==yaw && waitingForPractice(),"Practice retry changed the start");
         // Resume the original pilot at the chosen tick through the production
         // race clock. Finishing a perfect exercise must never create a PB.
-        int startTick=activeRun().other.ticks;
-        WhiteoutPilot.play(activeRun().index,(original,in)->{
-            if(original.ticks<startTick)return;
-            activeRun().player.yaw=original.player.yaw;
-            activeRun().player.pitch=original.player.pitch;
-            Commands cmd=new Commands();
-            cmd.forward=in.forward;cmd.strafe=in.strafe;cmd.fire=in.fire;cmd.slide=in.slide;
-            cmd.jump=in.jump;cmd.dash=in.dash;cmd.grapple=in.grapple;cmd.turn=in.turn;
-            cmd.transform=in.transform;cmd.heldJump=in.heldJump;cmd.heldRight=in.heldRight;cmd.heldShift=in.heldShift;
-            super.advance(1./Run.HZ,cmd);
-        },original->original.events.clear());
+        followWhiteout();
         frame();
         page(Page.PRACTICE);
         check(activeRun().state()==Run.State.CLEARED && activeRun().time()==head,"Could not rejoin the demonstrated finish");

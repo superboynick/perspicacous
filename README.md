@@ -29,7 +29,7 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 **想练一个难点，可以从录像接手。** 播放任意示范、对手或个人录像，用 **A / D** 跳到分段，再用方向键微调。按 **B** 保留原来的速度、朝向、装备和敌人位置，移动或使用能力才继续。按 **R** 回到同一个练习点，按 **Esc** 回到暂停的录像。录像已经结束时，按 **B** 可以重练最后 3 秒。练习不会写入单关或连跑纪录。
 
-**在哪一段丢了时间？** 回放时按住 **Tab**，把鼠标停在某一行，地图会亮起这段路线。点击该行，再按 **B** 就能从这一段的起点练习。下图中，第 2 门比示范多花了 1.642 秒，到这里累计落后 2.100 秒。
+**在哪一段丢了时间？** 回放时按住 **Tab**，把鼠标停在某一行，地图会亮起这段路线。点击该行，再按 **B** 单独练习。达到这段的目标就会停表，显示你比原录像快慢多少。按 **R** 重试。想一路练到终点，可以直接在时间轴定位再按 **B**。下图中，第 2 门比示范多花了 1.642 秒，到这里累计落后 2.100 秒。
 
 ![断层第一关分段表高亮第 2 门，左侧地图同步显示相应路段](docs/images/splits.jpg)
 
@@ -93,7 +93,9 @@ The game records up to 15 minutes per attempt. Longer runs keep their times and 
 
 Hold **Tab** in a replay to compare your route with the opponent you raced. The leg column measures time gained or lost since the last split. The total column compares elapsed times from the start. Negative means faster. Simultaneous hits share one row. Hover to see the path, then click to pause at the start of that leg. Your saved best is compared with the S route. If you watch a guide without having a personal best, the table shows the guide's times alone.
 
-Press **B** during any recording to practice from its current point. Look around before acting. The simulation resumes with the recorded velocity, equipment, cooldowns and opponent positions. In the last quarter second, **B** starts three seconds before the end, or at the beginning of a shorter tape. Practice never changes records or circuit time.
+After clicking a split, press **B** for a timed attempt. The clock stops at the selected target count or exit and shows your difference from the recording. Hit **R** to run it again. A failed final leg lets you play through the loss.
+
+For free practice, pick a point on the timeline and press **B**. Look around before acting. The simulation resumes with the recorded velocity, equipment, cooldowns and opponent positions. In the last quarter second, **B** starts three seconds before the end, or at the beginning of a shorter tape. Practice never changes records or circuit time.
 
 To race a friend offline, send them the exported `.ctape`. Drop a single file on the home or course screen and press **V** to race. The game checks a full playback before it offers the challenge. Imported routes stay separate from personal records. Files never leave your computer unless you share them.
 
