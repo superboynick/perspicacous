@@ -10,13 +10,13 @@
 
 Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** for Whiteout. Wait for the clock and hold **W + G** to throw, catch and vault. Release on the log, aim left and tap **G** on the gold arrows. For a chase, choose **1 → 2**, break two seals and press **E** to turn on the hunters. **F1** shows the controls.
 
-[看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
+[看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md) · [打印单人和双人速查卡 / Desk guide](docs/CUTLINE-Desk.pdf)
 
 [100 秒键盘首通 / Keys Only](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4) · [下载 11 条纯键盘路线 / Keyboard ghosts](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip) · [4 张工坊隐藏路线 / Hidden routes](https://github.com/superboynick/perspicacous/tree/lessons/Workshop)
 
 [自己画一关，进 3D 里试跑 / Maze Workshop](docs/WORKSHOP.md) · [看 40 秒工坊教学 / Watch](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4) · [课堂实验，拆掉一格墙能省几步？](docs/WORKSHOP-LAB.md)
 
-**[两个人同时跑 / VERSUS](versus/README.md)**　双击 `Versus.exe`，可在同一块键盘上分屏竞速。一个人时按 **2 → F6**，比较两条雪林路线的投枪顺序。
+**[两个人同时跑 / VERSUS](versus/README.md)**　双击 `Versus.exe`，可在同一块键盘上分屏竞速。一个人时按 **2 → F6**，比较两条雪林路线的投枪顺序。[看 60 秒双人实机](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Versus.mp4)
 
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
 
@@ -99,6 +99,8 @@ Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/r
 按 **X** 导出的挑战放在 `~/.cutline/races`，个人最佳录像放在 `~/.cutline/replays`。录像仅包含游戏输入、计时和路线校验信息。游戏不会自行上传文件。打开录像时会在本机重演整局，核对分段和终点。这个检查能发现损坏或不兼容的路线，无法证明是谁操作的。导入不改个人纪录。
 
 ## 一台电脑同时起跑 / VERSUS
+
+[双人实机 · 1080p60](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Versus.mp4)　·　[每关一个动作](https://github.com/superboynick/perspicacous/blob/lessons/Versus/Practice.zh-CN.md)　·　[English practice cards](https://github.com/superboynick/perspicacous/blob/lessons/Versus/Practice.en.md)　·　[字幕与 Java 录制方法](https://github.com/superboynick/perspicacous/tree/lessons/Versus)
 
 | [选双人同跑](versus/README.md) | [看第 855 步的两种打法](docs/images/paired.jpg) |
 | --- | --- |
@@ -212,6 +214,8 @@ To race a friend on another computer, send them the exported `.ctape`. Drop a si
 ## Project notes
 
 在 [Java 课堂导览](docs/CLASSROOM.md) 里，可以沿着一次破障动作读懂一帧游戏，动手验证迷宫最短路随障碍物的变化。
+
+[只往前挪一步，会选中哪一段？](docs/VERIFICATION.md) 用雪盲的真实回放试一次，再对照 Java 数组检查两名玩家的用时。附测试方法、发行版指纹和实测范围。
 
 This CSA project was made with AI assistance. The course logic runs in Java independently of the desktop renderer. [Design and sources](docs/DESIGN.md), [movement measurements](docs/FEEL.md), [original artwork and generation notes](docs/ART.md), [soundtrack and audio tools](docs/AUDIO.md), [gameplay capture](docs/REEL.md).
 

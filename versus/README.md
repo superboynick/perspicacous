@@ -1,5 +1,7 @@
 # CUTLINE VERSUS · 同屏竞速
 
+[一分钟实机 / Watch](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Versus.mp4)　·　[逐关练习单](https://github.com/superboynick/perspicacous/blob/lessons/Versus/Practice.zh-CN.md)　·　[English practice cards](https://github.com/superboynick/perspicacous/blob/lessons/Versus/Practice.en.md)　·　[Java 实机录制、字幕与按键记录](https://github.com/superboynick/perspicacous/tree/lessons/Versus)
+
 同一台电脑、两个第一人称视角、18 关。解压 [Windows 版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)，双击 **Versus.exe**。按 **1 / 2 / 3** 选终钟、雪盲、断层。左右选关，上下选玩法，按回车进入。**F1** 试键，**F2** 中英文，**F4** 切换左右和上下分屏，**F5** 调画质、灵敏度与声音，**F11** 全屏。
 
 ![港口的两人起跑页](../docs/images/versus.jpg)
@@ -67,3 +69,5 @@ Choose **2 → F6** for a close look at two different target orders in Whiteout.
 The input tables under [Relay](src/main/resources/versus/Relay) use a one-based step number. [ReplayKeys](src/test/java/bell/ReplayKeys.java) rebuilds the two sets of simulated keyboard recordings through the game controls. [TwinRace](src/main/java/bell/TwinRace.java) owns the two clocks. [TwinView](src/main/java/bell/TwinView.java) draws both 3D cameras. [Artwork and icon](ART.md).
 
 [TwinLesson](src/main/java/bell/TwinLesson.java) locates each move. [TwinDrill](src/main/java/bell/TwinDrill.java) builds a practice point from a single tape. [TwinDrillChecks](src/test/java/bell/TwinDrillChecks.java) checks every segment of the 89 shipped recordings against the original run. The tests use simulated keys. Physical keyboards vary in how many simultaneous keys they can register.
+
+[Download the keyboard tests](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Splits.zip) to replay 338 practice segments with simulated keys. In the [offline classroom kit](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip), run `.\Lab.cmd split` or `sh lab.sh split` to compare the two target orders. The `versus` command compiles the split-screen game.
