@@ -10,6 +10,7 @@ import java.util.Properties;
 
 /** Settings use a simple text file so they can be reset without erasing race records. */
 public final class Options {
+    public final KeyLayout keys = new KeyLayout();
     public int sensitivity = 100, fov = 71, motion = 65, music = 65, effects = 85, quality = 2;
     public boolean zh = Locale.getDefault().getLanguage().equals("zh");
     public boolean ghost = true, guide = true, vsync = false, fullscreen, showFps, invert;
@@ -20,6 +21,7 @@ public final class Options {
     public float cameraMotion() { return motion * .01f; }
 
     public void load(Path directory) {
+        keys.reset();
         Path path = directory.resolve("settings.properties");
         Properties p = new Properties();
         if (!Files.isRegularFile(path)) return;
@@ -40,6 +42,7 @@ public final class Options {
             invert = get(p, "invert", false);
             lastMode = get(p, "mode", 0, 0, 2);
             lastCourse = get(p, "course", 0, 0, 5);
+            keys.load(p);
             newProfile = false;
         } catch (IOException | IllegalArgumentException e) {
             System.err.println("Could not open settings. " + e.getMessage());
@@ -71,6 +74,7 @@ public final class Options {
         p.setProperty("invert", "" + invert);
         p.setProperty("mode", "" + lastMode);
         p.setProperty("course", "" + lastCourse);
+        keys.save(p);
         try {
             Files.createDirectories(directory);
             try (OutputStream out = Files.newOutputStream(directory.resolve("settings.properties"))) {

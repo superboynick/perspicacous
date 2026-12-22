@@ -8,6 +8,7 @@ import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.Vector3;
 
 import static bell.Session.*;
+import static bell.KeyLayout.Action.*;
 import static bell.ui.Canvas.*;
 import static bell.ui.Canvas.Face.*;
 import static java.lang.Math.*;
@@ -121,8 +122,9 @@ public final class Hud {
         String name=game.title(zh);
         c.text(LABEL,name,x-77,y+18,21,0x161424,RIGHT,292);
         c.text(LABEL,name,x-79,y+16,21,WHITE,RIGHT,292);
-        c.text(LABEL,t("R   RETRY     ESC   PAUSE","R  重试    ESC  暂停"),x,y+56,14,BLACK,RIGHT,245);
-        c.text(LABEL,t("R   RETRY     ESC   PAUSE","R  重试    ESC  暂停"),x-1,y+55,14,WHITE,RIGHT,245);
+        String retry=a.options.keys.label(RETRY)+t("   RETRY     ESC   PAUSE","  重试    ESC  暂停");
+        c.text(LABEL,retry,x,y+56,14,BLACK,RIGHT,278);
+        c.text(LABEL,retry,x-1,y+55,14,WHITE,RIGHT,278);
         if(a.circuit!=null){
             c.slash(x-301,y+78,301,34,8,BLACK,.94f);
             c.text(LABEL,t("CIRCUIT ","连跑 ")+(game.index+1)+"/"+Catalog.COUNTS[game.mode],
@@ -143,22 +145,22 @@ public final class Hud {
             default -> panel.hint();
         };
         c.slash(493,y+48,584,39,8,accent,1);
-        c.text(LABEL,keys,790,y+67,17,BLACK,MID,555);
+        c.text(LABEL,a.options.keys.hint(keys,zh),790,y+67,17,BLACK,MID,555);
         c.slash(624,y+91,326,27,6,BLACK,.81f);
         c.centre(t("Move to start    /    F1  Controls","行动后开始计时    /    F1  操作说明"),790,y+104,14,WHITE);
     }
 
     private void prompts() {
         if(game.bell==null) {
-            String text=panel.hint();
-            if (a.options.guide && !text.isBlank()) hint(text,accent,c.bottom-66);
+            if (a.options.guide && !panel.hint().isBlank())
+                hint(a.options.keys.hint(panel.hint(),zh),accent,c.bottom-66);
             return;
         }
         Run g=game.bell;
         if(toast>0) {
             String text=switch(last){
                 case EXIT -> t("SEALS DOWN   /   FIND THE GOLD BELL","封印已破   /   奔向金色钟门");
-                case CHARGED -> t("E    /    BECOME THE DEMON","按 E   /   化魔");
+                case CHARGED -> a.options.keys.hint(t("E    /    BECOME THE DEMON","按 E   /   化魔"),zh);
                 case DEMON -> t("DEMON    /    DASH THROUGH SPIRITS","化魔   /   冲穿幽灵");
                 default -> t("YOU ARE BEING HUNTED","追猎者正在逼近");
             };
@@ -174,7 +176,7 @@ public final class Hud {
             Aim.Target aim=g.aim(false);
             String s=(aim!=null && aim.type()==Aim.Type.SEAL)?
                     t("LMB   Break     RMB   Hook","左键  击破     右键  钩索"):t("RMB   Hook","右键  钩索");
-            hint(s,accent,523);
+            hint(a.options.keys.hint(s,zh),accent,523);
         }
     }
 
@@ -190,8 +192,10 @@ public final class Hud {
             float size=173;
             c.rect(x-8,y-270,size+8,size+8,BLACK,.74f);
             map.draw(game,null,x-4,y-266,size,size,true,false);
-            c.rect(x-8,y-270,32,20,BLACK,.9f);
-            c.text(LABEL,"TAB",x+8,y-260,12,WHITE,MID,26);
+            String key=a.options.keys.label(MAP);
+            float w=max(32,c.measure(LABEL,key,12)+10);
+            c.rect(x-8,y-270,w,20,BLACK,.9f);
+            c.text(LABEL,key,x-8+w*.5f,y-260,12,WHITE,MID,w-6);
         }
         if(game.mode!=PORT) {
             for(int i=0;i<3;i++){
@@ -203,10 +207,10 @@ public final class Hud {
             c.text(LABEL,panel.weapon(),x+9,y-66,22,WHITE,LEFT,191);
         }
         String ability=panel==null?t("DEMON","化魔"):panel.ability();
-        String key=panel==null?"E":"SHIFT";
+        String key=a.options.keys.label(panel==null?SPECIAL:DASH);
         float charge=panel==null?p.powered()?p.demon/Run.DEMON_TIME:p.charge:panel.charge();
         int color=panel==null?0xff7540:accent;
-        int keyWidth=panel==null?39:64;
+        int keyWidth=panel==null && key.length()<=2?39:67;
         boolean primed=charge>=(game.mode==PORT?.5f:1f) && p.dashCooldown<=0;
         if(game.mode==BELL)primed=p.powered()||p.charge>=1;
         c.slash(x-8,y-40,253,43,10,BLACK,.91f);
@@ -215,7 +219,7 @@ public final class Hud {
         c.text(LABEL,ability,x+keyWidth+14,y-21,16,WHITE,LEFT,89);
         if(p.powered())c.text(MONO,((int)ceil(p.demon))+"s",x+224,y-22,14,GOLD,RIGHT,72);
         else if(game.mode==BELL) {
-            c.text(LABEL,"SHIFT",x+171,y-24,12,p.dashCooldown<=0?WHITE:MUTED,LEFT,56);
+            c.text(LABEL,a.options.keys.label(DASH),x+171,y-24,12,p.dashCooldown<=0?WHITE:MUTED,LEFT,56);
             c.slash(x+170,y-13,55,4,1,NAVY,1);
             c.slash(x+170,y-13,55*max(0,1-p.dashCooldown/1.03f),4,1,ICE,1);
         }
@@ -252,7 +256,8 @@ public final class Hud {
             c.diamond(968,746,9,RED,1);
             c.label(forest?t("DRONES","无人机"):t("ENEMIES","敌人"),990,746,18,WHITE);
         }
-        c.centre(t("TAB   Release to close    ·    Clock is live","松开 Tab 关闭    ·    计时继续"),800,778,16,GOLD);
+        String key=a.options.keys.label(MAP);
+        c.centre(zh?"松开 "+key+" 关闭    ·    计时继续":key+"   Release to close    ·    Clock is live",800,778,16,GOLD);
     }
 
     private void crosshair(){
@@ -323,6 +328,9 @@ public final class Hud {
             if(!first) return;
             double angle=IEEEremainder(atan2(x-p.x,p.z-z)-p.yaw,2*PI);
             boolean right=angle>=0;
+            // Once the crossbar leaves the top of the view, the turn sign
+            // takes over. An arrow to the gate centre can point the other way.
+            if(game.mode==PORT && front && py<c.top+98 && p.dist(x,z)<6 && abs(angle)<PI*.5)return;
             if(front && abs(angle)<.36 && p.dist(x,z)<10) return;
             float line=right?c.right-55:c.left+55;
             c.arrow(line,450,17,right,BLACK);

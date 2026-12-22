@@ -42,6 +42,10 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
 
+在设置页按 **K** 可以改 18 项键位。选中动作后按新键，已被占用的键位会自动互换。左右 Shift、Ctrl 通用。鼠标左右键一直可用，菜单和回放保留单独的快捷键。
+
+Press **K** in Settings to edit the keyboard layout. Select an action, then press the new key. Existing assignments swap. Esc cancels. Mouse buttons and menu shortcuts stay available.
+
 ## Race review
 
 Circuit times include the time spent on retries and failed attempts. Pauses and menus stop the clock. Each world keeps its own circuit record alongside the six individual course records.

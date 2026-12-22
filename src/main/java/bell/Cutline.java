@@ -17,9 +17,10 @@ import static java.lang.Math.*;
 
 /** Desktop screens, clock and input. Course logic never reads wall time. */
 public class Cutline extends ApplicationAdapter {
-    public enum Page { HOME, COURSES, CIRCUIT, PLAY, PAUSE, SETTINGS, HELP, RESULTS, REPLAY, END_CIRCUIT, QUIT }
+    public enum Page { HOME, COURSES, CIRCUIT, PLAY, PAUSE, SETTINGS, KEYS, HELP, RESULTS, REPLAY, END_CIRCUIT, QUIT }
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
+    public static final int KEYBOARD=SETTINGS_COUNT;
     public static final int WATCH=107, MARATHON=108;
     public final Options options;
     public final Catalog catalog=new Catalog();
@@ -35,6 +36,7 @@ public class Cutline extends ApplicationAdapter {
     public String notice="";
     public float noticeTime;
     public boolean tab;
+    public boolean listening, confirmDefaults, reservedKey;
     protected Canvas canvas;
     protected Soundtrack sound;
     protected SceneRenderer renderer;
@@ -43,7 +45,8 @@ public class Cutline extends ApplicationAdapter {
     protected final Path home;
     protected final boolean silent;
     private final int[] last=new int[Catalog.MODES];
-    private final Controls controls=new Controls();
+    private final Controls controls;
+    private int settingsChoice;
     private final DashBuffer dashBuffer=new DashBuffer();
     private final CameraOffset eyeOffset=new CameraOffset();
     private Page parent=Page.HOME;
@@ -66,6 +69,7 @@ public class Cutline extends ApplicationAdapter {
     public Cutline(Path home,Options options,boolean silent) {
         this.home=home;
         this.options=options;
+        controls=new Controls(options.keys);
         this.silent=silent;
         scores=new RecordBook(home);
         circuits=new CircuitBook(home);
@@ -101,6 +105,7 @@ public class Cutline extends ApplicationAdapter {
         if(!on){
             if(page==Page.PLAY) pausedByFocus=true;
             if(viewer!=null) viewer.suspend();
+            cancelCapture();
             draggedSlider=-1;
             scroll=0;
             controls.lostFocus();
@@ -129,21 +134,23 @@ public class Cutline extends ApplicationAdapter {
         if (pausedByFocus){
             pausedByFocus=false;
             if(page==Page.PLAY) pauseGame();
+        } else if (focused && page==Page.KEYS && listening) {
+            captureBinding();
         } else if (focused) {
             if(pressed(F11)) fullscreen();
             if(pressed(F3)) { options.showFps=!options.showFps; changed(); }
             if(pressed(L)) language();
             if(page==Page.REPLAY) {
                 updateReplay(seconds);
-            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.SETTINGS) {
+            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.SETTINGS && page!=Page.KEYS) {
                 if(page==Page.HELP) back();
                 else showChild(Page.HELP);
             } else if(page==Page.PLAY) {
                 if(pressed(ESCAPE)||pressed(P)) pauseGame();
-                else if(pressed(R)) retry();
+                else if(controls.tapped(KeyLayout.Action.RETRY)) retry();
                 else {
                     controls.read(game.player,options,dt);
-                    tab=controls.down(TAB);
+                    tab=controls.down(KeyLayout.Action.MAP);
                     advance(seconds,controls.input);
                 }
             } else menuInput();
@@ -210,11 +217,12 @@ public class Cutline extends ApplicationAdapter {
             canvas.centre(Gdx.graphics.getFramesPerSecond()+" FPS",800,15,14,Canvas.WHITE);
         }
         if(noticeTime>0) {
-            canvas.slash(465,88,663,42,9,Canvas.BLACK,.96f);
-            canvas.centre(notice,800,109,20,Canvas.GOLD);
+            float x=page==Page.KEYS?583:465,y=page==Page.KEYS?52:88;
+            canvas.slash(x,y,663,42,9,Canvas.BLACK,.96f);
+            canvas.centre(notice,x+335,y+21,20,Canvas.GOLD);
         }
         canvas.end();
-        boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.HELP||page==Page.RESULTS||page==Page.END_CIRCUIT||
+        boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.KEYS||page==Page.HELP||page==Page.RESULTS||page==Page.END_CIRCUIT||
                 (page==Page.REPLAY&&viewer.paused());
         sound.volume(dt,soft,focused);
     }
@@ -327,7 +335,7 @@ public class Cutline extends ApplicationAdapter {
 
     protected void screen(Page next,int selected){
         if(page==Page.PLAY || next==Page.PLAY) {
-            controls.resetActions();
+            controls.resetActions(next==Page.PLAY && page!=Page.PLAY);
             dashBuffer.clear();
             eyeOffset.reset();
             captureMouse(next==Page.PLAY);
@@ -348,6 +356,44 @@ public class Cutline extends ApplicationAdapter {
         parentChoice=choice;
         helpOrigin=mode;
         screen(child,0);
+    }
+
+    private void showKeys(){
+        settingsChoice=choice;
+        cancelCapture();
+        screen(Page.KEYS,0);
+    }
+
+    private void cancelCapture(){
+        listening=confirmDefaults=reservedKey=false;
+    }
+
+    /** While listening, swallow global shortcuts. An accidental L or F11
+     * should neither bind a reserved key nor interrupt the edit. */
+    private void captureBinding(){
+        scroll=0;
+        if(pressed(ESCAPE) || Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT)
+                || Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)){
+            cancelCapture();
+            sound.ui("ui");
+            return;
+        }
+        int key=-1;
+        if(Gdx.input.isKeyPressed(ALT_LEFT) || Gdx.input.isKeyPressed(ALT_RIGHT))return;
+        for(int candidate=0;candidate<=MAX_KEYCODE;candidate++){
+            if(!Gdx.input.isKeyJustPressed(candidate))continue;
+            if(key!=-1 || KeyLayout.name(candidate)==null){
+                reservedKey=true;
+                return;
+            }
+            key=candidate;
+        }
+        if(key==-1)return;
+        KeyLayout.Action swapped=options.keys.bind(KeyLayout.action(choice),key);
+        cancelCapture();
+        changed();
+        sound.ui("confirm");
+        if(swapped!=null)notify(t("Keys swapped with ","已互换键位  /  ")+swapped.title(options.zh));
     }
 
     private void courses(int selected){
@@ -371,6 +417,12 @@ public class Cutline extends ApplicationAdapter {
             case COURSES -> screen(Page.HOME,mode);
             case CIRCUIT -> courses(level);
             case PAUSE -> resumeGame();
+            case KEYS -> {
+                if(confirmDefaults){cancelCapture();return;}
+                if(dirty)save();
+                noticeTime=0;
+                screen(Page.SETTINGS,settingsChoice);
+            }
             case HELP, SETTINGS, END_CIRCUIT -> {
                 mode=helpOrigin;
                 if(dirty)save();
@@ -388,7 +440,8 @@ public class Cutline extends ApplicationAdapter {
             case HOME -> 3;
             case COURSES -> Catalog.COUNTS[mode];
             case PAUSE -> 5;
-            case SETTINGS -> SETTINGS_COUNT;
+            case SETTINGS -> SETTINGS_COUNT+1;
+            case KEYS -> KeyLayout.COUNT+1;
             case RESULTS -> game.state()==Run.State.CLEARED ? 3:2;
             case QUIT,CIRCUIT,END_CIRCUIT -> 2;
             default -> 1;
@@ -397,6 +450,7 @@ public class Cutline extends ApplicationAdapter {
 
     private void focusChoice(int to) {
         if(choice==to) return;
+        confirmDefaults=false;
         choice=to;
         if(page==Page.HOME)mode=choice;
         if(page==Page.COURSES)level=choice;
@@ -426,7 +480,8 @@ public class Cutline extends ApplicationAdapter {
             lastX=x;lastY=y;
         }
         if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay();return;}
-        if(pressed(R)&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
+        if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
+        if(page==Page.SETTINGS && pressed(K)){showKeys();return;}
         if(pressed(M)&&page==Page.COURSES) {screen(Page.CIRCUIT,0);return;}
         if(pressed(M)&&page==Page.CIRCUIT) {startCircuit();return;}
         if(page==Page.PAUSE&&pressed(P)){resumeGame();return;}
@@ -449,7 +504,12 @@ public class Cutline extends ApplicationAdapter {
         int move=vertical+scroll;
         scroll=0;
         if(horizontal!=0) {
-            if(page==Page.SETTINGS) { adjust(choice,horizontal); return; }
+            if(page==Page.SETTINGS) { if(choice<SETTINGS_COUNT)adjust(choice,horizontal); return; }
+            if(page==Page.KEYS){
+                hover=-1;
+                if(choice<KeyLayout.COUNT)focusChoice((choice+KeyLayout.COUNT/2)%KeyLayout.COUNT);
+                return;
+            }
             if(page==Page.COURSES) {selectCampaign(floorMod(mode+horizontal,3));return;}
             if(page==Page.HELP) {mode=floorMod(mode+horizontal,3);return;}
             move+=horizontal;
@@ -508,7 +568,18 @@ public class Cutline extends ApplicationAdapter {
                 else leaveCourse();
             }
             case END_CIRCUIT -> { if(id==1) courses(level); else back(); }
-            case SETTINGS -> adjust(id,1);
+            case SETTINGS -> { if(id==KEYBOARD)showKeys();else adjust(id,1); }
+            case KEYS -> {
+                noticeTime=0;
+                if(id==KeyLayout.COUNT){
+                    if(confirmDefaults){
+                        options.keys.reset();
+                        changed();
+                        confirmDefaults=false;
+                        notify(t("Default keys restored","已恢复默认键位"));
+                    } else confirmDefaults=true;
+                } else listening=true;
+            }
             case QUIT -> { if(id==1) Gdx.app.exit(); else back(); }
             default -> { }
         }

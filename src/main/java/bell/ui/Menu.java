@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import static bell.Catalog.*;
 import static bell.Cutline.*;
+import static bell.KeyLayout.Action.*;
 import static bell.ui.Canvas.*;
 import static bell.ui.Canvas.Face.*;
 import static java.lang.Math.*;
@@ -48,6 +49,7 @@ public final class Menu {
             case PAUSE -> pause();
             case HELP -> help();
             case SETTINGS -> settings();
+            case KEYS -> keyboard();
             case RESULTS -> results();
             case QUIT, END_CIRCUIT -> quit();
             default -> { }
@@ -214,7 +216,7 @@ public final class Menu {
             c.text(LABEL,t("Pauses and menus stop the clock. Leaving ends the run.","暂停和选单不计时。返回选关会结束本次连跑。"),96,546,20,MUTED,LEFT,604);
         }
         option(0,complete?t("COURSE SELECT","返回选关"):t("START CIRCUIT    [M]","开始连跑   [M]"),97,644,493,a.choice==0);
-        option(1,complete?t("RUN AGAIN    [R]","再跑一次   [R]"):t("BACK","返回选关"),83,728,493,a.choice==1);
+        option(1,complete?t("RUN AGAIN    ","再跑一次   ")+a.options.keys.retryLabel():t("BACK","返回选关"),83,728,493,a.choice==1);
 
         c.slash(853,121,643,579,48,BLACK,.94f);
         c.text(LABEL,t("COURSE","赛道"),947,166,18,MUTED,LEFT,240);
@@ -244,8 +246,9 @@ public final class Menu {
         c.quad(c.left,c.top,708,c.top,553,c.bottom,c.left,c.bottom,BLACK,.96f);
         c.text(TITLE,t("PAUSE","暂停"),96,174,zh?83:106,WHITE,LEFT,0);
         c.text(LABEL,number(a.level+1)+"  /  "+caps(a.game.title(zh)),101,276,25,accent,LEFT,443);
-        String[] labels=zh?new String[]{"继续","重新开始  [R]","操作说明","设置","选关"}
-                :new String[]{"RESUME","RESTART     [R]","CONTROLS","SETTINGS","COURSE SELECT"};
+        String retry=t("RESTART     ","重新开始  ")+a.options.keys.retryLabel();
+        String[] labels=zh?new String[]{"继续",retry,"操作说明","设置","选关"}
+                :new String[]{"RESUME",retry,"CONTROLS","SETTINGS","COURSE SELECT"};
         if(a.circuit!=null)labels[4]=t("END CIRCUIT","结束连跑，返回选关");
         for(int i=0;i<labels.length;i++)option(i,labels[i],106-i*10,333+i*75,425,a.choice==i);
         c.mono(time(a.circuit==null?a.game.time():a.circuit.elapsed(a.game)),84,771,26,WHITE);
@@ -262,7 +265,7 @@ public final class Menu {
         nav(NEXT,">",804,34,55,true);
         c.text(TITLE,t("CONTROLS","操作指南"),78,152,zh?66:83,WHITE,LEFT,801);
         c.text(LABEL,objective(a.mode,zh),84,245,zh?23:28,accent,LEFT,770);
-        String[][] rows=controls(a.mode,zh);
+        String[][] rows=controls(a.mode,zh,a.options.keys);
         for(int i=0;i<rows.length;i++) {
             float y=314+54*i;
             c.slash(83,y-19,190,38,6,0x343443,1);
@@ -275,32 +278,37 @@ public final class Menu {
                 "选关时按 M 六关联跑，按 T 观看最佳回放。"),78,852,zh?18:21,accent,LEFT,744);
     }
 
-    private static String[][] controls(int mode, boolean zh) {
+    private static String[][] controls(int mode,boolean zh,KeyLayout k) {
         String move=zh?"跑动，自带加速":"Run at full speed";
-        String look=zh?"转向与瞄准，方向键也可使用":"Look and aim. Arrow keys also work";
-        String jump=zh?"跳跃，按住 C 或 Ctrl 滑铲":"Jump. Hold C or CTRL to slide";
-        String turn=zh?"掉头，按住 Tab 查看地图":"Turn around / Hold TAB for the map";
+        String look=(zh?"转向与瞄准，键盘可用  ":"Look and aim. Keyboard   ")+k.lookKeys();
+        if(!k.changed(LOOK_UP) && !k.changed(LOOK_LEFT) && !k.changed(LOOK_DOWN) && !k.changed(LOOK_RIGHT))
+            look=zh?"转向与瞄准，方向键也可使用":"Look and aim. Arrow keys also work";
+        String slide=k.label(SLIDE)+" / "+k.label(SLIDE_ALT);
+        String jump=zh?"跳跃，按住 "+slide+" 滑铲":"Jump. Hold "+slide+" to slide";
+        String turn=zh?"掉头，按住 "+k.label(MAP)+" 查看地图":"Turn around / Hold "+k.label(MAP)+" for the map";
         String end=zh?"立即重开，暂停时计时停止":"Restart instantly / Pause the clock";
+        String[] motion={k.movement(zh),move},camera={"MOUSE",look};
+        String[] pivot={k.label(TURN_AROUND)+"  /  "+k.label(MAP),turn},restart={k.label(RETRY)+"  /  ESC",end};
+        String left="LMB  /  "+k.label(PRIMARY),right="RMB  /  "+k.label(SECONDARY);
         if (mode==0) return new String[][]{
-            {"WASD",move},{"MOUSE",look},{"SPACE",jump},{"SHIFT",zh?"冲刺，穿过敌人或撞破木障":"Dash through spirits and timber gates"},
-            {"LMB  /  F",zh?"射击，11 米内可击破封印":"Fire. Break seals within 11 m"},
-            {"RMB  /  G",zh?"牵引至 22 米内的封印或金环":"Zip to seals or gold rings within 22 m"},
-            {"E",zh?"蓄满后化魔，撞碎敌人并加速":"Transform at full charge. Rush through foes"},
-            {"Q  /  TAB",turn},
-            {"R  /  ESC",end}};
+            motion,camera,{k.label(JUMP),jump},{k.label(DASH),zh?"冲刺，穿过敌人或撞破木障":"Dash through spirits and timber gates"},
+            {left,zh?"射击，11 米内可击破封印":"Fire. Break seals within 11 m"},
+            {right,zh?"牵引至 22 米内的封印或金环":"Zip to seals or gold rings within 22 m"},
+            {k.label(SPECIAL),zh?"蓄满后化魔，撞碎敌人并加速":"Transform at full charge. Rush through foes"},
+            pivot,restart};
         if (mode==1)return new String[][]{
-            {"WASD",move},{"MOUSE",look},{"SPACE / C",jump},{"SHIFT",zh?"喷射冲刺，靠近条纹松树时借力弹跃":"Jet forward or kick off a striped pine"},
-            {"LMB  /  F",zh?"开火，空手可近距离释放磁力":"Fire or pulse with the empty glove"},
-            {"RMB  /  G",zh?"投掷整把武器，命中后夺取下一把":"Throw a weapon to steal another"},
-            {"E",zh?"吸取掉落的装备":"Pull a dropped tool into your hand"},
-            {"Q  /  TAB",turn},{"R  /  ESC",end}};
+            motion,camera,{k.label(JUMP),jump},{k.label(DASH),zh?"喷射冲刺，靠近条纹松树时借力弹跃":"Jet forward or kick off a striped pine"},
+            {left,zh?"开火，空手可近距离释放磁力":"Fire or pulse with the empty glove"},
+            {right,zh?"投掷整把武器，命中后夺取下一把":"Throw a weapon to steal another"},
+            {k.label(SPECIAL),zh?"吸取掉落的装备":"Pull a dropped tool into your hand"},
+            pivot,restart};
         return new String[][]{
-            {"WASD",move},{"MOUSE",look},{"SPACE / LMB",zh?"跳跃，长按可在黄边自动起跳":"Jump. Hold to leap at yellow edges"},
-            {"SHIFT / RMB",zh?"消耗半格能量突进":"Burst using half a charge"},
-            {"C  /  CTRL",zh?"滑过低矮的扫描门":"Slide beneath low scanners"},
-            {"W",zh?"正对磁轨或跑墙加速，空格跳出":"Ride a rail or wall. SPACE to detach"},
-            {"E",zh?"返回上一个计时门，时间继续":"Recover at the last gate. Clock keeps running"},
-            {"Q  /  TAB",turn},{"R  /  ESC",end}};
+            motion,camera,{k.label(JUMP)+" / "+left,zh?"跳跃，长按可在黄边自动起跳":"Jump. Hold to leap at yellow edges"},
+            {k.label(DASH)+" / "+right,zh?"消耗半格能量突进":"Burst using half a charge"},
+            {slide,zh?"滑过低矮的扫描门":"Slide beneath low scanners"},
+            {k.label(RUN_FORWARD),zh?"正对磁轨或跑墙加速，按 "+k.label(JUMP)+" 跳出":"Ride a rail or wall. "+k.label(JUMP)+" to detach"},
+            {k.label(SPECIAL),zh?"返回上一个计时门，时间继续":"Recover at the last gate. Clock keeps running"},
+            pivot,restart};
     }
 
     private void settings() {
@@ -308,7 +316,7 @@ public final class Menu {
         c.grain(0x696582,.078f);
         nav(BACK,t("<   BACK","<  返回"),42,30,120,true);
         c.text(TITLE,t("SETTINGS","设置"),253,76,zh?56:64,WHITE,LEFT,612);
-        c.text(LABEL,t("ARROWS  /  CLICK TO CHANGE","方向键或鼠标调整"),1359,81,19,MUTED,RIGHT,491);
+        option(KEYBOARD,t("KEY BINDINGS    [K]","键盘布局    [K]"),1050,43,322,a.choice==KEYBOARD);
         Options o=a.options;
         String[] names=zh?new String[]{"鼠标灵敏度","垂直视野","镜头动感","音乐","音效","渲染精度","全屏","垂直同步","路线引导","最佳幽灵","反转鼠标纵轴","帧率显示","语言"}
                 :new String[]{"MOUSE SENSITIVITY","VERTICAL FOV","CAMERA MOTION","MUSIC","EFFECTS","RENDER SCALE","FULLSCREEN","V-SYNC","ROUTE GUIDE","BEST GHOST","INVERT MOUSE Y","FPS COUNTER","LANGUAGE"};
@@ -334,10 +342,49 @@ public final class Menu {
             }
             target(i,236,y-25,1149,52);
         }
-        c.text(MONO,t("ESC   BACK     F11   FULLSCREEN     L   LANGUAGE","Esc 返回    F11 全屏    L 切换语言"),252,861,15,MUTED,LEFT,1050);
+        c.text(MONO,t("ESC   BACK     F11   FULLSCREEN     L   LANGUAGE","Esc 返回    F11 全屏    L 切换语言"),252,861,15,MUTED,LEFT,726);
+        c.text(LABEL,t("ARROWS  /  CLICK TO CHANGE","方向键或鼠标调整"),1359,861,17,MUTED,RIGHT,360);
     }
 
     private String toggle(boolean b){return b?t("ON","开"):t("OFF","关");}
+
+    private void keyboard(){
+        c.fill(BLACK,1);
+        c.grain(0x696582,.08f);
+        nav(BACK,a.listening?t("<  CANCEL","<  取消"):t("<  SETTINGS","<  设置"),39,33,144,true);
+        c.text(TITLE,t("KEY BINDINGS","键盘布局"),225,73,zh?50:56,WHITE,LEFT,640);
+        KeyLayout keys=a.options.keys;
+        c.text(LABEL,keys.custom()?t("CUSTOM","自定义"):t("DEFAULT","默认"),1384,76,22,accent,RIGHT,242);
+        c.text(LABEL,t("MOVEMENT","移动"),224,151,21,accent,LEFT,510);
+        c.text(LABEL,t("ACTIONS   /   AIM","动作与转向"),833,151,21,accent,LEFT,520);
+        int rows=KeyLayout.COUNT/2;
+        for(int i=0;i<KeyLayout.COUNT;i++){
+            float x=i<rows?211:820,y=203+(i%rows)*55;
+            boolean hot=a.choice==i;
+            boolean listening=hot&&a.listening;
+            int fill=listening?GOLD:hot?accent:NAVY;
+            KeyLayout.Action action=KeyLayout.action(i);
+            c.slash(x,y-23,556,47,8,fill,hot?1:.91f);
+            c.text(LABEL,action.title(zh),x+24,y,zh?19:23,hot?BLACK:WHITE,LEFT,330);
+            c.slash(x+395,y-17,143,35,6,hot?BLACK:0x303344,1);
+            c.text(MONO,listening?t("PRESS KEY","请按键"):keys.label(action),x+470,y,17,
+                    listening?GOLD:keys.changed(action)||hot?accent:WHITE,MID,125);
+            target(i,x,y-26,564,53);
+        }
+        String help;
+        if(a.listening)help=a.reservedKey?t("Choose a single available key or press Esc to cancel.","请换一个可用的单键，或按 Esc 取消。"):
+                t("Press a key to bind it. Esc cancels.","按下要使用的按键，按 Esc 取消。");
+        else if(a.confirmDefaults)help=t("Press again to reset all bindings. Esc cancels.","再按一次恢复全部默认键位，按 Esc 取消。");
+        else help=t("Click an action or press Enter. Assigned keys swap places.","点击动作或按回车改键。已有用途的按键会互换。");
+        c.text(LABEL,help,218,719,zh?19:22,a.listening||a.confirmDefaults?GOLD:WHITE,LEFT,779);
+        option(KeyLayout.COUNT,a.confirmDefaults?t("CONFIRM RESET","确认恢复"):t("RESTORE DEFAULTS","恢复默认键位"),
+                1042,691,337,a.choice==KeyLayout.COUNT);
+        c.rect(218,781,1165,1,MUTED,.42f);
+        c.text(LABEL,t("FIXED    ESC / P   Pause      F1   Controls      F3   FPS      F11   Fullscreen      L   Language",
+                "固定按键    Esc / P  暂停      F1  操作      F3  帧率      F11  全屏      L  语言"),218,811,18,MUTED,LEFT,1163);
+        c.text(LABEL,t("Either Shift or Ctrl key works. Mouse buttons stay active. Menus and replays have their own shortcuts.",
+                "Shift、Ctrl 左右通用。鼠标左右键始终可用。菜单和回放有各自的快捷键。"),218,849,17,MUTED,LEFT,1163);
+    }
 
     private void results() {
         Session s=a.game;
@@ -368,10 +415,11 @@ public final class Menu {
         String exit=a.circuit==null?t("COURSE SELECT","选择关卡"):t("END CIRCUIT","结束连跑，返回选关");
         if(won) {
             option(0,last?t("WORLDS","返回世界"):t("NEXT COURSE","下一关"),91,620,490,a.choice==0);
-            option(1,a.circuit==null?t("RETRY   [R]","重跑   [R]"):t("RETRY   [R]    ADD TIME","重跑   [R]    用时累计"),80,696,490,a.choice==1);
+            String retry=t("RETRY   ","重跑   ")+a.options.keys.retryLabel();
+            option(1,a.circuit==null?retry:retry+t("    ADD TIME","    用时累计"),80,696,490,a.choice==1);
             option(2,exit,69,772,490,a.choice==2);
         } else {
-            option(0,t("RETRY   [R]","重跑   [R]"),91,620,490,a.choice==0);
+            option(0,t("RETRY   ","重跑   ")+a.options.keys.retryLabel(),91,620,490,a.choice==0);
             option(1,exit,80,696,490,a.choice==1);
         }
         if(a.circuit!=null){

@@ -19,6 +19,9 @@ CUTLINE     /     WINDOWS x64
     Q 掉头      R 立即重跑          Esc 暂停       F1 操作说明    F11 全屏
     L 切换语言   O 主菜单设置         F3 帧率        F 和 G 也能代替鼠标左右键
 
+在设置页按 K 或点击键盘布局，选中动作后按新键。已占用的键位会自动交换。按 Esc 取消。
+左右 Shift 和 Ctrl 通用。鼠标按钮、菜单和回放的快捷键保持原样。
+
 三个世界都能按住 Tab 查看地图，查看时计时继续。选关时按 M 进入六关联跑，再按回车开始。
 连跑中重试，之前的用时会累计。暂停和菜单不计时。中途退出保留单关纪录。
 按 T 回看刚结束的一局，也可以在选关时回放个人最佳。录像上限为每局 15 分钟。
@@ -48,6 +51,10 @@ Try 2 then 1 for Lift Pass. Look around before moving. Your first action starts 
     C or Ctrl slide  Q turn around              R retry             Esc pause
     F1 controls      L language                 O home settings     F11 fullscreen
     F3 frame rate    F / G can replace the left and right mouse buttons.
+
+Press K in Settings, select an action and press a new key. Existing assignments
+swap. Esc cancels. Both sides of Shift and Ctrl work. Mouse buttons remain
+active. Menu and replay shortcuts are separate.
 
 Hold Tab for a map in any world. The clock keeps running. At course select press
 M then Enter to race all six courses. Retries add time. Pauses and menus are free.

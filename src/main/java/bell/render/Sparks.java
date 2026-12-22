@@ -2,6 +2,7 @@ package bell.render;
 
 import bell.game.Cue;
 import bell.game.Trace;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
 import java.util.Random;
 import static bell.render.Palette.*;
 import static java.lang.Math.*;
@@ -15,7 +16,11 @@ final class Sparks {
     private int index;
 
     Sparks(){ for(int i=0;i<COUNT;i++) chips[i]=new Chip(); }
-    void clear(){ for(Chip chip:chips) chip.ttl=0; }
+    void clear(){
+        for(Chip chip:chips) chip.ttl=0;
+        index=0;
+        random.setSeed(285L);
+    }
 
     void emit(Cue event,int style) {
         int color,amount;
@@ -38,14 +43,22 @@ final class Sparks {
         }
     }
 
-    void draw(InkMesh m,float dt){
+    void draw(InkMesh m,float dt,PerspectiveCamera eye){
         m.glow(.9f);
         for(Chip c:chips){
             if(c.ttl<=0) continue;
             c.ttl-=dt;
+            if(c.ttl<=0) continue;
             c.x+=c.vx*dt; c.y+=c.vy*dt; c.z+=c.vz*dt;
             c.vy-=19*dt;
-            float r=c.r*min(1,c.ttl*6);
+            // A pickup burst may start directly inside the player's view.
+            // Bound the projected size of the tip as it passes the eye so a
+            // single fleck cannot cover the sky or the aiming point.
+            float depth=(c.x-eye.position.x)*eye.direction.x+(c.y-eye.position.y)*eye.direction.y
+                    +(c.z-eye.position.z)*eye.direction.z;
+            if(depth<.23f)continue;
+            float extent=(float)sqrt(c.vx*c.vx+c.vy*c.vy+c.vz*c.vz)+1.74f;
+            float r=min(c.r*min(1,c.ttl*6),(depth-.23f)*.157f/extent);
             m.tri(c.x-r,c.y,c.z,c.x+r,c.y-r,c.z+r,c.x+c.vx*r,c.y+c.vy*r,c.z+c.vz*r,c.color);
         }
         m.glow(0);
