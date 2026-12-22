@@ -1,0 +1,21 @@
+Ordered flick shot, throw, restored view and loss replay verified at 887 ticks
+Reset, focus, quick turn and held fire verified
+course 1-1 verified 1394 tape ticks and 5 altered look polls
+course 1-2 verified 2141 tape ticks and 8 altered look polls
+course 1-3 verified 2293 tape ticks and 10 altered look polls
+course 1-4 verified 2373 tape ticks and 10 altered look polls
+course 1-5 verified 2994 tape ticks and 16 altered look polls
+course 1-6 verified 3501 tape ticks and 19 altered look polls
+course 2-1 verified 741 tape ticks and 5 altered look polls
+course 2-2 verified 1059 tape ticks and 9 altered look polls
+course 2-3 verified 1269 tape ticks and 9 altered look polls
+course 2-4 verified 1802 tape ticks and 12 altered look polls
+course 2-5 verified 1970 tape ticks and 12 altered look polls
+course 2-6 verified 2324 tape ticks and 15 altered look polls
+course 3-1 verified 1360 tape ticks and 0 altered look polls
+course 3-2 verified 2285 tape ticks and 0 altered look polls
+course 3-3 verified 2401 tape ticks and 0 altered look polls
+course 3-4 verified 2610 tape ticks and 0 altered look polls
+course 3-5 verified 3417 tape ticks and 0 altered look polls
+course 3-6 verified 3847 tape ticks and 0 altered look polls
+1024x768, 18 guides, 39781 ticks, 130 synthetic aim changes, 79915 total input frames, 79915 drawn frames.

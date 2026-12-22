@@ -1,0 +1,9 @@
+0 雪盲 · 五投五接 / Whiteout · Five catches
+29 断层 · 三键完赛 / Breakline · Three keys
+51 终钟 · 化魔越墙 / Last Bell · Over the wall
+88 雪盲 · 8.808 秒 / Whiteout · S rank
+6000 timestamps, all chapter cuts on keyframes
+296 effects aligned with the simulated steps
+Decoded frame comparisons 33 mean absolute RGB distance 3.107 max 3.712
+Minimum per-chapter channel correlation 0.99865 decoded peak 0.7975
+3ff211601b86d0c030078d0cba380ea9b037ad65f093557bf71ad2e8e3d25aae 88526177

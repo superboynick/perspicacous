@@ -1,0 +1,48 @@
+CUTLINE Workshop / core SHA-256 7BA22864B66A43B4245E3A9392D2CB5FCE89CD4C14436E4379A0B2E5DFDEA6BE
+Java 21.0.12.1+1-LTS / fresh workshop classes, 11 source resources, release game JAR
+Workshop drafts passed six original maps, 720 strokes and twelve pairs of competing saves.
+Workshop routes passed. 6 campaign maps, 128 drafts, 396 generated mazes.
+Workshop 01 seed 42  368 ticks  3.067 s  2 seals  1 gates  2 hooks  2 dashes  1 transformations  0 hits
+Workshop 02 seed 42  1178 ticks  9.817 s  3 seals  1 gates  3 hooks  4 dashes  1 transformations  0 hits
+Workshop 03 seed 42  1364 ticks  11.367 s  4 seals  1 gates  4 hooks  14 dashes  1 transformations  0 hits
+Workshop 04 seed 42  2420 ticks  20.167 s  5 seals  2 gates  5 hooks  20 dashes  2 transformations  0 hits
+Workshop 05 seed 42  1907 ticks  15.892 s  6 seals  2 gates  6 hooks  17 dashes  1 transformations  0 hits
+Workshop 06 seed 42  3198 ticks  26.650 s  7 seals  2 gates  5 hooks  26 dashes  2 transformations  0 hits
+Workshop starter maps and input replays verified over 10435 steps.
+MapReplay OK / six guides, live inputs, invalid files, 180 s boundary
+Challenge 1 verified in all slots. Guide 66 ticks, shortcut 26 ticks.
+Challenge 2 verified in all slots. Guide 577 ticks, shortcut 347 ticks.
+Challenge 3 verified in all slots. Guide 1278 ticks, shortcut 442 ticks.
+All eight bundled .mazerun files passed.
+Integration verified 162 demos, 382618 frames, 367002 ticks, 1000 worker supersessions, 18 challenge ghosts. No home writes.
+48 keyboard runs / 18,486 ticks / 18 expert and 8 sample files byte-identical
+4 challenge marks restored in each of 6 test profiles / 18 drills / 4,908 timeline positions
+slot,seed,frames,ticks,seconds,seals,doors,hooks,shots,dashes,changes,kills,hits,downs,peak_degrees_per_second
+0,42,184,368,3.067,2,1,2,4,2,1,0,0,13,352.369
+1,42,589,1178,9.817,3,1,3,5,4,1,1,0,31,352.369
+2,42,682,1364,11.367,4,1,4,6,14,1,1,0,37,352.369
+3,42,1210,2420,20.167,5,2,5,7,20,2,0,0,62,352.369
+4,42,954,1907,15.892,6,2,6,11,17,1,3,0,48,352.369
+5,42,1599,3198,26.650,7,2,5,11,26,2,3,0,77,352.440
+Checked slot 0 across 512 seeds
+Checked slot 1 across 512 seeds
+Checked slot 2 across 512 seeds
+Checked slot 3 across 512 seeds
+Checked slot 4 across 512 seeds
+Checked slot 5 across 512 seeds
+All 25 starter files match the reference byte for byte.
+slot=0 success=512/512 S=512 damage=0 missing=0 seconds=2.983..3.617 FG=512
+slot=1 success=512/512 S=512 damage=0 missing=0 seconds=8.350..11.100 FG=512
+slot=2 success=512/512 S=512 damage=0 missing=0 seconds=11.367..12.892 FG=512
+slot=3 success=512/512 S=512 damage=0 missing=0 seconds=17.108..24.008 FG=512
+slot=4 success=512/512 S=512 damage=56 missing=0 seconds=14.675..18.508 FG=512
+slot=5 success=512/512 S=512 damage=13 missing=0 seconds=23.750..27.917 FG=512
+ticks=5425887 total=3072 mean=1.137ms max=26.563ms wall=6.435s
+slot 0 1024/1024 successful edits
+slot 1 1024/1024 successful edits
+slot 2 1022/1024 successful edits
+slot 3 1024/1024 successful edits
+slot 4 1022/1024 successful edits
+slot 5 1024/1024 successful edits
+total 6144 cleared 6140 closed 4 died 0 stalled 0 other 0 peak 28.717 ms
+PASS - Workshop verification completed.

@@ -1,0 +1,19 @@
+map	tick	start_goal	end_goal	in_tick	out_tick	jog	zh	en
+1-1	820	2	3	652	1012	D2 ]	第二枚封印一破，同时按 Q 和 E 掉头化魔	Break seal two, then press Q + E to turn and transform
+1-2	1351	2	3	1183	1543	D3 R4 [2	化魔冲进雪巷，轻点 T 抬头再按 G 钩圆环	Sprint into the lane, tap T to look up, then G to hook
+1-3	1305	3	4	1137	1497	D4 R [	拐进灯巷，按住 W 同时点 F 提前打破木门	Run into the lane and tap F to break the wooden gate
+1-4	1753	2	3	1585	1945	D4 [3	转角瞄准青色封印，按 G 把自己拉过去	Aim at the cyan seal on the bend and tap G to reel in
+1-5	2250	3	4	2082	2478	D6 ]3 , L2	正对弹板冲上去，空中按住 W 越过高台	Hit the launch pad head-on and hold W over the platform
+1-6	1090	2	3	922	1282	D2 ]5	掉头化魔，抬头钩住日蚀下的圆环	Turn and transform, then hook the ring below the eclipse
+2-1	855	3	5	687	1047	D6	打完 3 号机先投 5 号，再右转投 4 号	After drone 3, hit 5 first and turn right for 4
+2-2	190	2	3	22	382	D2 ]4	滑行时向左回正，接枪后马上按 G 再投	Turn left mid-slide, then tap G after the catch
+2-3	802	3	6	634	994	D6	贴近 3 号机再投，接枪时右转找下一架	Close in on drone 3, throw, then turn right on the catch
+2-4	118	0	3	0	310	R [	开局按 W 和 C 滑进低门，趁滑行按 G 投枪	Start with W + C, then tap G under the low beam
+2-5	1045	2	5	877	1237	D5 [2	先打 4 号机，等回枪时左转瞄准 3 号机	Hit drone 4, then turn left toward 3 during the return
+2-6	3342	13	14	3174	3534	D22 ]2	击落 14 号机后左转，接枪就投向 13 号机	Turn left after 14, then throw at 13 on the catch
+3-1	519	1	3	351	711	]5	保持前进和跳跃，过 02 门前后各点一次 D	Hold W + Space, tap D before and after gate 02
+3-2	321	1	2	153	513	]3 ,4	直冲蓝轨，保持前进越过 01 门省去复位	Keep moving through gate 01 to ride the blue rail
+3-3	832	3	4	664	1024	]5 .3 R3	过 03 门贴黄墙跑，轻点 A 对准下一道门	Run the yellow wall after gate 03, tap A to line up
+3-4	1071	3	4	903	1263	]5 .2 R4	过 03 门正对风口，保持前进让气流送你过岸	Face the vent after gate 03 and ride its lift across
+3-5	470	1	2	302	662	D .8 R	助跑时按住空格，到断口自动跳向 02 门	Hold Space as you run to the edge to leap toward gate 02
+3-6	1254	3	5	1014	1446	D3 ,4 R4	跑墙末段提前右转，过 04 门直接接上蓝轨	Turn right as the wall ends and ride the rail past 04

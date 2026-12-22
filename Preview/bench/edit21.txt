@@ -1,0 +1,32 @@
+Runtime 21.0.12.1 JVM heap limit 256MiB
+CPU max max0_24 12.74MiB
+CPU max max1_38 22.15MiB
+CPU max max2_38 23.27MiB
+CPU max max3_33 25.60MiB
+CPU max max4_48 36.24MiB
+CPU max max5_14 33.49MiB
+CPU preflight 2262.4 ms, max 222.56MiB
+Renderer NVIDIA GeForce RTX 5070 Ti Laptop GPU/PCIe/SSE2, 4.6.0 NVIDIA 617.14, hidden=true, silent=true, quality=2
+GL starter0     static=  11.8MiB native=  13.1MiB heap=  20.9MiB direct= 0.1MiB start=7.4ms
+GL starter1     static=  20.3MiB native=  21.8MiB heap=  21.9MiB direct= 0.1MiB start=5.1ms
+GL starter2     static=  22.4MiB native=  24.0MiB heap=  27.9MiB direct= 0.1MiB start=5.1ms
+GL starter3     static=  25.2MiB native=  27.4MiB heap=  29.9MiB direct= 0.1MiB start=5.2ms
+GL starter4     static=  34.5MiB native=  36.7MiB heap=  31.9MiB direct= 0.1MiB start=5.3ms
+GL starter5     static=  32.1MiB native=  34.3MiB heap=  29.9MiB direct= 0.1MiB start=5.3ms
+GL max5_14      static=  33.5MiB native=  35.6MiB heap=  31.9MiB direct= 0.1MiB start=5.7ms
+GL max4_48      static=  36.2MiB native=  38.4MiB heap=  33.9MiB direct= 0.1MiB start=4.9ms
+GL max3_33      static=  25.6MiB native=  27.7MiB heap=  35.9MiB direct= 0.1MiB start=4.9ms
+GL max2_38      static=  23.3MiB native=  25.4MiB heap=  37.9MiB direct= 0.1MiB start=4.7ms
+GL max1_38      static=  22.1MiB native=  24.3MiB heap=  38.9MiB direct= 0.1MiB start=4.2ms
+GL max0_24      static=  12.7MiB native=  14.9MiB heap=  39.9MiB direct= 0.1MiB start=4.6ms
+GL snake        static= 108.6MiB native= 110.7MiB heap=  42.9MiB direct= 0.1MiB start=5.2ms
+GL connected    static= 152.5MiB native= 154.7MiB heap=  44.9MiB direct= 0.1MiB start=6.1ms
+GL checker      static= 221.4MiB native= 223.5MiB heap=  46.9MiB direct= 0.1MiB start=6.7ms
+GL dense        static= 222.6MiB native= 228.1MiB heap=  48.9MiB direct= 0.1MiB start=7.7ms
+GL starter0     static=  11.8MiB native=  17.3MiB heap=  50.9MiB direct= 0.1MiB start=5.4ms
+GL checker      static= 221.4MiB native= 226.9MiB heap=  25.6MiB direct= 0.1MiB start=5.8ms
+GL dense        static= 222.6MiB native= 228.1MiB heap=  27.6MiB direct= 0.1MiB start=7.4ms
+GL snake        static= 108.6MiB native= 114.1MiB heap=  30.6MiB direct= 0.1MiB start=5.5ms
+GL starter0     static=  11.8MiB native=  17.3MiB heap=  31.6MiB direct= 0.1MiB start=4.4ms
+OK 21 visits, 344 GL checks. Initial libGDX native 468870 bytes.
+After dispose libGDX native 0 bytes, direct 100260 bytes, elapsed 5839.1 ms

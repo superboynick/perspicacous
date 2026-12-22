@@ -1,0 +1,6 @@
+AfterClass  JDK 21.0.12.1, recovered 216/216 after restart, blocked writes protected 72, moved/valid/edited exports 108, marker endpoints 8320, assertions 23474
+Fixes  JDK 21.0.12.1, 63 checks
+Interop  Checks 306
+RecoverUI  checks=499 frames=202 unrecovered=0/6 JDK=21.0.12.1
+Recovery  JDK 21.0.12.1 141 recovery checks
+SharingMatrix  JDK 21.0.12.1: 64 ordered rival pairs, 64 canceled async offers, 18 text insertions across 6 slots. 1073 checks

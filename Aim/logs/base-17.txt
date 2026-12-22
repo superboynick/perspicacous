@@ -1,0 +1,10 @@
+flick  30Hz  hits   384 /   384  delayed polls    0
+flick  60Hz  hits   384 /   384  delayed polls    0
+flick 120Hz  hits   384 /   384  delayed polls    0
+flick 144Hz  hits  2112 /  2304  delayed polls  384
+flick 165Hz  hits  3648 /  4224  delayed polls 1152
+flick 240Hz  hits   622 /   768  delayed polls  384
+flick 360Hz  hits   876 /  1152  delayed polls  768
+flick all hits 8410 / 9600 (2688 delayed) across 248960 frame polls.
+held channels 28, transitions 12
+workshop 144 runs 72 complete 72 exact 72 export+import 39120 ticks 168 injected aim changes

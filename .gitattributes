@@ -1,0 +1,4 @@
+* -text
+*.ctape binary
+*.zip binary
+*.tsv -whitespace

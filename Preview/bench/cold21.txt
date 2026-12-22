@@ -1,0 +1,17 @@
+Runtime 21.0.12.1 JVM heap limit 256MiB
+Renderer NVIDIA GeForce RTX 5070 Ti Laptop GPU/PCIe/SSE2, 4.6.0 NVIDIA 617.14, hidden=true, silent=true, quality=2
+First restored red preview 206.8 ms, application startup until preview 1166.8ms
+Direct 0 snow_disk 242.4ms native 228.07MiB
+Direct 1 market_disk 147.8ms native 119.46MiB
+Direct 2 snow_disk 234.9ms native 228.07MiB
+Direct 3 red_disk 189.6ms native 192.50MiB
+Direct 4 snow_disk 223.0ms native 228.07MiB
+Direct 5 market_disk 140.6ms native 119.46MiB
+Direct 6 snow_disk 214.7ms native 228.07MiB
+Direct 7 red_disk 193.5ms native 192.50MiB
+Direct 8 snow_disk 214.3ms native 228.07MiB
+Direct 9 market_disk 136.1ms native 119.46MiB
+Direct 10 snow_disk 213.0ms native 228.07MiB
+Direct 11 red_disk 193.2ms native 192.50MiB
+OK 12 visits, 613 GL checks. Initial libGDX native 468870 bytes.
+After dispose libGDX native 0 bytes, direct 100260 bytes, elapsed 5489.1 ms

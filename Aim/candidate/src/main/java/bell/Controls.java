@@ -1,0 +1,233 @@
+package bell;
+
+import bell.game.Commands;
+import bell.game.Runner;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
+
+import static com.badlogic.gdx.Input.Keys.*;
+import static bell.KeyLayout.Action.*;
+import static org.lwjgl.glfw.GLFW.*;
+
+/** Read the unbounded disabled-cursor position, preserving every mouse delta
+ * even when several device reports arrive between two displayed frames. */
+final class Controls {
+    private final KeyLayout keys;
+    private final boolean[] blocked=new boolean[MAX_KEYCODE+1];
+    private final double[] x=new double[1], y=new double[1];
+    private double lastX,lastY;
+    private boolean captured, waitForRelease, pendingFire, pendingSlide;
+    private boolean heldFire, heldSlide, waitForRight, refocusing, activeLeft;
+    private int heldForward, heldStrafe;
+    private boolean directionLocked;
+    private enum FollowUp { NONE, FIRE, THROW }
+    private FollowUp followUp=FollowUp.NONE;
+    private boolean aimPending;
+    private float aimYaw,aimPitch,nextYaw,nextPitch;
+    private Runner aimed;
+    final Commands input=new Commands();
+
+    Controls(KeyLayout keys){this.keys=keys;}
+
+    private long handle() { return ((Lwjgl3Graphics)Gdx.graphics).getWindow().getWindowHandle(); }
+
+    private void clearPending(){
+        input.clear();
+        pendingFire=pendingSlide=heldFire=heldSlide=false;
+        heldForward=heldStrafe=0;
+        directionLocked=false;
+        followUp=FollowUp.NONE;
+        aimPending=false;
+    }
+
+    // The mouse button is also used for menus. Only an uninterrupted hold
+    // that began as a real shot may continue through a keyboard retry.
+    void observeTrigger(){
+        if(activeLeft && (!Gdx.input.isButtonPressed(Input.Buttons.LEFT) ||
+                Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)))activeLeft=false;
+    }
+
+    void resetActions(boolean fromMenu) {resetActions(fromMenu,false);}
+
+    void resetActions(boolean fromMenu,boolean preserveTrigger) {
+        clearPending();
+        refocusing=false;
+        activeLeft&=preserveTrigger;
+        waitForRelease=!activeLeft && Gdx.input.isButtonPressed(Input.Buttons.LEFT);
+        waitForRight=Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
+        // A player can map fire to Enter, Space or a course's number.
+        // Require release before the same press can fire in the new scene.
+        if(fromMenu)for(int key=0;key<blocked.length;key++)
+            if(Gdx.input.isKeyJustPressed(key))blocked[key]=true;
+    }
+
+    void capture(boolean on) {
+        if(captured!=on) {
+            if(!on && glfwRawMouseMotionSupported()) glfwSetInputMode(handle(),GLFW_RAW_MOUSE_MOTION,GLFW_FALSE);
+            Gdx.input.setCursorCatched(on);
+            if(on && glfwRawMouseMotionSupported()) glfwSetInputMode(handle(),GLFW_RAW_MOUSE_MOTION,GLFW_TRUE);
+            captured=on;
+        }
+        resetPointer();
+    }
+
+    void resetPointer() {
+        glfwGetCursorPos(handle(),x,y);
+        lastX=x[0];lastY=y[0];
+    }
+
+    // A window can miss release events while another application has focus.
+    // Re-arm each held action separately on release or on a fresh press.
+    void lostFocus() {
+        clearPending();
+        activeLeft=false;
+        refocusing=true;
+        blockHeld();
+    }
+
+    // A new player must not inherit movement or fire from the previous turn.
+    void blockHeld() {
+        if(Gdx.input!=null) for(int key=0;key<blocked.length;key++) blocked[key]=Gdx.input.isKeyPressed(key);
+    }
+
+    private boolean physicalDown(int key) {
+        boolean held=Gdx.input.isKeyPressed(key);
+        if(blocked[key] && (!held || Gdx.input.isKeyJustPressed(key))) blocked[key]=false;
+        return held&&!blocked[key];
+    }
+
+    boolean down(int key){
+        return physicalDown(key) || key==SHIFT_LEFT && physicalDown(SHIFT_RIGHT)
+                || key==CONTROL_LEFT && physicalDown(CONTROL_RIGHT);
+    }
+    boolean down(KeyLayout.Action action){return down(keys.code(action));}
+    static boolean pressed(int key) {
+        return Gdx.input.isKeyJustPressed(key)
+                || key==SHIFT_LEFT && Gdx.input.isKeyJustPressed(SHIFT_RIGHT)
+                || key==CONTROL_LEFT && Gdx.input.isKeyJustPressed(CONTROL_RIGHT);
+    }
+    boolean tapped(KeyLayout.Action action){return pressed(keys.code(action));}
+
+    /** Keep the direction that belonged to a tap through display frames
+     * without a physics step. On the next step use the current held axes. */
+    private void movement(boolean action){
+        boolean forward=down(RUN_FORWARD),back=down(RUN_BACK);
+        boolean right=down(STRAFE_RIGHT),left=down(STRAFE_LEFT);
+        heldForward=(forward?1:0)-(back?1:0);
+        heldStrafe=(right?1:0)-(left?1:0);
+        if(directionLocked)return;
+        input.forward=heldForward;
+        input.strafe=heldStrafe;
+        if(action){
+            input.forward=(forward||tapped(RUN_FORWARD)?1:0)-(back||tapped(RUN_BACK)?1:0);
+            input.strafe=(right||tapped(STRAFE_RIGHT)?1:0)-(left||tapped(STRAFE_LEFT)?1:0);
+            directionLocked=input.forward!=0 || input.strafe!=0;
+        }
+    }
+
+    /** A shot and throw polled together use the weapon's normal priority.
+     * If two polls arrive in order before a single tick, reserve the next
+     * tick for the second action instead of replacing the first one. */
+    private void weapons(Session session,boolean fire,boolean secondary){
+        Runner p=session.player;
+        boolean queued=session.mode==Session.SNOW && (secondary && pendingFire && !input.grapple
+                || fire && input.grapple && !pendingFire);
+        if(queued){
+            if(followUp==FollowUp.NONE){
+                followUp=pendingFire?FollowUp.THROW:FollowUp.FIRE;
+                nextYaw=p.yaw;
+                nextPitch=p.pitch;
+            }
+        } else {
+            if(session.mode!=Session.PORT && (fire || secondary) && !pendingFire && !input.grapple){
+                aimPending=true;
+                aimYaw=p.yaw;
+                aimPitch=p.pitch;
+            }
+            pendingFire|=fire;
+            input.grapple|=secondary;
+        }
+        input.fire=pendingFire || heldFire && followUp!=FollowUp.FIRE;
+    }
+
+    void read(Session session,Options settings,float dt) {
+        Runner p=session.player;
+        if (captured) {
+            glfwGetCursorPos(handle(),x,y);
+            float dx=(float)(x[0]-lastX),dy=(float)(y[0]-lastY);
+            lastX=x[0];lastY=y[0];
+            float sensitivity=settings.radiansPerPixel();
+            if(!refocusing)p.look(dx*sensitivity,(settings.invert?dy:-dy)*sensitivity);
+        }
+        p.look((down(LOOK_RIGHT)?dt*2.75f:0)-(down(LOOK_LEFT)?dt*2.75f:0),
+                (down(LOOK_UP)?dt*1.8f:0)-(down(LOOK_DOWN)?dt*1.8f:0));
+        boolean left=Gdx.input.isButtonPressed(Input.Buttons.LEFT);
+        boolean right=Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
+        boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        boolean secondary=Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT);
+        // Practice resumes in the same scene. The click that restored
+        // window focus must not shoot, throw, or start the exercise.
+        if(refocusing){
+            refocusing=false;
+            waitForRelease=left;
+            waitForRight=right;
+            click=secondary=false;
+        }
+        // A new edge also proves the old menu click ended between frames.
+        if(!left||click) waitForRelease=false;
+        if(!right||secondary) waitForRight=false;
+        boolean fire=tapped(PRIMARY)||click;
+        secondary|=tapped(SECONDARY);
+        boolean slide=tapped(SLIDE)||tapped(SLIDE_ALT);
+        boolean jump=tapped(JUMP),dash=tapped(DASH);
+        movement(dash || slide || jump || session.mode==Session.PORT && (fire || secondary));
+        pendingSlide |= slide;
+        activeLeft=left&&!waitForRelease;
+        heldFire=activeLeft||down(PRIMARY);
+        heldSlide=down(SLIDE)||down(SLIDE_ALT);
+        weapons(session,fire,secondary);
+        input.slide=pendingSlide||heldSlide;
+        input.jump |= jump;
+        input.dash |= dash;
+        input.transform |= tapped(SPECIAL);
+        input.turn |= tapped(TURN_AROUND);
+        input.heldJump=down(JUMP);
+        input.heldRight=(right&&!waitForRight)||down(SECONDARY);
+        input.heldShift=down(DASH);
+    }
+
+    /** A weapon tap can wait across several display polls. Use that poll's
+     * aim for this recorded tick, then keep the latest mouse movement.
+     * A simultaneous quick turn still takes precedence in the simulation. */
+    void beforeTick(Runner p,Commands commands){
+        if(commands!=input || !aimPending)return;
+        if(commands.turn){aimPending=false;return;}
+        if(aimYaw==p.yaw && aimPitch==p.pitch)return;
+        aimed=p;
+        float yaw=p.yaw,pitch=p.pitch;
+        p.yaw=aimYaw;
+        p.pitch=aimPitch;
+        aimYaw=yaw;
+        aimPitch=pitch;
+    }
+
+    void consumed(){
+        if(aimed!=null){
+            aimed.yaw=aimYaw;
+            aimed.pitch=aimPitch;
+            aimed=null;
+        }
+        aimPending&=followUp!=FollowUp.NONE;
+        aimYaw=nextYaw;
+        aimPitch=nextPitch;
+        directionLocked=pendingSlide=false;
+        input.forward=heldForward;
+        input.strafe=heldStrafe;
+        pendingFire=followUp==FollowUp.FIRE;
+        input.grapple=followUp==FollowUp.THROW;
+        followUp=FollowUp.NONE;
+        input.fire=pendingFire||heldFire;
+        input.slide=heldSlide;
+    }
+}
