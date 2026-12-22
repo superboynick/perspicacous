@@ -1,8 +1,21 @@
 # CUTLINE
 
-Three first-person time trials. Eighteen courses. One more run.
+三套第一人称竞速玩法，共 18 关。Three first-person time trials across eighteen courses.
+
+**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[操作说明 / Controls](docs/PLAY.txt)
+
+先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，开局保持朝向，左键打下第一架无人机，按 **Shift** 冲进雪林。按 **L** 切换中英文。
+
+Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** to play Whiteout. Start with a shot straight ahead. **F1** shows the controls.
 
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
+
+## 选一个世界
+
+| [终钟 · Last Bell](docs/ROUTES.md) | [雪盲 · Whiteout](docs/WHITEOUT.md) | [断层 · Breakline](docs/BREAKLINE.md) |
+| --- | --- | --- |
+| [![在日蚀钟楼化魔，牵引到屋檐上方](docs/images/bell.jpg)](docs/images/bell.jpg) | [![在交错索道投掷武器夺械](docs/images/whiteout.jpg)](docs/images/whiteout.jpg) | [![在折潮堤右侧跑墙过海](docs/images/breakline.jpg)](docs/images/breakline.jpg) |
+| Race through a maze. Transform and hunt the pursuers. | Chain throws and tree launches in the snow. | Run along walls and jump from high-speed rails. |
 
 | 世界 | 你要做什么 | 第一关试一试 |
 | --- | --- | --- |
@@ -10,9 +23,19 @@ Three first-person time trials. Eighteen courses. One more run.
 | **2 · 雪盲 / Whiteout** | 穿过雪林击落无人机，边跑边夺械，从绿色救援门撤离。 | 只剩最后一发时，把整把武器掷向下一架无人机。 |
 | **3 · 断层 / Breakline** | 在港口高架上连续过门，靠滑轨、跑墙和风口超过红色领航机。 | 跑上蓝轨，快到转弯时按空格跳离。 |
 
-在主界面按数字选世界，再按 `1` 到 `6` 直接选关。推荐先试 **2 → 1**。起跑前可以转动镜头观察。做出第一个动作才开始计时。按 **R** 原地重开一局，按 **Esc** 暂停。每关的最快路线会成为下次挑战时的幽灵。
+在主界面按数字选世界，再按 `1` 到 `6` 直接选关。起跑前可以转动镜头观察，做出第一个动作才开始计时。按 **R** 原地重开一局，按 **Esc** 暂停。每关的最快路线会成为下次挑战时的幽灵。
 
 按住 **Tab** 查看地图。选关时按 **V** 看本关的 S 级示范，再按 **V** 从起点和示范幽灵竞速。按 **M** 再按回车，连续挑战同一世界的六关。重跑会计入全程时间，暂停和看菜单时停表。全程纪录和单关纪录分别保存。结算时按 **T** 回看本次尝试，选关时按 **T** 回看个人最佳。
+
+## 挑战同学的路线
+
+![三种赛道的幽灵跑者，动作随路线记录变化](docs/images/ghosts.jpg)
+
+1. 通关后按 **T** 回放，按 **X** 导出挑战，再按 **O** 打开文件夹。选关页也能用 **T** 打开个人最佳。
+2. 把生成的 `.ctape` 文件交给同学。对方可以在主界面或选关页把它拖进游戏窗口。全屏时可先按 **F11**。
+3. 先看对方怎么跑，再按 **V** 和对手竞速。每次刷新分段，左上角会显示时间差。按 **R** 可以反复挑战同一个人。
+
+录像保存在 `~/.cutline/races`，仅包含游戏输入、计时和路线校验信息。游戏不会自行上传文件。打开录像时会在本机重演整局，核对分段和终点。这个检查能发现损坏或不兼容的路线，无法证明是谁操作的。导入不改个人纪录。
 
 ## Run from source
 
@@ -42,12 +65,15 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | V | Watch an S-rank route from course select. Press V again to race its ghost. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
+| X · O | While reviewing a completed run, export it with X. Press O to open the folder. |
 
 在设置页按 **K** 可以改 18 项键位。选中动作后按新键，已被占用的键位会自动互换。左右 Shift、Ctrl 通用。鼠标左右键一直可用，菜单和回放保留单独的快捷键。
 
 Press **K** in Settings to edit the keyboard layout. Select an action, then press the new key. Existing assignments swap. Esc cancels. Mouse buttons and menu shortcuts stay available.
 
 ## Race review
+
+![雪盲第五关的 S 级示范，可以逐段查看后按 V 挑战](docs/images/review.jpg)
 
 Circuit times include the time spent on retries and failed attempts. Pauses and menus stop the clock. Each world keeps its own circuit record alongside the six individual course records.
 
@@ -57,6 +83,8 @@ Press **Space** to pause a recording. Use **A / D** to visit the previous or nex
 **left / right** to move one second, **up / down** to change speed and **.** to advance a single simulation tick.
 Drag the timeline to review a turn. **H** hides the controls. **Esc** returns to the same menu.
 The game records up to 15 minutes per attempt. Longer runs keep their times and route ghosts.
+
+To race a friend offline, send them the exported `.ctape`. Drop a single file on the home or course screen and press **V** to race. The game checks a full playback before it offers the challenge. Imported routes stay separate from personal records. Files never leave your computer unless you share them.
 
 ## Project notes
 
