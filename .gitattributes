@@ -1,0 +1,4 @@
+* -text
+frames/*.csv whitespace=cr-at-eol
+maps/*.svg whitespace=cr-at-eol
+maps/bounds.json whitespace=cr-at-eol

@@ -1,0 +1,9 @@
+classes/
+*.class
+*.log
+*.tmp
+*.wav
+capture-*/
+rebuilt.js
+.DS_Store
+Thumbs.db

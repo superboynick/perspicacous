@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>CUTLINE • 挑战录像</title>
+<link rel="stylesheet" href="assets/player.css">
+<script src="assets/races.js" defer></script>
+<script src="assets/study.js" defer></script>
+<script src="assets/player.js" defer></script>
+</head>
+<body data-world="2">
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 3L21 12 6 21Z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 4v16m8-16v16" stroke-width="5"/></symbol>
+    <symbol id="skip" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7ZM19 5v14"/></symbol>
+    <symbol id="restart" viewBox="0 0 24 24"><path d="M3 4v6h6M3.6 9.5A9 9 0 1 1 4 16"/></symbol>
+    <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 9l6 6m0-6-6 6"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3ZM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></symbol>
+    <symbol id="minimize" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/></symbol>
+    <symbol id="loop" viewBox="0 0 24 24"><path d="m14 2 4 4-4 4M18 6H7a5 5 0 0 0-5 6v1m8 9-4-4 4-4m-4 4h11a5 5 0 0 0 5-6v-1"/></symbol>
+    <symbol id="focus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M2 12h4m12 0h4M12 2v4m0 12v4"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></symbol>
+    <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 2v1"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M6 3v18m0-16q3-3 7 0t8 0v9q-4 3-8 0t-7 0"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M12 2v19m-7-7 7 7 7-7"/></symbol>
+    <symbol id="bolt" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M10 1h10l-7 9h7L4 24l5-11H3z"/></symbol>
+  </defs>
+</svg>
+<main>
+<header>
+  <div class="brand"><h1>CUTLINE</h1><strong data-text="title">挑战录像</strong></div>
+  <nav id="worlds" data-label="world">
+    <button data-group="1"><i>01</i><span data-text="bell">终钟</span></button>
+    <button data-group="2"><i>02</i><span data-text="snow">雪盲</span></button>
+    <button data-group="3"><i>03</i><span data-text="port">断层</span></button>
+  </nav>
+  <div class="right">
+    <button id="lang">EN</button>
+    <button id="help" data-label="help"><svg><use href="#question"/></svg></button>
+  </div>
+</header>
+<section class="selection">
+  <div class="name"><h2 id="course"></h2><span id="alt"></span></div>
+  <nav id="levels" data-label="course"></nav>
+  <div id="scheme" hidden>
+    <button id="mouse" data-text="mouse">键鼠</button>
+    <button id="arrows" data-text="arrows">纯键盘</button>
+  </div>
+  <a class="save" id="save" download><svg><use href="#down"/></svg><span data-text="save">保存幽灵</span></a>
+</section>
+<section class="desk" id="desk">
+  <div class="screen">
+    <video id="clip" playsinline muted preload="auto" data-label="footage"></video>
+    <div id="noVideo" hidden data-text="unsupported"></div>
+    <button id="cover" data-label="play"></button>
+  </div>
+  <div id="terrain" class="terrain">
+    <div id="field">
+      <img id="ground" alt="" draggable="false">
+      <canvas id="map" role="img" data-label="map"></canvas>
+    </div>
+    <div class="map-top">
+      <div class="mark"><svg><use href="#pin"/></svg><span id="goal"></span></div>
+      <button id="follow" data-label="follow"><svg><use href="#focus"/></svg><span data-text="follow">跟随</span></button>
+    </div>
+    <div class="map-bottom">
+      <div><i class="rank">S</i> <strong id="final"></strong> <span id="target"></span></div>
+      <span id="height"></span>
+    </div>
+  </div>
+  <div id="hands">
+    <div class="velocity"><b id="speed">0.0</b><small>m/s</small></div>
+    <div class="keyboard" id="board" role="img" data-label="inputs">
+      <div class="wasd"><kbd data-bit="0">W</kbd><kbd data-bit="1">A</kbd><kbd data-bit="2">S</kbd><kbd data-bit="3">D</kbd></div>
+      <div class="special"><kbd data-bit="5">SHIFT</kbd><kbd data-bit="4">SPACE</kbd><kbd data-bit="6">C</kbd><kbd data-bit="7">E</kbd></div>
+      <div class="pointer" id="pointer">
+        <div class="mb"><kbd data-bit="9">L</kbd><kbd data-bit="10">R</kbd></div>
+        <div class="mousepad"><div id="dot"></div></div>
+        <small id="delta"></small>
+      </div>
+      <div class="turn" id="turn" hidden><kbd data-bit="11">←</kbd><kbd data-bit="12">→</kbd></div>
+    </div>
+    <div class="instant"><strong id="move"></strong><small id="tick"></small></div>
+  </div>
+  <div class="transport">
+    <button id="go" class="primary" data-label="play"><svg><use href="#play"/></svg></button>
+    <button id="previous" data-label="prev"><svg class="flip"><use href="#skip"/></svg></button>
+    <button id="next" data-label="next"><svg><use href="#skip"/></svg></button>
+    <div class="watch"><b id="elapsed"></b><small id="length"></small></div>
+    <div class="wave" id="wave">
+      <canvas id="chart" aria-hidden="true"></canvas>
+      <div id="bar"></div>
+      <input id="scrub" type="range" min="0" max="1" step="1" value="0" data-label="seek">
+      <output id="probe" hidden></output>
+    </div>
+    <select id="rate" data-label="rate"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+    <button id="speaker" data-label="sound"><svg><use href="#muted"/></svg></button>
+    <button id="bigger" data-label="expand"><svg><use href="#expand"/></svg></button>
+  </div>
+</section>
+<section class="splits">
+  <strong data-text="legs">分段</strong>
+  <nav id="legs" data-label="legs"></nav>
+  <button id="repeat" data-label="loop"><svg><use href="#loop"/></svg><span data-text="loop">循环本段</span></button>
+</section>
+<section class="coach">
+  <div class="title"><svg><use href="#bolt"/></svg><strong data-text="tip">练习点</strong><time id="at"></time></div>
+  <p id="tip"></p>
+  <button id="study"><svg><use href="#play"/></svg><span data-text="study">慢看动作</span></button>
+</section>
+<footer>
+  <p><span data-text="drag">把</span> <a id="file" download></a> <span data-text="import"></span></p>
+  <p><span data-text="pilot"></span><a id="csv" download><svg><use href="#down"/></svg>CSV</a></p>
+</footer>
+<noscript>请启用 JavaScript。Use a browser with JavaScript enabled to review the routes offline.</noscript>
+</main>
+<dialog id="manual" aria-labelledby="helpTitle">
+  <div class="dialog-title"><h2 id="helpTitle" data-text="guide"></h2><button id="close" data-label="close" autofocus><svg><use href="#x"/></svg></button></div>
+  <div id="instructions"></div>
+</dialog>
+</body>
+</html>
