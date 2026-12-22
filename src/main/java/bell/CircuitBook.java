@@ -8,7 +8,7 @@ import static java.nio.file.StandardCopyOption.*;
  * remain useful even when the player steps out of a circuit early. */
 public final class CircuitBook {
     private static final int MAGIC=0x43524331; // CRC1
-    private final Path folder;
+    private final Path home,folder;
     private final Result[] best=new Result[Catalog.MODES];
     public boolean writable=true;
 
@@ -39,6 +39,7 @@ public final class CircuitBook {
     }
 
     public CircuitBook(Path home) {
+        this.home=home;
         folder=home.resolve("circuits");
         for(int i=0;i<best.length;i++)best[i]=read(i);
     }
@@ -47,12 +48,18 @@ public final class CircuitBook {
 
     public boolean submit(Circuit run) {
         if(!run.complete())return false;
+        return ScoreLock.update(home,canWrite->submit(run,canWrite));
+    }
+
+    private boolean submit(Circuit run,boolean canWrite) {
         int m=run.mode;
         Result r=run.result();
+        Result disk=read(m);
+        if(disk!=null && (best[m]==null || disk.total()<best[m].total()))best[m]=disk;
         if(best[m]!=null && best[m].total()<=r.total())return false;
         best[m]=r;
         run.record=true;
-        writable=write(m,r);
+        writable=canWrite && write(m,r);
         return true;
     }
 

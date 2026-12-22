@@ -136,6 +136,7 @@ public final class CircuitChecks {
 
     private static void records(Path home,int mode) {
         CircuitBook book=new CircuitBook(home);
+        CircuitBook second=new CircuitBook(home);
         Session[] wins=new Session[Catalog.COUNTS[mode]];
         Circuit slow=race(book,mode,wins);
         check(book.submit(slow) && slow.record && book.writable,"Initial circuit record");
@@ -155,6 +156,11 @@ public final class CircuitChecks {
         for(Session win:wins) clean.finishLeg(win);
         check(clean.result().retries()==0 && clean.result().total()<clean.previous.total(),"Clean time");
         check(book.submit(clean) && clean.record && book.writable,"Faster circuit did not replace PB");
+        Circuit stale=oneTick(second,wins,0);
+        check(stale.previous==null && !second.submit(stale) && !stale.record,
+                "Late window overwrote the faster circuit");
+        time(second.best(mode).total(),clean.result().total());
+        time(new CircuitBook(home).best(mode).total(),clean.result().total());
         check(!book.submit(slow),"Slower result displaced PB");
         time(clean.previous.total(),late.result().total());
         Circuit tie=book.start(mode);
@@ -210,6 +216,7 @@ public final class CircuitChecks {
         } finally {
             for(int mode=0;mode<Catalog.MODES;mode++) Files.deleteIfExists(file(home,mode));
             Files.deleteIfExists(home.resolve("circuits"));
+            Files.deleteIfExists(home.resolve(ScoreLock.FILE));
             Files.deleteIfExists(home);
         }
         System.out.println("Verified all three circuits, retries, replayed ties and record recovery.");
@@ -237,6 +244,7 @@ public final class CircuitChecks {
         } finally {
             Files.deleteIfExists(blocked);
             Files.deleteIfExists(home.resolve("circuits"));
+            Files.deleteIfExists(home.resolve(ScoreLock.FILE));
             Files.deleteIfExists(home);
         }
         System.out.println("Verified in-memory fallback and recovery after a failed circuit save.");

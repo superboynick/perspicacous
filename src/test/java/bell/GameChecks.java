@@ -269,6 +269,7 @@ public final class GameChecks {
                 Files.deleteIfExists(profile.resolve("times/race-"+(mode*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
+            Files.deleteIfExists(profile.resolve(ScoreLock.FILE));
             Files.deleteIfExists(profile);
         }
         BellChecks.verify();

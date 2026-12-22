@@ -400,6 +400,7 @@ public final class Endurance extends Cutline {
                     Files.deleteIfExists(home.resolve("times/race-"+(mode*100+i)+".bin"));
                 Files.deleteIfExists(home.resolve("times"));
                 Files.deleteIfExists(home.resolve("settings.properties"));
+                Files.deleteIfExists(home.resolve(ScoreLock.FILE));
                 Files.deleteIfExists(home);
             }
         }

@@ -1235,6 +1235,41 @@ public final class PlayerJourney extends Cutline {
         }catch(IOException e){throw new AssertionError(e);}
     }
 
+    /** The other window sets the first score after this window opened the
+     * course menu. Render both results and reopen the newly available replay. */
+    private void concurrentFinishes() {
+        page(Page.HOME);
+        selectCampaign(Session.PORT);
+        for(int i=0;i<6 && choice!=0;i++)key(DOWN);
+        check(level==0 && !canReplay() && scores.best(200)==null,"Expected fresh port menu");
+        key(ENTER);page(Page.PLAY);
+        Tape tape=GuideRuns.get(mode,0);
+        Tape.Player player=tape.player();
+        player.seek(tape.duration());
+        RecordBook other=new RecordBook(home);
+        check(other.record(player.session(),tape) && other.replaySaved,"Could not seed faster finish");
+        game=DuelChecks.clear(mode,0,2.5);
+        frame();page(Page.RESULTS);
+        check(!record && scores.time(200)==tape.duration() && opponent()==null,"Wrong opponent or result");
+        key(ESCAPE);page(Page.COURSES);
+        check(canReplay(),"Stale negative replay cache");
+        key(T);page(Page.REPLAY);
+        check(viewer.best && viewer.recording().matches(other.best(200)),"Loaded the wrong window's replay");
+        key(ESCAPE);key(M);key(ENTER);page(Page.PLAY);
+        CircuitBook outside=new CircuitBook(home);
+        Circuit winner=outside.start(mode);
+        for(int i=0;i<Catalog.COUNTS[mode];i++)winner.finishLeg(DuelChecks.clear(mode,i,0));
+        check(circuit.previous==null && outside.submit(winner),"Could not seed other circuit");
+        for(int i=0;i<Catalog.COUNTS[mode];i++){
+            game=DuelChecks.clear(mode,i,i==0?2.5:0);
+            frame();
+            if(i+1<Catalog.COUNTS[mode]){page(Page.RESULTS);key(ENTER);page(Page.PLAY);}
+        }
+        page(Page.CIRCUIT);
+        check(!circuit.record && circuits.best(mode).total()==winner.result().total(),"Lost external best");
+        key(ESCAPE);page(Page.COURSES);
+    }
+
     @Override public void render() {
         if(complete) return;
         Input nativeInput=Gdx.input;
@@ -1252,6 +1287,7 @@ public final class PlayerJourney extends Cutline {
             duelTour();
             circuitTour();
             sharedRaces();
+            concurrentFinishes();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
@@ -1277,6 +1313,7 @@ public final class PlayerJourney extends Cutline {
                 Files.deleteIfExists(profile.resolve("times/race-"+(m*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(Tape.path(profile,103));
+            Files.deleteIfExists(Tape.path(profile,200));
             Files.deleteIfExists(profile.resolve("replays"));
             Path races=profile.resolve("races");
             if(Files.isDirectory(races)) {
@@ -1286,8 +1323,10 @@ public final class PlayerJourney extends Cutline {
                 Files.deleteIfExists(races);
             }
             Files.deleteIfExists(profile.resolve("circuits/circuit-1.bin"));
+            Files.deleteIfExists(profile.resolve("circuits/circuit-2.bin"));
             Files.deleteIfExists(profile.resolve("circuits"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
+            Files.deleteIfExists(profile.resolve(ScoreLock.FILE));
             Files.deleteIfExists(profile);
         }
     }
