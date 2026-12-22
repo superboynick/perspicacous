@@ -1,0 +1,90 @@
+CUTLINE   /   VERSUS
+同屏竞速   ·   Two players on one keyboard
+
+把压缩包完整解压，再打开 Versus.exe。F2 切换中英文。
+单人主游戏打开 CUTLINE.exe。自制迷宫打开 Workshop.exe。
+
+两人第一局
+  1. 按 3 选断层第一关。用上下键选双人同跑。按 F1 试键，两个人的按键都应该亮。
+  2. Esc 关掉试键，回车开局。倒计时出现时，P1 按住 W 和空格，P2 按住 I 和英文逗号。
+  3. 看到 1/6、2/6、3/6、4/6、5/6 时，P1 各点一次 E，P2 各点一次 O。
+     这会把角色移到刚过的门口并对准下一段。保持前进，冲过黑白格。
+     如果键盘漏键，点 E 或 O 时短暂松开 W 或 I。
+  4. 结算时，左右键选分段，空格慢放，V 回看整局，回车再来一局。
+
+共用键盘                    P1                  P2
+  前 / 后                  W / S               I / K
+  左转 / 右转              A / D               J / L
+  左移 / 右移              Z / X               N / M
+  抬头 / 低头              T / B               ↑ / ↓
+  跳跃 / 滑铲              空格 / C            逗号 / 斜杠
+  冲刺                     左 Shift            右 Shift
+  开火                     F                   句号或分号
+  钩索 / 投掷              G                   回车或单引号
+  化魔 / 回收 / 复位       E                   O
+  180° 掉头                Q                   U
+
+选关和竞速
+  1 终钟，2 雪盲，3 断层。左右换关，上下换玩法。F4 切换左右和上下分屏。
+  F5 调画质、镜头和声音，F11 全屏。按住 Tab 看地图。Esc 暂停。双人局连按两次 R 重开。
+  有人完成后，Esc 再按 End 可提前结算。仍在比赛的那一方显示 DNF。
+  同屏从发令计时。个人录像从第一次动作起算。结算按 X 导出完赛录像，按 O 打开目录。
+  在选关页拖入一份 .ctape 可单人追幽灵，拖入两份同关录像可同时比较。
+  单人追幽灵用键鼠，详见 PLAY.txt。双人各有上下瞄准辅助，转向由各自的按键控制。
+
+看一招，试一段
+  按 2 再按 F6。第 855 步，进阶路线先打 5 号机，入门路线先打 4 号。
+  空格半速循环，F6 回到关键动作。每关都有一处示范。
+  在双录像里，按 I 看操作，[ 和 ] 找动作，A 和 D 找分段，逗号和句号单步。
+  B 取左边或上边的分段，N 取右边或下边的分段。两人从所选路线相同的状态开始。
+  目标按累计数量计算。结束时差值为负代表比原录像更快。练习不算胜场。
+  R 再试，Esc 从结果页回到录像。途中按退格回到录像。
+
+ENGLISH
+
+Extract the whole folder and run Versus.exe. F2 switches language.
+CUTLINE.exe opens the solo game. Workshop.exe opens the maze editor.
+
+First match
+  1. Press 3 for Breakline. Use Up or Down to select the two-player race.
+     Check both players' keys on F1. Escape closes the key test.
+  2. Press Enter. During countdown hold W + Space and I + comma.
+  3. Tap E and O once each when the counter reaches 1/6 through 5/6.
+     Each tap returns that player to the gate facing the next section.
+     If your keyboard drops keys, release W or I very briefly for the tap.
+  4. At the finish, choose a split with Left and Right. Space reviews it
+     in slow motion. V replays the round. Enter starts the next one.
+
+Controls                    P1                  P2
+  Forward / back            W / S               I / K
+  Turn left / right         A / D               J / L
+  Strafe left / right       Z / X               N / M
+  Look up / down            T / B               Up / Down
+  Jump / slide              Space / C           Comma / slash
+  Dash                      Left Shift          Right Shift
+  Fire                      F                   Period or semicolon
+  Grapple / throw           G                   Enter or apostrophe
+  Transform / pull / reset  E                   O
+  Turn around               Q                   U
+
+Choose 1 for Last Bell, 2 for Whiteout, 3 for Breakline. Left and Right
+change course. Up and Down change mode. Hold Tab for maps. F4 changes the
+split direction. F5 opens settings. F11 switches fullscreen. Escape pauses
+the round. Press R twice to restart. If one runner is through, Escape
+then End closes the round and marks an unfinished lane DNF.
+
+The match clock includes reaction time. X saves completed human runs
+starting at first input. O opens the folder. Drop one .ctape file on the
+lobby to race a ghost with mouse and keyboard. Drop two from the same
+course to compare them. See PLAY.txt for solo controls.
+
+Press 2 then F6 to compare two ways to clear the last drones. Space loops
+the move at half speed. F6 returns to the key moment. Every course has
+a lesson. In any two-run replay, I shows actions. Brackets jump between
+actions, A and D find splits, comma and period step one tick.
+
+Press B to pick the left or upper segment, N for the right or lower one.
+Both players take over from identical positions, equipment and velocity.
+A negative difference beats the original time. Practice gives no match
+points. After the finish R retries and Escape returns to the replay.
+During the run Backspace goes straight back to the replay.
