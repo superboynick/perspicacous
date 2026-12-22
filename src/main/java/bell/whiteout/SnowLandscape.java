@@ -87,7 +87,10 @@ final class SnowLandscape {
 
     void forest(Solid s) {
         random.setSeed(s.seed);
-        if (s.kind==Valley.Kind.RIDGE) cliff(s.halfX,s.halfZ,s.top-s.floor);
+        if (s.kind==Valley.Kind.RIDGE) {
+            if(v.hasIce() && abs(v.riverX(s.z)-s.x)<26)IceFace.ridge(m,v,s);
+            else cliff(s.halfX,s.halfZ,s.top-s.floor);
+        }
         else if (s.kind==Valley.Kind.PINE || s.kind==Valley.Kind.SPRING)
             pine(s.halfX,s.top-s.floor,s.kind==Valley.Kind.SPRING);
         else if (s.kind==Valley.Kind.LOG) log(s.halfX);
@@ -275,6 +278,7 @@ final class SnowLandscape {
     /** Large contiguous perimeter banks hide the collision limits. A second
      * and third layer are purely distant alpine silhouettes. */
     void horizon(Consumer<InkMesh> flush) {
+        new BasinSkyline(m,v).build(flush);
         m.mat(PLAIN);
         for (int side=0;side<4;side++) {
             float width=side%2==0 ? v.width : v.depth;

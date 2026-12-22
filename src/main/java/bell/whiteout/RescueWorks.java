@@ -18,7 +18,14 @@ final class RescueWorks {
     RescueWorks(InkMesh mesh, Valley valley) {
         m=mesh;
         v=valley;
-        paint=v.index==2 || v.index==4 ? 0xff5720 : WALL;
+        paint=switch(v.index){
+            case 1 -> 0x1bb2cb;
+            case 2 -> 0xf13d31;
+            case 3 -> 0xba4827;
+            case 4 -> 0xfe521d;
+            case 5 -> 0x305779;
+            default -> WALL;
+        };
     }
 
     void solid(Solid s) {
@@ -27,8 +34,8 @@ final class RescueWorks {
         switch (s.kind) {
             case SHED -> hut(w,d,h);
             case CASE -> cases(w,d,h);
-            case RADAR -> station(w,d,h);
-            case PYLON -> tower(h);
+            case RADAR -> station(w,d,h,s);
+            case PYLON -> tower(h+raise(s));
             case DECK -> deck(w,d,h);
             case SLIT -> timber(w,d,h);
             default -> { }
@@ -48,6 +55,7 @@ final class RescueWorks {
             m.rotateY(dir*90);
             m.translate(0,0,reach+.02f);
             m.scale(1,1,.42f);
+            cladding(dir,size,h);
             m.box(0,.53f,.045f,2*size,.17f,.095f,WHITE);
             m.box(0,h-.52f,.075f,2*size,.22f,.16f,STEEL);
             m.box(size-.22f,h*.43f,.08f,.33f,h+.35f,.16f,DEEP);
@@ -69,9 +77,8 @@ final class RescueWorks {
                     m.box(0,2.74f,.44f,width*.53f,.089f,.06f,0xfff18a);
                     m.glow(0);
                 } else if (j==bays-1) {
-                    // Mountain insignia repeated on cable cabins.
                     m.push(); m.translate(0,h*.54f,.08f); m.scale(width*.37f,width*.37f,1);
-                    crest();
+                    insignia();
                     m.pop();
                 } else {
                     float y=h*.59f, height=min(1.8f,h*.34f);
@@ -82,6 +89,12 @@ final class RescueWorks {
                     m.tri(-width*.43f,y+height*.405f,.15f,0,y+height*.405f,.15f,
                             -width*.43f,y-height*.28f,.15f,0xa5e1f9);
                     m.box(.15f,y,.165f,.085f,height,.08f,DEEP);
+                    if(v.index==5 && (dir+j)%2==0){
+                        m.rod(-width*.51f,y-height*.37f,.21f,width*.51f,y+height*.34f,.21f,
+                                .103f,.14f,4,0xbc6347);
+                        m.rod(width*.51f,y-height*.38f,.26f,-width*.51f,y+height*.14f,.26f,
+                                .13f,.14f,4,0x995737);
+                    }
                     m.box(0,y-height*.5f,.155f,width+.06f,.11f,.23f,v.palette.paving());
                 }
                 m.pop();
@@ -101,6 +114,69 @@ final class RescueWorks {
         m.pop();
         m.box(w*.48f,h+.25f,-d*.27f,2,.52f,1.21f,STEEL);
         m.box(w*.48f,h+.6f,-d*.27f,2.12f,.19f,1.3f,v.palette.paving());
+    }
+
+    /** Each building is still a vaultable box. Keep its cladding shallow. */
+    private void cladding(int wall,float size,float h){
+        switch(v.index) {
+            case 1 -> { // Ribbed pump houses with twin intake pipes.
+                for(float x=-size+.42f;x<size-.35f;x+=.34f)
+                    m.box(x,h*.49f,.02f,.051f,h-.74f,.032f,0x19658f);
+                m.box(0,h-.75f,.065f,size*2,.17f,.082f,AMBER);
+                for(int i=0;i<2;i++){
+                    float x=size-.32f+i*.2f;
+                    m.rod(x,-.42f,.17f,x,h-.43f,.17f,.106f,.106f,6,SKY);
+                    for(int j=0;j<4;j++)m.box(x,j*h*.21f+.49f,.18f,.26f,.117f,.24f,INK);
+                }
+            }
+            case 2 -> { // A bright band around the relay enclosures.
+                m.box(0,h*.32f,.018f,2*size,.36f,.05f,0xffb63c);
+                m.box(0,h*.32f-.24f,.018f,2*size,.06f,.05f,INK);
+            }
+            case 3 -> { // Each log course is slightly different.
+                m.mat(WOOD);
+                int count=max(1,(int)((h-.6f)/.28f));
+                float plank=(h-.6f)/count;
+                for(int i=0;i<count;i++)
+                    m.box(0,(i+.5f)*plank,.012f,2*size-.1f,plank*.94f,.05f,
+                            (i+wall)%3==0?0x89472a:0xac5835);
+                m.mat(METAL);
+                m.box(0,h-.79f,.06f,size*2,.25f,.08f,AMBER);
+            }
+            case 4 -> { // The gallery repeats the upper station's lit eaves.
+                m.box(0,h*.59f,.031f,2*size,h*.44f,.042f,INDIGO);
+                m.glow(.71f);
+                m.box(0,h-.69f,.111f,2*size,.068f,.134f,0x2affdc);
+                m.glow(0);
+            }
+            case 5 -> { // Plating and frost around the silent relay.
+                for(float x=-size+.51f;x<size;x+=1.16f)
+                    m.box(x,h*.46f,.029f,.062f,h-.54f,.027f,DEEP);
+                for(float x=-size+.55f;x<size-.38f;x+=.38f){
+                    float length=.42f+.56f*(float)abs(sin(x*3.72f+wall));
+                    m.tri(x-.15f,h-.24f,.33f,x+.18f,h-.24f,.33f,x+.06f,h-length,.35f,SKY);
+                }
+                m.box(0,h-.56f,.06f,2*size,.19f,.132f,HOT);
+            }
+        }
+    }
+
+    private static final int INDIGO=0x192b50;
+    private void insignia(){
+        if(v.index==1) {
+            // Water authority, two angular waves.
+            for(int i=0;i<2;i++) {
+                float y=i*.55f-.4f;
+                for(int j=0;j<4;j++) {
+                    float x=-1+j*.5f,up=(j%2==0?.17f:-.17f);
+                    m.quad(x,y+up,0,x+.53f,y-up,0,x+.53f,y-up-.23f,0,x,y+up-.23f,0,WHITE);
+                }
+            }
+        } else if(v.index==2 || v.index==5) {
+            m.ring(0,0,.02f,.83f,.15f,12,WHITE);
+            m.ring(0,0,.02f,.49f,.14f,12,WHITE);
+            m.tri(-.13f,-.14f,.05f,.79f,.32f,.05f,.45f,.78f,.05f,AMBER);
+        } else crest();
     }
 
     private void crest() {
@@ -209,7 +285,7 @@ final class RescueWorks {
         m.box(0,h+.27f,0,.41f,.52f,.41f,WHITE);
     }
 
-    private void station(float w,float d,float h) {
+    private void station(float w,float d,float h,Solid s) {
         m.box(0,h*.5f-.61f,0,w*2,h+1.2f,d*2,STEEL);
         m.box(0,h-.56f,0,w*2+.34f,.72f,d*2+.34f,paint);
         m.box(0,h-.17f,0,w*2+.4f,.28f,d*2+.4f,WHITE);
@@ -219,15 +295,36 @@ final class RescueWorks {
             for (int j=0;j<10;j++) m.box(0,h*.29f+j*.203f,d+.13f,w*1.63f,.09f,.08f,BLUE);
             m.pop();
         }
+        float lift=radarLift(s);
+        if(lift>0) {
+            m.rod(0,h,0,0,h+lift,0,2.38f,1.59f,9,STEEL);
+            for(int i=0;i<6;i++){
+                m.push();m.rotateY(i*60);
+                m.rod(0,h,2.38f,0,h+lift,1.67f,.32f,.19f,5,HOT);
+                m.rod(0,h,2.38f,1.45f,h+lift,.83f,.13f,.11f,4,DEEP);
+                m.pop();
+            }
+            h+=lift;
+            m.rod(0,h-.75f,0,0,h,0,2.16f,2.95f,12,DEEP);
+            m.rod(0,h,0,0,h+.44f,0,3.03f,3.03f,12,HOT);
+            m.rod(0,h+.44f,0,0,h+.62f,0,3.07f,3.07f,12,WHITE);
+        }
         m.rod(0,h,0,0,h+2,0,1.64f,1.03f,10,INK);
         m.rod(0,h+.6f,0,0,h+1,0,1.52f,1.35f,10,paint);
         m.box(0,h+3.82f,0,2.1f,4.02f,1.88f,paint);
         m.box(0,h+4.72f,0,2.21f,.44f,2.02f,WHITE);
     }
 
+    private float radarLift(Solid s){
+        return v.index==2 ? (s.z>20?9.2f:5.6f) : 0;
+    }
+
     void dish(Solid s,float t) {
         m.push();
-        m.translate(s.x,s.top+5.5f,s.z); m.rotateY(s.yaw+t*10);
+        float lift=radarLift(s);
+        m.translate(s.x,s.top+5.5f+lift,s.z);
+        m.rotateY(s.yaw+t*(lift>0?4:10));
+        if(lift>0) m.scale(1.74f,1.74f,1.74f);
         m.rotateX(-32);
         m.mat(METAL);
         int segments=14;
@@ -246,9 +343,20 @@ final class RescueWorks {
         m.glow(0); m.mat(PLAIN); m.pop();
     }
 
+    // Grade separate the crossing lifts so their cabins can safely pass.
+    private boolean high(Cable c) {
+        return v.cables.size()>1 && v.cables.get(1)==c;
+    }
+
+    private float raise(Solid s){
+        if(v.cables.size()<2)return 0;
+        Cable c=v.cables.get(1);
+        return (s.x==c.x1() && s.z==c.z1() || s.x==c.x2() && s.z==c.z2())?6.25f:0;
+    }
+
     private float cableHeight(Cable c,float f) {
         float y1=v.ground(c.x1(),c.z1()), y2=v.ground(c.x2(),c.z2());
-        return y1+(y2-y1)*f+14.25f-1.74f*(float)sin(PI*f);
+        return y1+(y2-y1)*f+(high(c)?20.5f:14.25f)-1.74f*(float)sin(PI*f);
     }
 
     void cable(Cable c) {
@@ -264,7 +372,8 @@ final class RescueWorks {
     }
 
     void gondola(Cable c,float t) {
-        float f=.5f+.46f*(float)sin(t*.19f+.14f);
+        float phase=high(c)?2.46f:v.index==4?-1.1f:.14f;
+        float f=.5f+.46f*(float)sin(t*.19f+phase);
         float dx=c.x2()-c.x1(), dz=c.z2()-c.z1();
         m.push();
         m.translate(c.x1()+dx*f,cableHeight(c,f),c.z1()+dz*f);
@@ -274,9 +383,10 @@ final class RescueWorks {
         m.mat(METAL);
         m.box(0,0,0,1.31f,.25f,.93f,DEEP);
         m.box(0,-.59f,0,.19f,1.17f,.2f,INK);
-        m.box(0,-1.22f,0,2.54f,.29f,2.76f,HOT);
+        int cabin=high(c)?0x18e5d9:v.index==4?SUN:HOT;
+        m.box(0,-1.22f,0,2.54f,.29f,2.76f,cabin);
         m.box(0,-1.94f,0,2.23f,1.4f,2.51f,INK);
-        m.box(0,-2.99f,0,2.43f,.9f,2.67f,paint);
+        m.box(0,-2.99f,0,2.43f,.9f,2.67f,cabin);
         m.box(0,-3.49f,0,2.27f,.18f,2.53f,DEEP);
         for (int i=0;i<4;i++) {
             m.push(); m.rotateY(i*90);

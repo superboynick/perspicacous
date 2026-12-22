@@ -59,7 +59,7 @@ public final class Gauntlet {
         if (kick > .58f) flash();
         m.pop();
 
-        if (tether > .001f) leftHand(tether);
+        if (tether > .001f || demon > .001f) leftHand(tether);
         this.m = null;
     }
 
@@ -196,7 +196,9 @@ public final class Gauntlet {
             m.rod(4.29f,4.78f,.48f, 4.6f,5.56f,.67f, 1.52f,1.51f,6, trim);
             m.rod(4.6f,5.39f,.63f, 5.68f+dx,7.9f+dy,.41f, 1.4f,.72f,6, BLACK);
             m.rod(5.42f+dx,7.29f+dy,.47f, 5.48f+dx,8.85f+dy*1.3f,.08f, .87f,.51f,6, INK);
-            m.rod(5.51f+dx,8.71f+dy*1.3f,.14f, 4.95f+dx,10.34f+dy*1.6f,-1.17f, .59f,.01f,6, INK);
+            glow(.87f*demon);
+            m.rod(5.51f+dx,8.71f+dy*1.3f,.14f, 4.95f+dx,10.34f+dy*1.6f,-1.17f, .59f,.01f,6, mix(INK,SUN,demon));
+            glow(0);
             m.tri(3.71f,5.63f,1.82f, 5.24f+dx,7.72f+dy,1.37f, 4.43f,5.7f,2.03f,
                   mix(IRON, GOLD, demon));
             m.pop();
@@ -219,7 +221,8 @@ public final class Gauntlet {
             for (int i = 0; i < 3; i++) {
                 m.push();
                 m.translate(.25f, 3.2f - i * 2.2f, -i * 3.9f);
-                m.rotateX(16 - 12 * i + 3 * sin(time * 8 + i) + 9 * kick);
+                m.rotateY(-14 + 2 * i);
+                m.rotateX(23 - 18 * i + 3 * sin(time * 8 + i) + 9 * kick);
                 // One joint, edged in gold, sweeps into the hooked tip.
                 m.rod(0,0,0, 2.87f,1.59f,-3.4f, 1.4f,1.19f,6, BLACK);
                 m.rod(2.37f,1.34f,-2.83f, 2.91f,1.63f,-3.45f, 1.35f,1.27f,6, GOLD);
@@ -321,15 +324,20 @@ public final class Gauntlet {
         m.pop();
     }
 
-    /** The left hand opens to release the tether. The world draws the actual line. */
+    /** The transformed hand rests in a low guard. Reaching for a tether
+     * straightens the wrist and puts its mark back under the drawn line. */
     private void leftHand(float amount) {
-        float open = amount * (2 - amount);
+        float reach = amount * (2 - amount);
+        float guard = (1 - reach) * demon;
+        float open = reach + guard * (2 - demon);
+        float step = run * sin(stride + .71f);
         m.push();
-        m.translate(-.187f - .11f * (1 - open), -.137f - .31f * (1 - open),
-                    -.513f + .135f * (1 - open));
-        m.rotateY(-14);
-        m.rotateZ(-16 + 17 * (1 - open));
-        m.rotateX(-16);
+        m.translate(-.187f - .11f * (1 - open) + guard * (-.011f + .006f * sway),
+                    -.137f - .31f * (1 - open) - guard * (.073f + .008f * step + .006f * slide),
+                    -.513f + .135f * (1 - open) + guard * (.023f - .011f * step));
+        m.rotateY(-14 - 4 * guard);
+        m.rotateZ(-16 + 17 * (1 - open) - guard * (3 + 4 * step - 5 * kick));
+        m.rotateX(-16 + guard * (21 - 5 * kick));
         m.scale(.01f,.01f,.01f);
         m.push();
         m.translate(0,-4.3f,2.19f);
@@ -343,25 +351,46 @@ public final class Gauntlet {
         // Knuckles fan out and flex; the thumb opposes the fingers.
         for (int i = 0; i < 4; i++) {
             float length = i == 0 ? .79f : i == 2 ? 1.08f : .97f;
+            float flex = guard * (9 - 2.7f * i + 3 * step + 8 * kick);
             m.push();
             m.translate(-3.28f + 2.12f*i, 2.67f, .25f);
-            m.rotateZ((1.54f-i) * (4 + 10 * open));
-            m.rotateX(-25 + 23 * open + (i-1) * 3);
+            float spread = (1.54f-i) * (4 + 10 * open + 4.5f * guard);
+            m.rotateZ(i == 0 ? spread + 8 * guard : spread);
+            m.rotateX(-25 + 23 * open + (i-1) * 3 - flex);
             m.scale(1, length, 1);
             m.rod(0,0,0, 0,3.57f,0, 1.27f,1.04f,6, BLACK);
+            if (demon > .01f) {
+                m.push();
+                m.translate(0,.32f,1.13f);
+                m.scale(demon,demon,demon);
+                m.quad(-.77f,.25f,.18f, .04f,-1.5f,.27f, .72f,.18f,.18f,
+                        .06f,2.48f,.34f, VERMILION);
+                m.tri(-.33f,.1f,.35f, .02f,-.67f,.43f, .11f,1.64f,.52f, SUN);
+                m.pop();
+            }
             m.rod(0,3.13f,0, 0,3.66f,0, 1.14f,1.12f,6, trim);
             m.translate(0,3.53f,0);
-            m.rotateX(-42 + 16 * open);
+            m.rotateX(-42 + 16 * open + 9 * guard - flex);
             m.rod(0,0,0, 0,2.5f,0, 1.02f,.82f,6, skin);
             m.translate(0,2.42f,0);
-            m.rotateX(-30);
+            m.rotateX(-30 + 9 * guard);
             m.rod(0,0,0, 0,1.98f,.18f, .82f,.44f,6, skin);
-            if (demon > .05f) m.rod(0,1.47f,0, 0,2+2*demon,-demon, .73f,.03f,5, GOLD);
+            if (demon > .01f) claw(guard, i);
             m.pop();
         }
         m.rod(2.72f,-2.54f,1.21f, 6,-.45f,.37f, 2.55f,1.73f,7, BLACK);
         m.rod(5.78f,-.72f,.45f, 8.94f,1.45f,-.81f, 1.69f,1.23f,7, skin);
         m.rod(8.57f,.91f,-.62f, 9.54f,3.5f,-1.67f, 1.23f,.59f,6, skin);
+        if (demon > .01f) {
+            m.push();
+            m.translate(9.53f,3.29f,-1.56f);
+            m.rotateZ(-17);
+            m.rotateX(-22);
+            m.scale(demon,demon,demon);
+            m.rod(0,0,0, .11f,1.35f,-.24f, .86f,.62f,5,GOLD);
+            m.rod(.1f,1.21f,-.18f, -.33f,2.85f,-1.42f, .65f,.014f,5,IVORY);
+            m.pop();
+        }
         // A rotating set of interrupted arcs frames the tether mark.
         m.translate(0, .36f, 4.66f);
         m.rod(0,0,-1.13f, 0,0,.27f, 3.16f,2.98f,8, BRASS);
@@ -376,6 +405,22 @@ public final class Gauntlet {
         }
         glow(0);
         m.pop();
+    }
+
+    /** A folded ivory ridge catches the light above the brass finger cuff. */
+    private void claw(float guard, int finger) {
+        m.translate(0,1.42f,.12f);
+        m.rotateX(32 + 6 * guard);
+        m.rotateZ(6 * (finger - 1.5f));
+        m.scale(demon,demon * (.79f + .28f * guard),demon);
+        m.rod(0,-.47f,0, 0,.7f,.04f, .89f,.87f,6,INK);
+        m.rod(0,.47f,0, 0,1.06f,.03f, .96f,.89f,6,GOLD);
+        m.rod(0,1,.02f, 0,2.94f,-.24f, .89f,.63f,5,VERMILION);
+        glow(.78f);
+        m.rod(0,2.75f,-.19f, .07f,4.35f,-1.04f, .68f,.41f,5,IVORY);
+        m.rod(.06f,4.2f,-.96f, -.29f,5.23f,-3.35f, .45f,.014f,5,SUN);
+        m.tri(-.51f,.97f,.73f, .42f,1.84f,.74f, .01f,3.44f,.21f, IVORY);
+        glow(0);
     }
 
     private void flash() {

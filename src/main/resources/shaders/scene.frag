@@ -123,6 +123,10 @@ void main() {
         float air=.84-.27*glow+.17*(1.-smoothstep(4.,26.,v_pos.y));
         result=col;
         fog=air*(.67+.33*smoothstep(29.,140.,dist));
+    } else if (u_style==1. && mat==9.) {
+        // Keep radio masts and the spillway legible against the mountains.
+        result=col*mix(vec3(.56,.69,.91),vec3(1.,.98,.94),direct);
+        fog*=.55;
     }
     if (u_hand<.5) result=mix(result,u_fog,clamp(fog,0.,.96));
     // Alpha is logarithmic eye distance for the ink contour post-process.

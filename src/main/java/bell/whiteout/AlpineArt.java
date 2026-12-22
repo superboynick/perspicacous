@@ -53,6 +53,8 @@ final class AlpineArt {
             flush.accept(m);
         }
         snow.horizon(flush);
+        TimberRail.bridge(m,v);
+        if(m.size()>0)flush.accept(m);
         for (Valley.Cable cable : v.cables) coast.cable(cable);
         coast.gate(true,false,0);
         m=null;
@@ -64,6 +66,7 @@ final class AlpineArt {
             works=new RescueWorks(m,v);
         }
         for (Valley.Cable cable : v.cables) works.gondola(cable,time);
+        TimberRail.train(m,v,time);
         for (Solid s : v.solids) if (s.kind==Valley.Kind.RADAR) works.dish(s,time);
         for (Solid s : game.aid) works.firstAid(s,time,p.hearts<3);
         works.gate(false,game.open(),time);
