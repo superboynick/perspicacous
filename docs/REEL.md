@@ -1,6 +1,6 @@
 # 录制 CUTLINE 实机短片
 
-[观看实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · MP4 · 960×540 · 60 帧每秒 · 约 22 MB
+[观看实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · MP4 · 1280×720 · 60 帧每秒 · 约 44 MB
 
 成片长 68 秒，共 4,080 帧。60 秒为游戏实机画面，另外 8 秒为章节标题和片尾。场景、手部动作、敌人、粒子、准星和计时器都来自游戏的正常绘制流程。跑法由自动测试驾驶器输入，使用相同的碰撞和命中判定。角落显示的时间属于该段游戏。不同关卡之间有剪切。
 
@@ -12,6 +12,18 @@
 | 00:35 | 断层，连续跑墙、风口起飞、磁轨冲线 |
 | 00:52 | 回到雪盲，运木列车、极光索道与最后一扇救援门 |
 | 01:05 | 片尾 |
+
+## 比较三条原速路线
+
+把[离线放映室](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)完整解压，用 Chrome 或 Edge 打开 `index.html`。播放器和影片都在本地。三条完整示范均取自每个世界的第六关，下面的分秒数是游戏里的计时。每条录像的片头和结算加起来另有约 4 秒。
+
+| 影片 | 关内成绩 | 值得慢看的动作 |
+| --- | ---: | --- |
+| [日蚀钟楼](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Last-Bell.mp4) | 29.175 秒 | 在第二枚封印处化魔，牵引接冲刺 |
+| [极点失联](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Whiteout.mp4) | 19.367 秒 | 空中接住装备，后半段用一发电弧击落两架无人机 |
+| [风眼尽头](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Breakline.mp4) | 32.058 秒 | 贴墙过弯，借磁轨和两处风口越过港口 |
+
+「三路同看」共用一条时间轴，较短的录像停在结算页。点击片名放大，再点「三路同看」回到同一刻。播放速度可选 0.5×、1× 和 2×。按空格暂停，用左右方向键跳 2 秒，用逗号和句号逐帧查看。按 M 打开声音，F 切换全屏。想自己接手，进入游戏选关后按 V 看示范，再按 B 开始练习。
 
 ## 从源码生成
 

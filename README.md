@@ -2,7 +2,7 @@
 
 三套第一人称竞速玩法，共 18 关。Three first-person time trials across eighteen courses.
 
-**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[操作说明 / Controls](docs/PLAY.txt)
+**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[离线实机对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[操作说明 / Controls](docs/PLAY.txt)
 
 先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，开局保持朝向，左键打下第一架无人机，按 **Shift** 冲进雪林。按 **L** 切换中英文。
 
@@ -16,6 +16,9 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 | --- | --- | --- |
 | [![在日蚀钟楼化魔，牵引到屋檐上方](docs/images/bell.jpg)](docs/images/bell.jpg) | [![在交错索道投掷武器夺械](docs/images/whiteout.jpg)](docs/images/whiteout.jpg) | [![在折潮堤右侧跑墙过海](docs/images/breakline.jpg)](docs/images/breakline.jpg) |
 | Race through a maze. Transform and hunt the pursuers. | Chain throws and tree launches in the snow. | Run along walls and jump from high-speed rails. |
+| [第六关原速示范 · 29.175 秒](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Last-Bell.mp4) | [第六关原速示范 · 19.367 秒](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Whiteout.mp4) | [第六关原速示范 · 32.058 秒](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Breakline.mp4) |
+
+想先对比三套玩法，可以解压[离线对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)，用浏览器打开 `index.html`。点「三路同看」让三关同步起跑。单看雪盲时，点「空中夺械」再用逗号和句号逐帧看换手。影片由游戏内自动示范输入录制。
 
 | 世界 | 你要做什么 | 第一关试一试 |
 | --- | --- | --- |
