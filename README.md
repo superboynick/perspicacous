@@ -130,11 +130,15 @@ Launch **Workshop.exe** to draw, test and share your own maze. **J** opens three
 | --- | --- | --- |
 | 并排看破障前后的最短路 | `.\Lab.cmd maze` | `sh lab.sh maze` |
 | 测量四条路线和两组射击时机 | `.\Lab.cmd paths` | `sh lab.sh paths` |
+| 比较雪盲的两种投枪顺序 | `.\Lab.cmd split` | `sh lab.sh split` |
 | 从源码启动迷宫工坊 | `.\Lab.cmd workshop` | `sh lab.sh workshop` |
+| 从源码启动同屏竞速 | `.\Lab.cmd versus` | `sh lab.sh versus` |
 | 编译并检查 18 关的逻辑 | `.\Lab.cmd test` | `sh lab.sh test` |
 | 从改过的源码启动游戏 | `.\Lab.cmd` | `sh lab.sh` |
 
 课堂包的草稿和成绩单独存在解压目录的 `classroom-data` 里。可以随意改物理参数做实验，保留正式版的个人最佳。
+
+用 [VersusLab.java](tools/classroom/VersusLab.java) 读两条真实录像的命中记录。`split` 会把 **3 → 5 → 4** 和 **3 → 4 → 5** 的用时相减。试着把两个数组下标从 2 和 4 改成 0 和 2，看看在顺序分开之前，两人已经差了多少时间。
 
 The [offline lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) compiles the source with your JDK. Run the commands above inside the extracted lab folder. The lab keeps its own saves in `classroom-data`. Tested on Windows x64 with JDK 17 and 21. The macOS and Linux launch commands have not been tested on those systems.
 
