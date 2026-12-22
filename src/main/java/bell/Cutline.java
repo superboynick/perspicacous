@@ -20,7 +20,10 @@ import static java.lang.Math.*;
 
 /** Desktop screens, clock and input. Course logic never reads wall time. */
 public class Cutline extends ApplicationAdapter {
-    public enum Page { HOME, COURSES, CIRCUIT, PLAY, PAUSE, SETTINGS, KEYS, HELP, RESULTS, REPLAY, END_CIRCUIT, QUIT }
+    public enum Page {
+        HOME, COURSES, CIRCUIT, PLAY, PRACTICE, PAUSE, SETTINGS, KEYS, HELP, RESULTS, REPLAY, END_CIRCUIT, QUIT;
+        public boolean controlsRunner(){return this==PLAY || this==PRACTICE;}
+    }
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
@@ -34,7 +37,10 @@ public class Cutline extends ApplicationAdapter {
     public Page page=Page.HOME;
     public RecordBook.Best previous, benchmark;
     /** A guide can be the opponent without becoming a personal record. */
-    public RecordBook.Best opponent(){return benchmark==null?previous:benchmark;}
+    public RecordBook.Best opponent(){
+        if(page==Page.PRACTICE)return practiceGhost;
+        return benchmark==null?previous:benchmark;
+    }
     public boolean record, focused=true, settingsSaved=true;
     public int mode, level, choice, hover=-1;
     public float age, clock;
@@ -75,8 +81,16 @@ public class Cutline extends ApplicationAdapter {
     protected ReplayViewer viewer;
     private String droppedTape;
     private RaceExchange.Rival rival;
+    private Practice practice;
+    private Session practiceRun;
+    private RecordBook.Best practiceGhost;
+    private boolean waiting;
 
     public boolean racingRival(){return rival!=null && benchmark==rival.best();}
+    public Session activeRun(){return page==Page.PRACTICE?practiceRun:game;}
+    public boolean waitingForPractice(){return page==Page.PRACTICE && waiting;}
+    public double practiceStart(){return practice.from();}
+    public boolean practicingFinish(){return viewer.recording().state()==Run.State.CLEARED;}
 
     public Cutline(Path home,Options options,boolean silent) {
         this.home=home;
@@ -103,7 +117,7 @@ public class Cutline extends ApplicationAdapter {
         sound.menu();
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override public boolean scrolled(float amountX,float amountY) {
-                if (page!=Page.PLAY) scroll+=(int)signum(amountY);
+                if(!page.controlsRunner()) scroll+=(int)signum(amountY);
                 return true;
             }
         });
@@ -116,6 +130,7 @@ public class Cutline extends ApplicationAdapter {
         focused=on;
         if(!on){
             if(page==Page.PLAY) pausedByFocus=true;
+            if(page==Page.PRACTICE)waiting=true;
             if(viewer!=null) viewer.suspend();
             cancelCapture();
             draggedSlider=-1;
@@ -134,7 +149,8 @@ public class Cutline extends ApplicationAdapter {
 
     private void updateFrameLimit(){
         if(frameLimit<0)return;
-        boolean active=page==Page.PLAY || page==Page.REPLAY && !viewer.paused();
+        boolean active=page==Page.PLAY || page==Page.PRACTICE && !practiceRun.ended()
+                || page==Page.REPLAY && !viewer.paused();
         int desired=!focused?30:active?240:60;
         if(frameLimit==desired)return;
         Gdx.graphics.setForegroundFPS(desired);
@@ -144,7 +160,7 @@ public class Cutline extends ApplicationAdapter {
     @Override public void resize(int width,int height) {
         if (canvas==null || width<=0 || height<=0) return;
         canvas.resize();
-        if(page==Page.PLAY) controls.resetPointer();
+        if(page.controlsRunner()) controls.resetPointer();
         newFrame=true;
     }
 
@@ -171,18 +187,22 @@ public class Cutline extends ApplicationAdapter {
             } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.SETTINGS && page!=Page.KEYS) {
                 if(page==Page.HELP) back();
                 else showChild(Page.HELP);
-            } else if(page==Page.PLAY) {
-                if(pressed(ESCAPE)||pressed(P)) pauseGame();
-                else if(controls.tapped(KeyLayout.Action.RETRY)) retry();
-                else {
-                    controls.read(game.player,options,dt);
+            } else if(page.controlsRunner()) {
+                if(pressed(ESCAPE)||pressed(P)) {
+                    if(page==Page.PRACTICE)returnToReplay();
+                    else pauseGame();
+                } else if(controls.tapped(KeyLayout.Action.RETRY)){
+                    if(page==Page.PRACTICE)restartPractice();
+                    else retry();
+                } else if(!activeRun().ended() || page==Page.PLAY) {
+                    controls.read(activeRun().player,options,dt);
                     tab=controls.down(KeyLayout.Action.MAP);
                     advance(seconds,controls.input);
                 }
             } else menuInput(dt);
         }
         // Keep configuration file I/O outside timed movement and playback.
-        if(dirty && page!=Page.PLAY && page!=Page.REPLAY && (saveAfter-=dt)<=0) save();
+        if(dirty && !page.controlsRunner() && page!=Page.REPLAY && (saveAfter-=dt)<=0) save();
         updateFrameLimit();
         display(dt);
     }
@@ -190,35 +210,46 @@ public class Cutline extends ApplicationAdapter {
     /** Reconcile real time with constant physics steps. Stalls charge the timer,
      * but never turn into a giant displacement or unbounded catch-up work. */
     public void advance(double seconds,Commands commands) {
-        if(page!=Page.PLAY) return;
+        if(!page.controlsRunner())return;
+        Session run=activeRun();
+        if(page==Page.PRACTICE && waiting){
+            if(!commands.active()){
+                if(commands.turn)run.player.look((float)PI,0);
+                commands.turn=false;
+                return;
+            }
+            waiting=false;
+        }
+        Tape.Recorder capture=page==Page.PLAY?recorder:null;
         double used=min(.25,max(0,seconds));
         if (seconds>used) {
-            if(recorder!=null) recorder.skip(game,seconds-used);
-            game.skipTime(seconds-used);
+            if(capture!=null)capture.skip(run,seconds-used);
+            run.skipTime(seconds-used);
             dashBuffer.clear();
         }
         accumulator+=used*Run.HZ;
-        while (accumulator>=1 && !game.ended()) {
-            dashBuffer.before(game,commands);
-            if(recorder!=null)recorder.capture(game,commands);
-            eyeOffset.beforeTick(game.player);
-            game.step(commands);
-            dashBuffer.after(game);
+        while (accumulator>=1 && !run.ended()) {
+            dashBuffer.before(run,commands);
+            if(capture!=null)capture.capture(run,commands);
+            eyeOffset.beforeTick(run.player);
+            run.step(commands);
+            dashBuffer.after(run);
             controls.consumed();
             accumulator-=1;
         }
-        eyeOffset.sample(game.player,accumulator);
+        eyeOffset.sample(run.player,accumulator);
         drainEvents();
-        if(game.ended()) finish();
+        if(page==Page.PLAY && run.ended())finish();
     }
 
     protected void drainEvents(){
-        for(Cue event:game.events) {
-            sound.emit(event,game);
-            renderer.emit(event,mode);
-            hud.event(game,event);
+        Session run=activeRun();
+        for(Cue event:run.events) {
+            sound.emit(event,run);
+            renderer.emit(event,run.mode);
+            hud.event(run,event);
         }
-        game.events.clear();
+        run.events.clear();
     }
 
     protected void display(float dt){
@@ -229,6 +260,8 @@ public class Cutline extends ApplicationAdapter {
                 ((page==Page.SETTINGS||page==Page.HELP)&&parent==Page.PAUSE);
         if(page==Page.REPLAY) {
             renderer.draw(viewer.session(),options,null,viewer.visualSeconds(),viewer.eyeOffset());
+        } else if(page==Page.PRACTICE){
+            renderer.draw(practiceRun,options,practiceGhost.trace(),waiting||practiceRun.ended()?0:dt,eyeOffset);
         } else if(world && game!=null) {
             RecordBook.Best ghost=opponent();
             renderer.draw(game,options,ghost==null?null:ghost.trace(),page==Page.PLAY?dt:0,
@@ -238,7 +271,7 @@ public class Cutline extends ApplicationAdapter {
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         }
         canvas.begin();
-        if(page==Page.PLAY) hud.draw(this,renderer.camera,dt);
+        if(page.controlsRunner()) hud.draw(this,renderer.camera,dt);
         else if(page==Page.REPLAY)viewer.draw(this);
         else menu.draw(this);
         if(options.showFps) {
@@ -407,6 +440,7 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void updateReplay(double seconds){
+        if(viewer.practiceRequested()){beginPractice();return;}
         if(viewer.shareRequested()){shareRace();return;}
         if(viewer.challengeRequested()){
             Tape tape=viewer.recording();
@@ -429,12 +463,47 @@ public class Cutline extends ApplicationAdapter {
         } else if(viewer.clearEffects())renderer.seek(viewer.session(),options);
     }
 
+    /** Practice borrows the camera and controls. The original session,
+     * its result, the circuit and the viewer's playhead remain untouched. */
+    private void beginPractice(){
+        viewer.suspend();
+        try {
+            practice=new Practice(viewer.recording(),viewer.time());
+        } catch(IllegalArgumentException e){
+            notify(t("Cannot practice from this recording","此录像无法进入练习"));
+            return;
+        }
+        practiceGhost=new RecordBook.Best(practice.target(),practice.reference());
+        restartPractice();
+    }
+
+    private void restartPractice(){
+        practiceRun=practice.restart();
+        renderer.seek(practiceRun,options);
+        noticeTime=0;
+        hud.reset();
+        accumulator=0;
+        waiting=true;
+        screen(Page.PRACTICE,0);
+        newFrame=true;
+    }
+
+    private void returnToReplay(){
+        practice=null;
+        practiceRun=null;
+        practiceGhost=null;
+        waiting=false;
+        renderer.seek(viewer.session(),options);
+        screen(Page.REPLAY,0);
+        newFrame=true;
+    }
+
     protected void screen(Page next,int selected){
-        if(page==Page.PLAY || next==Page.PLAY) {
-            controls.resetActions(next==Page.PLAY && page!=Page.PLAY);
+        if(page.controlsRunner() || next.controlsRunner()) {
+            controls.resetActions(next.controlsRunner() && !page.controlsRunner());
             dashBuffer.clear();
             eyeOffset.reset();
-            captureMouse(next==Page.PLAY);
+            captureMouse(next.controlsRunner());
         }
         page=next;choice=selected;hover=-1;age=0;
         if(next==Page.COURSES || next==Page.HOME){benchmark=null;rival=null;}
@@ -452,6 +521,7 @@ public class Cutline extends ApplicationAdapter {
         parent=page;
         parentChoice=choice;
         helpOrigin=mode;
+        if(page==Page.PRACTICE){waiting=true;mode=practiceRun.mode;}
         screen(child,0);
     }
 

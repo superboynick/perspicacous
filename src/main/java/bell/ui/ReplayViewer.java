@@ -26,7 +26,7 @@ public final class ReplayViewer {
     private static final String[] LABELS={"0.25x","0.5x","1x","1.5x","2x"};
     private static final float TRACK_X=180, TRACK_W=1240;
     private static final int RETURN=1, PLAY=2, PREV=3, NEXT=4, SLOW=5, FAST=6,
-            SCRUB=7, CLEAN=8, REWIND=9, RACE=10;
+            SCRUB=7, CLEAN=8, REWIND=9, RACE=10, PRACTICE=11;
     private final Tape tape;
     private final Tape.Player player;
     private final CameraOffset offset=new CameraOffset();
@@ -72,6 +72,11 @@ public final class ReplayViewer {
     public boolean shareRequested(){
         return canShare() && !scrubbing && (pressed(exported()?O:X)||raceButton());
     }
+    public boolean practiceRequested(){
+        if(scrubbing)return false;
+        return pressed(B) || Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)
+                && hit(c.mouseX(Gdx.input.getX()),c.mouseY(Gdx.input.getY()))==PRACTICE;
+    }
     private static boolean pressed(int key){return Gdx.input.isKeyJustPressed(key);}
 
     private static boolean inside(float x,float y,float l,float t,float w,float h) {
@@ -80,6 +85,7 @@ public final class ReplayViewer {
 
     private int hit(float x,float y){
         if(clean)return 0;
+        if(inside(x,y,c.right-784,c.top+25,208,48))return PRACTICE;
         if((guide||shared||canShare()) && inside(x,y,c.right-547,c.top+25,295,48))return RACE;
         if(inside(x,y,c.left+31,c.top+26,153,48))return RETURN;
         if(inside(x,y,c.right-227,c.top+25,185,46))return CLEAN;
@@ -185,6 +191,10 @@ public final class ReplayViewer {
                 best?a.t("PERSONAL BEST","最佳回放"):a.t("REPLAY","本局回放");
         c.text(LABEL,type,x+257,y+23,20,BLACK,MID,167);
         c.text(LABEL,Catalog.number(s.index+1)+"   /   "+s.title(a.options.zh),x+373,y+23,21,WHITE,Canvas.LEFT,375);
+        c.slash(c.right-784,y,200,46,8,hover==PRACTICE?accent:WHITE,1);
+        String practice=time()>=tape.duration()-.25?a.t("B   PRACTICE END","B   练最后一段"):
+                a.t("B   TAKE OVER","B   从这里练习");
+        c.text(LABEL,practice,c.right-680,y+22,19,BLACK,MID,182);
         if(guide || shared || canShare()) {
             c.slash(c.right-547,y,287,46,8,hover==RACE?WHITE:accent,1);
             String action=guide?a.t("V   RACE THIS GHOST","V   和示范幽灵竞速"):

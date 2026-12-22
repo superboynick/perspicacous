@@ -77,7 +77,7 @@ public final class PlayerJourney extends Cutline {
     private void frame() {
         frames++;
         super.render();
-        check(captured==(page==Page.PLAY),"Pointer ownership");
+        check(captured==page.controlsRunner(),"Pointer ownership");
         check(Gdx.gl.glGetError()==GL20.GL_NO_ERROR,"OpenGL error");
         pressed.clear();
         buttonEdge=-1;
@@ -554,6 +554,19 @@ public final class PlayerJourney extends Cutline {
         check(!viewer.exported() && !Files.exists(home.resolve("races")),"Failed run was exported");
         key(END);
         check(viewer.paused() && viewer.session().state()==Run.State.LOST,"Lost attempt ending changed");
+        key(B);
+        page(Page.PRACTICE);
+        check(waitingForPractice() && !practicingFinish(),"Loss recovery practice");
+        key(W);
+        elapsed=.25;
+        for(int i=0;i<40 && !activeRun().ended();i++)frame();
+        elapsed=1./60;
+        page(Page.PRACTICE);
+        check(activeRun().ended() && scores.finished()==0,"Practice left the training session");
+        saveImage("practice-lost");
+        key(ESCAPE);
+        page(Page.REPLAY);
+        check(viewer.paused() && viewer.session().state()==Run.State.LOST,"Practice lost the failure replay");
         key(ESCAPE);
         page(Page.RESULTS);
         check(scores.finished()==0,"Replay saved a lost attempt");
@@ -670,6 +683,55 @@ public final class PlayerJourney extends Cutline {
         check(choice==3 && mode==Session.SNOW,"Replay did not restore selected course");
     }
 
+    private void practiceTour() {
+        Session live=game,playhead=viewer.session();
+        double head=viewer.time();
+        int finished=scores.finished();
+        key(B);
+        page(Page.PRACTICE);
+        double at=practiceStart();
+        check(Math.abs(at-(head-3))<.009 && waitingForPractice(),"Final practice point");
+        check(activeRun()!=live && activeRun()!=playhead && game==live && practicingFinish(),"Borrowed a live session");
+        saveImage("practice-start");
+        float yaw=activeRun().player.yaw;
+        key(Q);key(TAB);
+        check(activeRun().time()==at && tab && activeRun().player.yaw!=yaw,"Free look or map advanced the practice");
+        frame();key(W);
+        check(!waitingForPractice() && activeRun().time()>at,"Practice refused movement");
+        double paused=activeRun().time();
+        focus(false);frame();focus(true);frame();
+        check(waitingForPractice() && activeRun().time()==paused,"Focus loss advanced practice");
+        key(F1);page(Page.HELP);key(ESCAPE);page(Page.PRACTICE);
+        check(waitingForPractice() && activeRun().time()==paused,"Help left the simulation running");
+        key(R);
+        check(activeRun().time()==at && activeRun().player.yaw==yaw && waitingForPractice(),"Practice retry changed the start");
+        // Resume the original pilot at the chosen tick through the production
+        // race clock. Finishing a perfect exercise must never create a PB.
+        int startTick=activeRun().other.ticks;
+        WhiteoutPilot.play(activeRun().index,(original,in)->{
+            if(original.ticks<startTick)return;
+            activeRun().player.yaw=original.player.yaw;
+            activeRun().player.pitch=original.player.pitch;
+            Commands cmd=new Commands();
+            cmd.forward=in.forward;cmd.strafe=in.strafe;cmd.fire=in.fire;cmd.slide=in.slide;
+            cmd.jump=in.jump;cmd.dash=in.dash;cmd.grapple=in.grapple;cmd.turn=in.turn;
+            cmd.transform=in.transform;cmd.heldJump=in.heldJump;cmd.heldRight=in.heldRight;cmd.heldShift=in.heldShift;
+            super.advance(1./Run.HZ,cmd);
+        },original->original.events.clear());
+        frame();
+        page(Page.PRACTICE);
+        check(activeRun().state()==Run.State.CLEARED && activeRun().time()==head,"Could not rejoin the demonstrated finish");
+        check(scores.finished()==finished && scores.time(104)==0 && !Files.exists(Tape.path(home,104)),
+                "Practice awarded a score or replay");
+        saveImage("practice-clear");
+        key(R);
+        check(waitingForPractice() && activeRun().time()==at,"Retry after a practice finish");
+        key(ESCAPE);
+        page(Page.REPLAY);
+        check(viewer.paused() && viewer.time()==head && viewer.session()==playhead && game==live,
+                "Practice mutated the source or playhead");
+    }
+
     private void guideTour(){
         page(Page.COURSES);
         check(mode==Session.SNOW && choice==3,"Selection before guide");
@@ -684,6 +746,7 @@ public final class PlayerJourney extends Cutline {
         check(viewer.session().state()==Run.State.CLEARED && scores.time(104)==0,
                 "Demo wrote a score");
         double reference=viewer.time();
+        practiceTour();
         key(LEFT);key(L);saveImage("guide-playback-en");key(L);
         key(TAB);saveImage("guide-map");
         key(ESCAPE);
@@ -819,6 +882,19 @@ public final class PlayerJourney extends Cutline {
         frame();
         page(Page.REPLAY);
         check(viewer.shared && !viewer.guide && !viewer.best && viewer.session().key()==103,"Rival playback");
+        key(RIGHT);
+        double at=viewer.time();
+        pointer(canvas.right-680,canvas.top+43);
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame();release();
+        page(Page.PRACTICE);
+        check(activeRun().key()==103 && mode==Session.BELL && waitingForPractice()
+                && Math.abs(activeRun().time()-at)<.009,"Mouse opened the wrong practice or fired");
+        key(F1);page(Page.HELP);
+        check(mode==Session.SNOW,"Wrong controls for imported practice");
+        key(F1);page(Page.PRACTICE);key(P);
+        page(Page.REPLAY);
+        check(viewer.paused() && viewer.time()==at && mode==Session.BELL,"Did not restore the shared race");
         key(END);
         check(viewer.valid() && scores.finished()==finished && scores.time(103)==best,"Drop changed player records");
         saveImage("share-rival");

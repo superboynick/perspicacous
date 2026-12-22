@@ -55,7 +55,7 @@ public final class Hud {
     }
 
     public void draw(Cutline app, PerspectiveCamera camera, float dt) {
-        a=app;game=a.game;p=game.player;
+        a=app;game=a.activeRun();p=game.player;
         this.camera=camera;
         zh=a.options.zh; ready=game.state()==Run.State.READY;
         panel=game.other==null ? null:game.other.panel(zh);
@@ -67,7 +67,8 @@ public final class Hud {
         objective();
         course();
         meters();
-        if(ready) launch();
+        if(a.page==Cutline.Page.PRACTICE)practice();
+        else if(ready) launch();
         else prompts();
         if(a.tab) fullMap();
         hit=max(0,hit-dt);impact=max(0,impact-dt);damage=max(0,damage-dt);
@@ -87,7 +88,8 @@ public final class Hud {
             c.label(t("S RANK","S 目标"),x+2,y+74,14,GOLD);
             c.mono(Catalog.time(game.target()),x+62,y+74,13,WHITE);
         } else {
-            String label=a.racingRival()?t("RIVAL","对手"):a.benchmark==null?t("BEST","最佳"):t("GUIDE","示范");
+            String label=a.page==Cutline.Page.PRACTICE?t("TAPE","原局"):
+                    a.racingRival()?t("RIVAL","对手"):a.benchmark==null?t("BEST","最佳"):t("GUIDE","示范");
             c.label(label,x+3,y+74,14,accent);
             c.mono(Catalog.time(opponent.time()),x+62,y+74,13,WHITE);
         }
@@ -124,15 +126,46 @@ public final class Hud {
         String name=game.title(zh);
         c.text(LABEL,name,x-77,y+18,21,0x161424,RIGHT,292);
         c.text(LABEL,name,x-79,y+16,21,WHITE,RIGHT,292);
-        String retry=a.options.keys.label(RETRY)+t("   RETRY     ESC   PAUSE","  重试    ESC  暂停");
+        boolean practice=a.page==Cutline.Page.PRACTICE;
+        String retry=a.options.keys.label(RETRY)+(practice?t("  RETRY    ESC   REPLAY","  重练    ESC  返回录像"):
+                t("   RETRY     ESC   PAUSE","  重试    ESC  暂停"));
         c.text(LABEL,retry,x,y+56,14,BLACK,RIGHT,278);
         c.text(LABEL,retry,x-1,y+55,14,WHITE,RIGHT,278);
-        if(a.circuit!=null){
+        if(practice){
+            c.slash(x-278,y+78,278,34,8,GOLD,1);
+            c.text(LABEL,t("PRACTICE","练习"),x-259,y+95,17,BLACK,LEFT,104);
+            c.text(MONO,Catalog.time(a.practiceStart()),x-12,y+94,15,BLACK,RIGHT,143);
+        } else if(a.circuit!=null){
             c.slash(x-301,y+78,301,34,8,BLACK,.94f);
             c.text(LABEL,t("CIRCUIT ","连跑 ")+(game.index+1)+"/"+Catalog.COUNTS[game.mode],
                     x-280,y+95,15,accent,LEFT,122);
             c.text(MONO,Catalog.time(a.circuit.elapsed(game)),x-12,y+94,15,WHITE,RIGHT,139);
         }
+    }
+
+    private void practice(){
+        if(!a.waitingForPractice() && !game.ended()){
+            prompts();
+            return;
+        }
+        float y=c.bottom-181;
+        String retry=a.options.keys.label(RETRY);
+        boolean won=game.state()==Run.State.CLEARED;
+        String heading;
+        String text;
+        if(game.ended()){
+            heading=(won?t("CLEARED","练习完成"):t("CAUGHT","练习结束"))
+                    +"    /    "+Catalog.time(game.time()-a.practiceStart());
+            if(won && a.practicingFinish())heading+="     "+Catalog.diff(game.time()-a.opponent().time())+"s";
+            text=retry+t("   Try again      Esc   Return to the recording","   从练习点再来一次     Esc   返回录像");
+        }else{
+            heading=t("Move or act to continue","移动或使用能力，接手这一段");
+            text=retry+t("  Reset      Esc  Back to replay      No scores saved","  重练     Esc  返回录像     练习不计入纪录");
+        }
+        c.slash(473,y,640,48,9,game.ended()&&!won?RED:GOLD,1);
+        c.text(LABEL,heading,800,y+24,22,BLACK,MID,585);
+        c.slash(463,y+48,641,40,9,BLACK,.95f);
+        c.text(LABEL,text,793,y+68,18,WHITE,MID,592);
     }
 
     private void launch(){
@@ -260,7 +293,8 @@ public final class Hud {
         }
         String key=a.options.keys.label(MAP);
         String close=zh?"松开 "+key+" 关闭":"Release "+key+" to close";
-        String clock=ready?t("Clock not started","尚未计时"):t("Clock is live","计时继续");
+        String clock=a.waitingForPractice()?t("Practice paused","练习暂停"):
+                ready?t("Clock not started","尚未计时"):t("Clock is live","计时继续");
         c.centre(close+"    ·    "+clock,800,778,16,GOLD);
     }
 

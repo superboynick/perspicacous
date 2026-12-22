@@ -27,6 +27,8 @@ Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned 
 
 按住 **Tab** 查看地图。选关时按 **V** 看本关的 S 级示范，再按 **V** 从起点和示范幽灵竞速。按 **M** 再按回车，连续挑战同一世界的六关。重跑会计入全程时间，暂停和看菜单时停表。全程纪录和单关纪录分别保存。结算时按 **T** 回看本次尝试，选关时按 **T** 回看个人最佳。
 
+**想练一个难点，可以从录像接手。** 播放任意示范、对手或个人录像，用 **A / D** 跳到分段，再用方向键微调。按 **B** 保留原来的速度、朝向、装备和敌人位置，移动或使用能力才继续。按 **R** 回到同一个练习点，按 **Esc** 回到暂停的录像。录像已经结束时，按 **B** 可以重练最后 3 秒。练习不会写入单关或连跑纪录。
+
 ## 挑战同学的路线
 
 ![三种赛道的幽灵跑者，动作随路线记录变化](docs/images/ghosts.jpg)
@@ -65,6 +67,7 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | V | Watch an S-rank route from course select. Press V again to race its ghost. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
+| B | Take over from a replay. Retry the same moment with R. Escape returns to the paused recording. |
 | X · O | While reviewing a completed run, export it with X. Press O to open the folder. |
 
 在设置页按 **K** 可以改 18 项键位。选中动作后按新键，已被占用的键位会自动互换。左右 Shift、Ctrl 通用。鼠标左右键一直可用，菜单和回放保留单独的快捷键。
@@ -83,6 +86,8 @@ Press **Space** to pause a recording. Use **A / D** to visit the previous or nex
 **left / right** to move one second, **up / down** to change speed and **.** to advance a single simulation tick.
 Drag the timeline to review a turn. **H** hides the controls. **Esc** returns to the same menu.
 The game records up to 15 minutes per attempt. Longer runs keep their times and route ghosts.
+
+Press **B** during any recording to practice from its current point. Look around before acting. The simulation resumes with the recorded velocity, equipment, cooldowns and opponent positions. In the last quarter second, **B** starts three seconds before the end, or at the beginning of a shorter tape. Practice never changes records or circuit time.
 
 To race a friend offline, send them the exported `.ctape`. Drop a single file on the home or course screen and press **V** to race. The game checks a full playback before it offers the challenge. Imported routes stay separate from personal records. Files never leave your computer unless you share them.
 
