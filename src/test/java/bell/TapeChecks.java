@@ -1,0 +1,296 @@
+package bell;
+
+import bell.breakline.BreaklinePilot;
+import bell.game.Commands;
+import bell.game.Cue;
+import bell.game.Run;
+import bell.game.Runner;
+import bell.game.Stage;
+import bell.game.Trace;
+import bell.whiteout.WhiteoutPilot;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.zip.CRC32;
+
+/** Run the production simulation twice, checking every input tick against
+ * the independent pilot run. No desktop, user profile or sound device needed. */
+public final class TapeChecks {
+    private TapeChecks() {}
+
+    private static void check(boolean test,String message) {
+        if(!test) throw new AssertionError(message);
+    }
+
+    /** Entry point for an offscreen review, trailer or replay UI test. */
+    public static Tape record(int mode,int index) {
+        return new Attempt(false).pilot(mode,index,0);
+    }
+
+    private record Frame(double time, Run.State state, float x,float y,float z,float yaw,float pitch,
+                         float vx,float vy,float vz,float charge,float demon,int hearts,List<Cue> events) {
+        static Frame from(Session s) {
+            Runner p=s.player;
+            return new Frame(s.time(),s.state(),p.x,p.y,p.z,p.yaw,p.pitch,p.vx,p.vy,p.vz,p.charge,
+                    p.demon,p.hearts,List.copyOf(s.events));
+        }
+    }
+
+    private static final class Attempt {
+        private final Tape.Recorder recorder=new Tape.Recorder();
+        private final List<Frame> expected;
+        private Session game;
+        private int ticks;
+        private double delay;
+
+        Attempt(boolean inspect) { expected=inspect?new ArrayList<>():null; }
+
+        private void skip(double seconds) {
+            recorder.skip(game,seconds);
+            game.skipTime(seconds);
+        }
+
+        private void before(Commands input) {
+            if(ticks==50 && delay>0) {
+                skip(delay*.25);
+                skip(delay*.75);
+            }
+            recorder.capture(game,input);
+        }
+
+        private void after() {
+            if(game.state()!=Run.State.READY) {
+                if(expected!=null) expected.add(Frame.from(game));
+                ticks++;
+            }
+            game.events.clear();
+        }
+
+        private void tick(Commands input) {
+            before(input);
+            game.step(input);
+            after();
+        }
+
+        Tape pilot(int mode,int index,double delay) {
+            this.delay=delay;
+            switch(mode) {
+                case Session.BELL -> RoutePilot.play(Stage.values()[index],(run,c)->{
+                    if(game==null) game=new Session(run);
+                    before(c);
+                },run->after());
+                case Session.SNOW -> WhiteoutPilot.play(index,(run,c)->{
+                    if(game==null) game=new Session(mode,run);
+                    before(c);
+                },run->after());
+                case Session.PORT -> BreaklinePilot.play(index,(run,c)->{
+                    if(game==null) game=new Session(mode,run);
+                    before(c);
+                },run->after());
+                default -> throw new IllegalArgumentException("Unknown mode");
+            }
+            check(game.state()==Run.State.CLEARED,"Pilot did not finish");
+            Tape tape=recorder.finish(game);
+            if(game.time()<=900) check(tape!=null,"Could not record "+game.title(false));
+            return tape;
+        }
+
+        private void same(int index,Session s) {
+            check(game!=s && game.player!=s.player && game.trace!=s.trace,"Live game reused");
+            if(!expected.get(index).equals(Frame.from(s)))
+                throw new AssertionError(game.title(false)+" diverged at tick "+(index+1));
+        }
+
+        private void replay(Tape tape) {
+            check(tape.duration()==game.time() && tape.ticks()==ticks && tape.key()==game.key(),"Timing header");
+            check(tape.mode()==game.mode && tape.index()==game.index && tape.state()==game.state(),"Course header");
+            check(tape.splits().equals(game.trace.splits),"Checkpoint metadata");
+            Tape.Player player=tape.player();
+            check(player.time()==0 && !player.finished() && player.valid(),"Replay initialization");
+            for(int i=0;i<ticks;i++) {
+                check(player.step(),"Step rejected");
+                same(i,player.session());
+            }
+            check(player.finished() && player.valid() && !player.step(),"Finished step");
+            check(player.session().trace.points.equals(game.trace.points),"Ghost route changed");
+            check(player.session().trace.splits.equals(game.trace.splits),"Split route changed");
+
+            player.seek(0);
+            int[] seen={0};
+            player.advance(.5/Run.HZ,s->seen[0]++);
+            check(seen[0]==0 && player.time()>0,"Premature tick");
+            double[] dt={1.0/240,1.0/144,1.0/60,1.0/30,.097};
+            int iterations=0;
+            while(!player.finished()){
+                player.advance(dt[iterations++ % dt.length],s->same(seen[0]++,s));
+                check(player.session().events.isEmpty(),"Repeated events after advance");
+                check(iterations<ticks*3,"Playback stalled");
+            }
+            check(seen[0]==ticks && player.valid() && player.time()==tape.duration(),"Playback duration");
+            if(delay>0) {
+                player.seek(50.0/Run.HZ+delay*.5);
+                check(player.session().time()==50.0/Run.HZ,"Advanced through a stall");
+                check(player.step(),"Could not cross a stall");
+                same(50,player.session());
+            }
+            List<Trace.Split> splits=tape.splits();
+            for(int i=splits.size()-1;i>=0;i--){
+                player.seek(splits.get(i).time());
+                check(player.session().trace.splits.size()>=i+1,"Seek missed the checkpoint tick");
+                check(player.session().events.isEmpty(),"Seeking leaked audio");
+            }
+            player.seek(-1);
+            check(player.session().state()==Run.State.READY && player.time()==0,"Seek below zero");
+            player.seek(Double.POSITIVE_INFINITY);
+            check(player.finished() && player.valid() && player.session().state()==game.state(),"Seek past end");
+        }
+    }
+
+    private static void roundTrip(Path home,int mode,int index) {
+        Attempt attempt=new Attempt(true);
+        Tape tape=attempt.pilot(mode,index,index==1?.29173:0);
+        RecordBook.Best expected=new RecordBook.Best(attempt.game.time(),attempt.game.trace);
+        check(tape.matches(expected),"Best route not recognized");
+        check(!tape.matches(null) && !tape.matches(new RecordBook.Best(expected.time()+.01,expected.trace())),
+                "Ignored PB timing mismatch");
+        check(tape.save(home) && tape.save(home),"Atomic save and replacement");
+        Tape fromDisk=Tape.load(home,tape.key());
+        check(fromDisk!=null && fromDisk.matches(expected),"Cannot reload tape");
+        attempt.replay(fromDisk);
+        Trace stale=new Trace();
+        stale.splits.addAll(expected.trace().splits);
+        check(!fromDisk.matches(new RecordBook.Best(expected.time(),stale)),"Stale replay matched");
+    }
+
+    private static void edgeInputs(Path home) {
+        Attempt attempt=new Attempt(true);
+        attempt.game=Catalog.start(Session.BELL,2);
+        Commands input=new Commands();
+        input.turn=true;
+        input.heldJump=input.heldShift=input.heldRight=true;
+        for(int i=0;i<75;i++) {
+            attempt.game.player.look(.01f,-.002f);
+            attempt.tick(input);
+        }
+        attempt.skip(12);
+        check(attempt.game.time()==0,"Waiting consumed time");
+        input.forward=.132134f;input.strafe=-.923413f;
+        input.turn=input.jump=input.grapple=input.transform=input.dash=input.slide=input.fire=true;
+        attempt.tick(input);
+        input.clear();
+        for(int i=0;i<150*Run.HZ && !attempt.game.ended();i++) attempt.tick(input);
+        check(attempt.game.state()==Run.State.LOST,"Expected a failed attempt");
+        Tape lost=attempt.recorder.finish(attempt.game);
+        check(lost!=null && !lost.save(home),"A failed attempt could overwrite a best");
+        attempt.replay(lost);
+        check(Tape.load(home,lost.key())!=null,"Failure damaged saved data");
+    }
+
+    /** Wait at the pier, then follow a normal sprint's inputs. This exercises
+     * the actual maximum buffer size without waiting for wall-clock time. */
+    private static Tape longRun(int idleTicks) {
+        Attempt attempt=new Attempt(false);
+        attempt.game=Catalog.start(Session.PORT,0);
+        Commands c=new Commands();
+        c.transform=true;
+        for(int i=0;i<idleTicks;i++) attempt.tick(c);
+        BreaklinePilot.play(0,(pilot,input)->{
+            Runner p=attempt.game.player;
+            p.look(pilot.player.yaw-p.yaw,pilot.player.pitch-p.pitch);
+            c.forward=input.forward;
+            c.strafe=input.strafe;
+            c.jump=input.jump;
+            c.heldJump=input.heldJump;
+            c.slide=input.slide;
+            c.dash=input.dash;
+            attempt.tick(c);
+        },frame->frame.events.clear());
+        check(attempt.game.state()==Run.State.CLEARED,"Recording limit stopped the race");
+        return attempt.recorder.finish(attempt.game);
+    }
+
+    private static void timeLimit(Path home) {
+        int idleTicks=900*Run.HZ-record(Session.PORT,0).ticks();
+        Tape atLimit=longRun(idleTicks);
+        check(atLimit!=null && atLimit.duration()==900 && atLimit.save(home),"15 minute boundary");
+        Tape restored=Tape.load(home,atLimit.key());
+        check(restored!=null && restored.ticks()==900*Run.HZ,"Long replay did not load");
+        Tape.Player player=restored.player();
+        player.seek(restored.duration());
+        check(player.valid() && player.finished(),"Long replay did not finish");
+        for(int i=0;i<restored.splits().size();i++) {
+            player.seek(restored.splits().get(i).time());
+            check(player.session().trace.splits.size()==i+1,"Rounded split seek in a long race");
+        }
+        check(longRun(idleTicks+1)==null,"Recording continued beyond the limit");
+    }
+
+    private static void invalidFile(Path home,int key,byte[] bytes) throws IOException {
+        Path file=Tape.path(home,key);
+        Files.write(file,bytes);
+        check(Tape.load(home,key)==null,"Invalid replay accepted");
+        check(Arrays.equals(Files.readAllBytes(file),bytes),"Opening a damaged replay modified it");
+    }
+
+    /** Recompute the corruption check so the structural tests exercise the decoder. */
+    private static byte[] seal(byte[] bytes) {
+        CRC32 crc=new CRC32();
+        crc.update(bytes,0,bytes.length-4);
+        ByteBuffer.wrap(bytes).putInt(bytes.length-4,(int)crc.getValue());
+        return bytes;
+    }
+
+    private static void malformed(Path home) throws IOException {
+        byte[] good=Files.readAllBytes(Tape.path(home,0));
+        invalidFile(home,1,good);
+        invalidFile(home,0,new byte[0]);
+        invalidFile(home,0,Arrays.copyOf(good,good.length-1));
+        invalidFile(home,0,seal(Arrays.copyOf(good,good.length+1)));
+        byte[] damaged=good.clone();damaged[damaged.length/2]^=8;
+        invalidFile(home,0,damaged);
+        int frames=36+16*ByteBuffer.wrap(good).getInt(32);
+        for(int pos:new int[]{0,4,8,12,16,20,32,36,40,frames+2,frames+6,frames+10,frames+14}) {
+            byte[] bad=good.clone();
+            ByteBuffer.wrap(bad).putInt(pos,0x7fc00000);
+            invalidFile(home,0,seal(bad));
+        }
+        byte[] wrongButton=good.clone();
+        ByteBuffer.wrap(wrongButton).putShort(frames,(short)0x8000);
+        invalidFile(home,0,seal(wrongButton));
+        byte[] duplicate=good.clone();
+        ByteBuffer.wrap(duplicate).putInt(36,ByteBuffer.wrap(good).getInt(52));
+        invalidFile(home,0,seal(duplicate));
+        invalidFile(home,0,new byte[3_000_000]);
+        check(Tape.load(home,-1)==null && Tape.load(home,300)==null,"Unknown course");
+    }
+
+    public static void verify() {
+        try {
+            Path home=Files.createTempDirectory("cutline-replays-");
+            try {
+                check(Tape.load(home,0)==null && !Files.exists(Tape.path(home,0).getParent()),"Empty profile changed");
+                for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<Catalog.COUNTS[m];i++)roundTrip(home,m,i);
+                edgeInputs(home);
+                timeLimit(home);
+                malformed(home);
+                check(!Files.exists(home.resolve("times")),"Replays modified personal records");
+                Attempt overlong=new Attempt(false);
+                check(overlong.pilot(0,0,902)==null && overlong.game.state()==Run.State.CLEARED,"Time cap");
+            } finally {
+                for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<Catalog.COUNTS[m];i++)
+                    Files.deleteIfExists(Tape.path(home,m*100+i));
+                Files.deleteIfExists(home.resolve("replays"));
+                Files.deleteIfExists(home);
+            }
+        } catch(IOException e) { throw new UncheckedIOException(e); }
+        System.out.println("Verified input tapes for "+Catalog.TOTAL+" courses, stalls, seeks and failed attempts.");
+    }
+
+    public static void main(String[] args) { verify(); }
+}

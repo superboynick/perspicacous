@@ -6,6 +6,7 @@ import bell.game.Run;
 import bell.game.Runner;
 import bell.render.InkMesh;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import static bell.breakline.Course.*;
@@ -34,7 +35,16 @@ public final class BreaklinePilot {
         return drive(index, 0, Pace.SPRINT, frame);
     }
 
+    public static Breakline play(int index, BiConsumer<Alternative,Commands> beforeTick, Consumer<Alternative> frame) {
+        return drive(index, 0, Pace.SPRINT, frame, beforeTick);
+    }
+
     static Breakline drive(int index, int detours, Pace pace, Consumer<Alternative> frame) {
+        return drive(index, detours, pace, frame, null);
+    }
+
+    private static Breakline drive(int index, int detours, Pace pace, Consumer<Alternative> frame,
+                                  BiConsumer<Alternative,Commands> beforeTick) {
         BreaklinePilot pilot = new BreaklinePilot(index, detours, pace);
         Breakline run = pilot.run;
         while (!run.ended()) {
@@ -42,7 +52,7 @@ public final class BreaklinePilot {
                 throw new AssertionError("Course " + index + " stopped after gate " + run.gates
                         + " at " + run.player.x + ", " + run.player.y + ", " + run.player.z);
             }
-            pilot.step();
+            pilot.step(beforeTick);
             frame.accept(run);
         }
         return run;
@@ -51,7 +61,9 @@ public final class BreaklinePilot {
     private static float wrap(float a) { return (float)IEEEremainder(a, PI * 2); }
     private static float limit(float a, float n) { return min(n,max(-n,a)); }
 
-    void step() {
+    void step() { step(null); }
+
+    private void step(BiConsumer<Alternative,Commands> beforeTick) {
         Runner p=run.player;
         Leg leg=run.course.legs.get(run.gates);
         if (gate!=run.gates) {
@@ -81,6 +93,7 @@ public final class BreaklinePilot {
             in.forward=1;
             in.jump=run.ticks==0;
             in.heldJump=true;
+            if (beforeTick!=null) beforeTick.accept(run,in);
             run.advance(in);
             return;
         }
@@ -100,6 +113,7 @@ public final class BreaklinePilot {
                 && p.dashCooldown<=0 && in.forward>.68f && distance>13 && u>1
                 && (leg.kind==ROAD || leg.kind==GAP && u<leg.entry-9
                     || leg.kind==LOW && u<leg.entry-9 || leg.kind==LIFT && u<leg.entry-10);
+        if (beforeTick!=null) beforeTick.accept(run,in);
         run.advance(in);
     }
 

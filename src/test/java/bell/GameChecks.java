@@ -274,6 +274,7 @@ public final class GameChecks {
         BellChecks.verify();
         WhiteoutChecks.verify();
         BreaklineChecks.run();
+        TapeChecks.verify();
         System.out.printf("Verified %d courses in %.2fs%n",Catalog.TOTAL,(System.nanoTime()-begin)/1e9);
     }
 }

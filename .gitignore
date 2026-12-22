@@ -3,6 +3,8 @@ build/
 out/
 release/
 .work/
+.claude-flow/
+.swarm/
 .idea/
 *.iml
 *.log

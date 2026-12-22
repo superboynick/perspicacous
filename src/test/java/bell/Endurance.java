@@ -1,0 +1,302 @@
+package bell;
+
+import bell.game.Commands;
+import bell.game.Run;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Mesh;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.glutils.GLFrameBuffer;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+import com.badlogic.gdx.utils.BufferUtils;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.lang.management.BufferPoolMXBean;
+import java.lang.management.ManagementFactory;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+import static org.lwjgl.glfw.GLFW.*;
+
+/**
+ * Hidden, silent desktop soak test. No arguments runs one accelerated circuit.
+ * --minutes 20 or --seconds 45 repeats at real speed until that wall-time budget
+ * expires. --quick also accelerates a timed run. --fps 8 limits rendering, never
+ * the 120 Hz physics. --csv PATH writes one new audit file. Creating the file
+ * named by --stop PATH ends the run gracefully at the next display sample.
+ *
+ * Draw timings include glFinish but exclude rate limiting and level preparation.
+ * Memory columns are snapshots, with cumulative JVM garbage collection counters.
+ * Resource counts cover libGDX-managed objects. VRAM usage is not sampled.
+ */
+public final class Endurance extends Cutline {
+    private static final class Settings {
+        long duration;
+        int fps=8;
+        boolean quick;
+        Path csv,stop;
+
+        Settings(String[] args) {
+            for(int i=0;i<args.length;i++) {
+                String key=args[i];
+                if(key.equals("--quick")) { quick=true; continue; }
+                if(++i==args.length) throw new IllegalArgumentException("Missing value for "+key);
+                switch(key){
+                    case "--fps" -> fps=Integer.parseInt(args[i]);
+                    case "--minutes", "--seconds" -> {
+                        if(duration!=0)throw new IllegalArgumentException("Choose a single duration");
+                        duration=Math.multiplyExact(Long.parseLong(args[i]),
+                                key.equals("--minutes")?60_000_000_000L:1_000_000_000L);
+                        if(duration<=0)throw new IllegalArgumentException("Duration must be positive");
+                    }
+                    case "--csv" -> csv=Path.of(args[i]).toAbsolutePath().normalize();
+                    case "--stop" -> stop=Path.of(args[i]).toAbsolutePath().normalize();
+                    default -> throw new IllegalArgumentException("Unknown argument "+key);
+                }
+            }
+            if(fps<5||fps>12||Run.HZ%fps!=0)
+                throw new IllegalArgumentException("Choose a frame rate of 5, 6, 8, 10 or 12");
+            if(csv!=null&&csv.equals(stop))throw new IllegalArgumentException("Separate CSV and stop paths required");
+            if(duration==0)quick=true;
+        }
+    }
+
+    private static final class Stop extends RuntimeException {
+        private static final long serialVersionUID=1L;
+        Stop(String reason){super(reason);}
+    }
+
+    private record Resources(int meshes,int textures,int shaders,int targets) {
+        private static int count(String status) {
+            // libGDX exposes mesh and framebuffer totals as one entry per app.
+            // This process owns exactly one hidden desktop application.
+            String value=status.substring(status.indexOf('{')+1,status.indexOf('}')).trim();
+            return value.isEmpty()?0:Integer.parseInt(value);
+        }
+        static Resources sample(){
+            return new Resources(count(Mesh.getManagedStatus()),count(Texture.getManagedStatus()),
+                    count(ShaderProgram.getManagedStatus()),count(GLFrameBuffer.getManagedStatus()));
+        }
+    }
+    private static final String HEADER="wall_s,lap,world,course,status,sim_s,draws,mean_draw_ms,max_draw_ms,"
+            +"load_ms,retry_ms,heap_bytes,direct_bytes,gdx_unsafe_bytes,gc_count,gc_ms,"
+            +"meshes,textures,shaders,framebuffers,gl_error";
+    private final Settings settings;
+    private final PrintWriter log;
+    private final Map<Integer,Resources> baseline=new HashMap<>();
+    private final int stride;
+    private final long period;
+    private long window,begin,nextFrame,drawSum,drawMax,loadTime,retryTime;
+    private int lap=1,completed,draws,glError,world,course;
+    private boolean finished;
+    private double simulated;
+    private Resources initial;
+
+    private Endurance(Path profile,Settings settings,PrintWriter log) {
+        super(profile,new Options(),true);
+        this.settings=settings;
+        this.log=log;
+        options.quality=0;
+        options.fullscreen=options.vsync=false;
+        options.music=options.effects=0;
+        stride=settings.quick?2*Run.HZ:Run.HZ/settings.fps;
+        period=1_000_000_000L/settings.fps;
+    }
+
+    @Override protected void captureMouse(boolean capture) {}
+
+    @Override public void create(){
+        window=((Lwjgl3Graphics)Gdx.graphics).getWindow().getWindowHandle();
+        if(glfwGetWindowAttrib(window,GLFW_VISIBLE)!=GLFW_FALSE)
+            throw new IllegalStateException("Expected an invisible window");
+        initial=Resources.sample();
+        super.create();
+        System.out.printf(Locale.ROOT,"Endurance %dx%d, %d fps cap, %s, %s%n",
+                Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),settings.fps,
+                settings.quick?"accelerated":"real time",Gdx.gl.glGetString(GL20.GL_RENDERER));
+        begin=nextFrame=System.nanoTime();
+    }
+
+    private void waitForSample(){
+        if(settings.stop!=null && Files.exists(settings.stop)) throw new Stop("stop_file");
+        for(;;){
+            long now=System.nanoTime();
+            if(Thread.currentThread().isInterrupted()||glfwWindowShouldClose(window))throw new Stop("interrupted");
+            long wait=nextFrame-now;
+            if(settings.duration>0){
+                long left=settings.duration-(now-begin);
+                if(left<=0)throw new Stop("duration");
+                wait=Math.min(wait,left);
+            }
+            if(wait<=0){
+                // Absorb a little OS timer jitter without racing to catch up
+                // after a long stall or system suspend.
+                nextFrame=Math.max(nextFrame+period,now);
+                return;
+            }
+            // One pilot owns the render thread for one course. Service native
+            // events while sleeping, even during the longest course.
+            glfwWaitEventsTimeout(wait*1e-9);
+        }
+    }
+
+    private void frame(float dt){
+        waitForSample();
+        long started=System.nanoTime();
+        display(dt);
+        Gdx.gl.glFinish();
+        long draw=System.nanoTime()-started;
+        draws++;
+        drawSum+=draw;
+        drawMax=Math.max(drawMax,draw);
+        glError=Gdx.gl.glGetError();
+        if(glError!=GL20.GL_NO_ERROR)throw new AssertionError("OpenGL error "+glError+" on "+page);
+    }
+
+    private long launch(boolean retry){
+        long start=System.nanoTime();
+        start(world,course,retry);
+        Gdx.gl.glFinish();
+        long elapsed=System.nanoTime()-start;
+        if(game.time()!=0||game.state()!=Run.State.READY||page!=Page.PLAY)
+            throw new AssertionError("Dirty restart");
+        return elapsed;
+    }
+
+    private void visit(Session run){
+        game=run;
+        drainEvents();
+        int tick=game.bell!=null?game.bell.ticks:game.other.ticks;
+        if(tick%stride!=0&&!game.ended())return;
+        simulated=game.time();
+        tab=mode==Session.BELL&&tick==2*stride;
+        frame(1f/settings.fps);
+        tab=false;
+        if(tick==stride&&!game.ended()){
+            pauseGame();
+            Commands move=new Commands();
+            move.forward=1;
+            advance(.25,move);
+            frame(0);
+            if(game.time()!=simulated)throw new AssertionError("Timer advanced on pause");
+            resumeGame();
+        }
+    }
+
+    private void runCourse(){
+        options.zh=(lap+course)%2==0;
+        mode=world;
+        screen(Page.HOME,world);
+        frame(0);
+        selectCampaign(world);
+        frame(0);
+        loadTime=launch(false);
+        frame(0);
+        DemoRuns.visit(world,course,this::visit);
+        if(game.state()!=Run.State.CLEARED)throw new AssertionError("Pilot did not clear course");
+        finish();
+        frame(0);
+        if(page!=Page.RESULTS||!scores.writable)throw new AssertionError("Missing results or record");
+        retryTime=launch(true);
+        if(previous==null||previous.time()<=0)throw new AssertionError("Retry lost previous best");
+        Commands input=new Commands();
+        input.forward=1;
+        advance(.25,input);
+        if(Math.abs(game.time()-.25)>1e-6)throw new AssertionError("Retry clock");
+        frame(1f/settings.fps);
+        launch(true);
+        frame(0);
+    }
+
+    private double elapsed(){return (System.nanoTime()-begin)*1e-9;}
+
+    private void report(String status){
+        Resources r=Resources.sample();
+        int key=world*100+course;
+        Resources old=status.equals("clear")?baseline.putIfAbsent(key,r):null;
+        boolean changed=old!=null&&!old.equals(r);
+        if(log!=null){
+            long direct=ManagementFactory.getPlatformMXBeans(BufferPoolMXBean.class).stream()
+                    .filter(b->b.getName().equals("direct")).mapToLong(BufferPoolMXBean::getMemoryUsed)
+                    .findFirst().orElse(-1);
+            long collections=0,pause=0;
+            for(var gc:ManagementFactory.getGarbageCollectorMXBeans()){
+                collections+=Math.max(0,gc.getCollectionCount());
+                pause+=Math.max(0,gc.getCollectionTime());
+            }
+            log.printf(Locale.ROOT,"%.3f,%d,%s,%d,%s,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",
+                    elapsed(),lap,Catalog.NAMES[world],course+1,changed?"resource_change":status,simulated,
+                    draws,drawSum*1e-6/Math.max(1,draws),drawMax*1e-6,loadTime*1e-6,retryTime*1e-6,
+                    ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed(),direct,
+                    BufferUtils.getAllocatedBytesUnsafe(),collections,pause,r.meshes,r.textures,r.shaders,r.targets,glError);
+            if(log.checkError())throw new IllegalStateException("Cannot write endurance CSV");
+        }
+        if(changed)throw new AssertionError("GL allocation changed on "+key+" from "+old+" to "+r);
+    }
+
+    private void exit(String reason){
+        finished=true;
+        System.out.printf(Locale.ROOT,"Endurance %s. Courses cleared %d, full laps %d, elapsed %.2f s.%n",
+                reason,completed,completed/Catalog.TOTAL,elapsed());
+        Gdx.app.exit();
+    }
+
+    @Override public void render(){
+        if(finished)return;
+        draws=glError=0;
+        drawSum=drawMax=loadTime=retryTime=0;
+        simulated=0;
+        try { runCourse(); }
+        catch(Stop stop){report(stop.getMessage());exit(stop.getMessage());return;}
+        catch(RuntimeException|Error failure){
+            try { report("failed"); }
+            catch(RuntimeException loggingFailure){failure.addSuppressed(loggingFailure);}
+            throw failure;
+        }
+        report("clear");
+        completed++;
+        if(++course<Catalog.COUNTS[world])return;
+        course=0;
+        if(++world<Catalog.MODES)return;
+        world=0;
+        if(scores.finished()!=Catalog.TOTAL)throw new AssertionError("Missing records");
+        if(settings.duration==0){exit("complete");return;}
+        System.out.printf(Locale.ROOT,"Lap %d complete after %.2f s. %d courses verified.%n",lap++,elapsed(),completed);
+    }
+
+    @Override public void dispose(){
+        super.dispose();
+        Resources after=Resources.sample();
+        if(finished&&!initial.equals(after))
+            throw new AssertionError("Resources survived disposal. Before "+initial+", after "+after);
+    }
+
+    public static void main(String[] args) throws IOException {
+        Settings s=new Settings(args);
+        if(s.csv!=null)Files.createDirectories(s.csv.getParent());
+        try(PrintWriter out=s.csv==null?null:new PrintWriter(Files.newBufferedWriter(s.csv,StandardOpenOption.CREATE_NEW))){
+            if(out!=null){out.println(HEADER);out.flush();}
+            Path home=Files.createTempDirectory("cutline-endurance-");
+            try {
+                Endurance test=new Endurance(home,s,out);
+                var config=Launcher.configuration(test,true,true);
+                config.setWindowedMode(960,540);
+                new Lwjgl3Application(test,config);
+                if(!test.finished)throw new IllegalStateException("Unexpected exit");
+            } finally {
+                for(int mode=0;mode<Catalog.MODES;mode++)for(int i=0;i<Catalog.COUNTS[mode];i++)
+                    Files.deleteIfExists(home.resolve("times/race-"+(mode*100+i)+".bin"));
+                Files.deleteIfExists(home.resolve("times"));
+                Files.deleteIfExists(home.resolve("settings.properties"));
+                Files.deleteIfExists(home);
+            }
+        }
+    }
+}

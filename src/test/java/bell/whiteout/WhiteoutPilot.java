@@ -8,6 +8,7 @@ import bell.whiteout.Swarm.Drone;
 import bell.whiteout.Valley.Solid;
 
 import java.util.Arrays;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import static java.lang.Math.*;
@@ -129,13 +130,14 @@ public final class WhiteoutPilot {
         return result;
     }
 
-    private void advance() {
+    private void advance(BiConsumer<Alternative,Commands> beforeTick) {
         if(walk && game.ticks<Run.HZ) {
             // Discard the starter weapon away from the first encounter, turn
             // back and wait with empty hands. The game must recover on its own.
             c.clear();
             c.turn=game.ticks==0 || game.ticks==54;
             c.grapple=game.ticks==0;
+            if(beforeTick!=null)beforeTick.accept(game,c);
             game.advance(c);
             return;
         }
@@ -184,6 +186,7 @@ public final class WhiteoutPilot {
                 c.fire=game.magnet.sight(false)!=null
                         || abs(wrap(yaw-p.yaw))<.32f && abs(p.pitch-pitch)<.13f;
             }
+            if(beforeTick!=null)beforeTick.accept(game,c);
             game.advance(c);
             return;
         }
@@ -203,21 +206,26 @@ public final class WhiteoutPilot {
             else if(!throwing && shot==focused) c.fire=true;
             if(game.magnet.returning==null && game.magnet.mode==0) c.transform=true;
         }
+        if(beforeTick!=null)beforeTick.accept(game,c);
         game.advance(c);
     }
 
-    private static Whiteout play(int index, Consumer<Alternative> frame,boolean walk) {
+    private static Whiteout play(int index, Consumer<Alternative> frame,boolean walk,
+                                 BiConsumer<Alternative,Commands> beforeTick) {
         WhiteoutPilot pilot=new WhiteoutPilot(index,walk);
         while(!pilot.game.ended()) {
-            pilot.advance();
+            pilot.advance(beforeTick);
             frame.accept(pilot.game);
         }
         return pilot.game;
     }
 
-    public static Whiteout play(int index,Consumer<Alternative> frame) { return play(index,frame,false); }
+    public static Whiteout play(int index,BiConsumer<Alternative,Commands> beforeTick,Consumer<Alternative> frame) {
+        return play(index,frame,false,beforeTick);
+    }
+    public static Whiteout play(int index,Consumer<Alternative> frame) { return play(index,frame,false,null); }
     public static Whiteout play(int index) { return play(index,frame -> frame.events.clear()); }
-    static Whiteout walk(int index, Consumer<Alternative> frame) { return play(index,frame,true); }
+    static Whiteout walk(int index, Consumer<Alternative> frame) { return play(index,frame,true,null); }
 
     public static void main(String[] args) {
         boolean walk=args.length>0 && args[0].equals("--walk");

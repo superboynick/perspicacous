@@ -7,6 +7,7 @@ import bell.game.Run;
 import bell.game.Runner;
 import bell.game.Stage;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import static java.lang.Math.*;
@@ -91,9 +92,14 @@ public final class RoutePilot {
 
     /** The consumer gets the live run once per completed tick, including the final one. */
     public static Run play(Stage stage, Consumer<Run> frame) {
+        return play(stage, null, frame);
+    }
+
+    /** The optional input observer sees each command before edge consumption. */
+    public static Run play(Stage stage, BiConsumer<Run,Commands> beforeTick, Consumer<Run> frame) {
         RoutePilot pilot = new RoutePilot(stage);
         while (!pilot.run.ended()) {
-            pilot.advance();
+            pilot.advance(beforeTick);
             frame.accept(pilot.run);
         }
         return pilot.run;
@@ -111,7 +117,7 @@ public final class RoutePilot {
     private static float wrap(double angle) { return (float)IEEEremainder(angle, PI * 2); }
     private static float limit(float amount, float cap) { return max(-cap, min(cap, amount)); }
 
-    private void advance() {
+    private void advance(BiConsumer<Run,Commands> beforeTick) {
         while (index + 1 < line.length && reached(line[index])) {
             index++;
             started = run.ticks;
@@ -159,6 +165,7 @@ public final class RoutePilot {
             if (run.maze.at(player.x + d * (float)sin(heading), player.z - d * (float)cos(heading)) == '^')
                 input.dash = false;
         }
+        if (beforeTick != null) beforeTick.accept(run, input);
         run.step(input);
     }
 
