@@ -1,0 +1,49 @@
+;FFMETADATA1
+title=CUTLINE · 走不通？ / No Footpath
+album=CUTLINE · Maze Workshop
+comment=Four maze replays, four clean finishes, fourteen single-tile walking routes.
+[CHAPTER]
+TIMEBASE=1/60
+START=0
+END=180
+title=走不通？ / No Footpath
+[CHAPTER]
+TIMEBASE=1/60
+START=180
+END=720
+title=四向步行 / Java BFS
+[CHAPTER]
+TIMEBASE=1/60
+START=720
+END=1080
+title=5-373 跳板后方 / A Clean Shot
+[CHAPTER]
+TIMEBASE=1/60
+START=1080
+END=1440
+title=5-732 横移五格 / Side Step
+[CHAPTER]
+TIMEBASE=1/60
+START=1440
+END=1800
+title=3-992 低顶滑铲 / Low Pass
+[CHAPTER]
+TIMEBASE=1/60
+START=1800
+END=2070
+title=3-321 接手练习 / Take Over
+[CHAPTER]
+TIMEBASE=1/60
+START=2070
+END=2700
+title=3-321 飞檐 / Above It All
+[CHAPTER]
+TIMEBASE=1/60
+START=2700
+END=3420
+title=单格开路 / One Tile
+[CHAPTER]
+TIMEBASE=1/60
+START=3420
+END=3600
+title=原图通关 / All Clear

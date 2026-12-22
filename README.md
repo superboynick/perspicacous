@@ -15,7 +15,13 @@
 
 这两种录像都能按 **I** 看操作、**B** 接手。练习从录像当前的速度和位置开始。主游戏按 **V** 从头竞速，工坊按 **G** 竞速。工坊录像包含地形，原来画过地图时可以先按 **X** 保存副本。
 
-**课堂实验**　从 6,144 张自动编辑的地图中，6,127 张步行可达，13 张还需破障。剩下的 4 张在不修改地形的情况下也能跑通。[看解法与实验](Workshop/LAB.md) · [用 Java 复验](Workshop/README.md)
+## 走不通？ / No Footpath
+
+[![屋顶上的封印，图中同步绘制玩家高度和路线](Gallery/flight.jpg)](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/No-Footpath.mp4)
+
+**[看 60 秒课堂实机 / Watch the one-minute film](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/No-Footpath.mp4)** · 0:03 四向步行 · 0:24 低顶滑铲 · 0:34.5 飞檐 · 0:45 单格开路 · [重拍影片 / Render with Java](NoFootpath/README.md)
+
+从 6,144 张自动编辑的地图中，6,127 张步行可达，13 张还需破障。剩下的 4 张在不修改地形的情况下也能跑通。[看解法与实验](Workshop/LAB.md) · [用 Java 复验](Workshop/README.md)
 
 ## Keys only and hidden routes
 

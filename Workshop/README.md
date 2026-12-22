@@ -1,5 +1,7 @@
 # CUTLINE Workshop · Four hidden routes
 
+[看 60 秒实机教学 / Watch No Footpath](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/No-Footpath.mp4) · [拍摄源码 / Capture source](../NoFootpath/README.md)
+
 - [Play first · 试玩与练习](PLAY.md)
 - [课堂实验与操作解法 · Spoilers](LAB.md)
 - [Maps, playable recordings and reference data](runs/)
