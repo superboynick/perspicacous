@@ -2,7 +2,7 @@
 
 《终钟》是一款第一人称迷宫竞速游戏。新的单人试玩关「锁魂井」从高台空手开场。另有三个世界、18 张原版地图和迷宫工坊。
 
-**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[课堂源码包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)　·　[首关实机录像](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4)　·　[首关设计](docs/WELL.md)　·　[操作说明 / Controls](docs/PLAY.txt)
+**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[课堂源码包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)　·　[27 秒武器演示](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Well-Arsenal.mp4)　·　[单局实机](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4)　·　[首关设计](docs/WELL.md)　·　[操作说明 / Controls](docs/PLAY.txt)
 
 ![锁魂井实机，左侧月刃、右侧手枪，正下方是第一名守卫](docs/images/well.png)
 
@@ -24,7 +24,7 @@ Extract the entire Windows ZIP and launch `CUTLINE.exe`. The unsigned build incl
 
 **Mouse**　Use **O** and the arrow keys. The new 0–100 scale covers the old 0–15. The default of 100 matches the old 15. Zero disables mouse look. Use **Q** to turn around.
 
-[中英文按键卡 / Printable controls](docs/CUTLINE-Desk.pdf) · [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
+[锁魂井与原版三世界的中英文按键卡 / Printable controls](docs/CUTLINE-Desk.pdf) · [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
 
 [100 秒键盘首通 / Keys Only](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4) · [下载 11 条纯键盘路线 / Keyboard ghosts](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip) · [4 张工坊隐藏路线 / Hidden routes](https://github.com/superboynick/perspicacous/tree/lessons/Workshop)
 
@@ -200,5 +200,7 @@ To race a friend on another computer, send them the exported `.ctape`. Drop a si
 [单人计时和操作测试](docs/VERIFICATION.md)记录了如何在独立存档中验证鼠标、重跑和录像。
 
 This CSA project was made with AI assistance. The course logic runs in Java independently of the desktop renderer. [Design and sources](docs/DESIGN.md), [movement measurements](docs/FEEL.md), [original artwork and generation notes](docs/ART.md), [soundtrack and audio tools](docs/AUDIO.md), [gameplay capture](docs/REEL.md).
+
+[逐帧验证六条路线 / Check every takeover in The Well](tools/qa/README.md)
 
 `check` runs the headless simulation, timing, movement and save tests. `verifyGraphics` uses a hidden OpenGL window to run all the courses and render the menus. `verifyEndurance -PenduranceWell` runs all six Well routes, replays, practice takeovers and retries in a silent, hidden window. Both rendering checks need a graphics driver. Add `"-PenduranceCsv=build/well.csv"` to the endurance command to save the measurements. Choose a new filename for each run. The desktop game uses libGDX, LWJGL and FreeType. The bundled fonts carry their [OFL licenses](src/main/resources/fonts).

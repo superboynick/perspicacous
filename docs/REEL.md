@@ -12,6 +12,20 @@ ffmpeg -i build/well-fists/cutline.mp4 -i build/well-fists/well.wav -c:v copy -c
 
 也可以把 `well-fists` 换为 `well-drop`、`well-kick`、`well-steel`、`well-disarm` 或 `well-flank`。画面内计时按 120 Hz 模拟步计算。影片包含开场、打击停顿和结算页。声音按游戏实际发出事件的帧、音量和声像重混，音乐连续播放。
 
+### 武器操作演示
+
+[看片中的九个动作](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Well-Arsenal.mp4)。前四段用 0.5 倍速度，最后一段保留游戏自身的慢放。剪辑共 1,606 帧，时长 26.77 秒。音轨保留原录制的 142 条效果音事件和声像。
+
+在项目根目录运行以下命令。使用支持 libass 的 FFmpeg，确保输出目录还未创建。脚本用随游戏附带的字库绘制按键说明。路线更新后，如果关键动作的帧号变化，脚本会停止并指出需要重新核对的位置。
+
+```powershell
+foreach ($route in 'drop','kick','steel','disarm','fists') {
+    .\gradlew.bat captureReel "-PreelCourse=well-$route" "-PreelDir=build/clips-$route"
+    if ($LASTEXITCODE) { throw "Capture failed on $route" }
+}
+python tools/demos/WellFilm.py build/clips build/weapon-film
+```
+
 ## 三个原版世界
 
 [观看实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · MP4 · 1280×720 · 60 帧每秒 · 约 44 MB

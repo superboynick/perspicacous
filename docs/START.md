@@ -1,8 +1,10 @@
-# 第一次进关，先试两个键
+# 原版三世界的双键开局
 
 [看 35 秒双键开局](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [下载离线放映室](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip) · [回到游戏首页](../README.md)
 
-**先试雪盲。** 从主菜单按 `2`，再按 `1`。等画面左上角出现 `00:00.000`，不用动鼠标，按住 **W 和 G**。第一架无人机掉下来后，手里的枪也会换掉。
+标题页按 **回车** 可以试玩[锁魂井](WELL.md)。以下是三个原版世界的操作，按 **Tab** 打开世界选择页。
+
+**先试雪盲。** 从标题页依次按 `Tab → 2 → 1`。等画面左上角出现 `00:00.000`，不用动鼠标，按住 **W 和 G**。第一架无人机掉下来后，手里的枪也会换掉。
 
 ![雪盲缆车口的开局，底部给出按住 W 和 G 投枪接枪的提示](images/start-hint.jpg)
 
@@ -16,11 +18,11 @@
 
 | 短片位置 | 选关 | 按住 | 看哪里 |
 | --- | --- | --- | --- |
-| 0:00 | `1 → 1` 终钟 | `F + G` | 正前方的青色封印 |
-| 0:08 | `2 → 1` 雪盲 | `W + G` | 投枪轨迹和横木 |
-| 0:18 | `3 → 1` 断层 | `W + 空格`，再换 `W + D` | 顶部的计时门数字 |
+| 0:00 | `Tab → 1 → 1` 终钟 | `F + G` | 正前方的青色封印 |
+| 0:08 | `Tab → 2 → 1` 雪盲 | `W + G` | 投枪轨迹和横木 |
+| 0:18 | `Tab → 3 → 1` 断层 | `W + 空格`，再换 `W + D` | 顶部的计时门数字 |
 
-**First try.** Pick a world and then course 1. Wait for the clock to read zero and leave the mouse still. To retry, release both keys, press R, wait for the start, then press the combination again. These clips teach the opening move in each world. The keycaps below the game light up while held.
+**First try.** Press Tab at the title to open the original worlds. Pick a world and then course 1. Wait for the clock to read zero and leave the mouse still. To retry, release both keys, press R, wait for the start, then press the combination again. These clips teach the opening move in each world. The keycaps below the game light up while held.
 
 ## 从起跑跟到终点
 
@@ -39,7 +41,7 @@ Watch **Keys Only** for full runs, then drop a file on the home screen to practi
 
 ## 终钟 · 用钩索拉近射程
 
-`1 → 1` 进入朱门落照。准星已经对着第一枚封印。按住 **F 和 G**，左手发射钩索，右手连续开火。第一枪够不到，先别松。看到碎片和顶部的 **1/3** 再松手。
+`Tab → 1 → 1` 进入朱门落照。准星已经对着第一枚封印。按住 **F 和 G**，左手发射钩索，右手连续开火。第一枪够不到，先别松。看到碎片和顶部的 **1/3** 再松手。
 
 ![钩索仍连着封印，第二枪击破目标，左上角计时 0.192 秒](images/start-bell.jpg)
 
@@ -49,7 +51,7 @@ Watch **Keys Only** for full runs, then drop a file on the home screen to practi
 
 ## 雪盲 · 一次投枪，接回新武器
 
-`2 → 1` 进入缆车口。按住 **W 和 G**，看武器沿金色轨迹飞出去。击落第一架无人机后，青色轨迹会带回一把满弹的闪锥。保持前进，角色会自己翻过地上的横木。
+`Tab → 2 → 1` 进入缆车口。按住 **W 和 G**，看武器沿金色轨迹飞出去。击落第一架无人机后，青色轨迹会带回一把满弹的闪锥。保持前进，角色会自己翻过地上的横木。
 
 ![雪盲接回一把满弹闪锥，正前方的横木上有两道白箭头](images/start-snow.jpg)
 
@@ -63,7 +65,7 @@ Watch **Keys Only** for full runs, then drop a file on the home screen to practi
 
 ## 断层 · 看见数字再换键
 
-`3 → 1` 进入晨风栈道。双手放键盘，避免碰到鼠标。按住 **W 和空格**，起步就跳了一下也没关系。一路直行，注意顶部的过门数。跑偏时按 `R` 可以恢复开局视角。
+`Tab → 3 → 1` 进入晨风栈道。双手放键盘，避免碰到鼠标。按住 **W 和空格**，起步就跳了一下也没关系。一路直行，注意顶部的过门数。跑偏时按 `R` 可以恢复开局视角。
 
 1. **出现 2/6。** 保持 `W`，松开空格，按住 `D`。眼睛继续朝向正前方，角色向右平移。
 2. **出现 3/6。** 先松 `D`，再松 `W`。停在平台上，能看到前面的低矮横梁。

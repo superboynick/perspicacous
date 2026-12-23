@@ -1,0 +1,34 @@
+# Replay and combat checks for The Well
+
+This optional check runs the game's Java simulation without opening a window or using a player profile. It covers every input tick across the six routes of The Well. The current routes have 5,553 possible positions before the final tick.
+
+## Run the check
+
+From the repository root, use JDK 17 or 21. The Gradle build prepares the same game JAR and libraries as the player. On Windows, run these commands in PowerShell.
+
+```powershell
+.\gradlew.bat testClasses installDist
+$cp = "build/install/cutline/lib/*;build/classes/java/test;build/resources/test"
+javac -encoding UTF-8 --release 17 -d build/qa -cp $cp tools/qa/WellTimeline.java
+java -Xmx128m -cp "build/qa;$cp" bell.WellTimeline build/well-ticks.csv
+```
+
+On Linux or macOS, use the shell commands below.
+
+```sh
+./gradlew testClasses installDist
+cp_game="build/install/cutline/lib/*:build/classes/java/test:build/resources/test"
+javac -encoding UTF-8 --release 17 -d build/qa -cp "$cp_game" tools/qa/WellTimeline.java
+java -Xmx128m -cp "build/qa:$cp_game" bell.WellTimeline build/well-ticks.csv
+```
+
+Give each run a fresh CSV filename. The default pass simulates different frame intervals and runs as fast as the computer allows. Adding `--wall` plays every case against the system clock at normal speed or half speed. This takes about 19 hours for the current routes. Create an empty file with `.stop` appended to the CSV filename to stop after the current case. A partial run exits with an error.
+
+## What an individual row covers
+
+1. Record the route using game inputs. Test with and without stalls, including consecutive stalls. Count spent rounds after every step and verify each weapon's owner. Read the encoded bytes back and compare them to the original.
+2. Start practice at the requested time. A takeover within the last quarter second of a recording rewinds to give the player three seconds to finish. The two CSV columns `requested` and `practice` distinguish those cases.
+3. Compare the next 84 input ticks or the rest of the run, whichever is shorter, with uninterrupted playback. Check weapons, shots, guard positions, cooldowns, doors, movement, impact times, and sound events. Try a different move and restart again to look for state carried over from the previous attempt.
+4. Watch the whole recording at the chosen rate. Advance a separate reference player tick by tick. Compare the timing of slowdowns and recorded stalls at each frame boundary, then verify the finish.
+
+The nominal playback frequency in `hz` is a target for the replay clock. To exercise actual drawing, run `verifyGraphics` or `verifyEndurance -PenduranceWell` through Gradle with a graphics driver.
