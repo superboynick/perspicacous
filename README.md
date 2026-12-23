@@ -2,15 +2,15 @@
 
 **[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · [离线影片对比包 / All films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)
 
-完整解压，双击 **CUTLINE.exe**。已附带 Java。按 **1 → 1** 进《终钟》，等左上角出现计时，保持开局朝向，按住 **F + G** 直到打碎第一枚青印。按 **Tab** 看地图，**Q** 掉头，**R** 重试，**L** 切换语言。**O** 调鼠标，默认 33，新 100 等于旧 15。
+完整解压，双击 **CUTLINE.exe**，按 **回车** 进「锁魂井」。已附带 Java。空手直按 W 能踩守卫接枪。他已打了一发，接到手就剩五发。也可以先走左前方拿刀、右前方拿枪。
 
-Extract the entire ZIP. Open **CUTLINE.exe** and press **1 → 1**. Java is included. Keep your starting aim and hold **F + G** until the first seal breaks. **Tab** shows the map, **Q** turns around and **R** retries. **L** changes language. Adjust mouse speed in **O**. Start at 33. The new 100 equals the old 15.
+左键出拳、开火或挥刀。右键空手时飞踢或钩索，持械时投掷。刀扔出去可以捡回。打破三枚青印，冲进金色钟门。**R** 重来，**Tab** 展开地图。标题页按 **1 → V** 看示范，按 **Tab** 去另外 18 关。按 **O** 调鼠标，默认 100 对应旧刻度 15。
 
-[35 秒上手视频 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [开局图解 / Openings](https://github.com/superboynick/perspicacous/blob/main/docs/START.md)
+Extract the whole ZIP. Launch **CUTLINE.exe** and press **Enter** to start The Well unarmed. Run straight to stomp a guard and catch his pistol. Shots already fired are gone. A blade waits on your left and a loaded pistol on your right.
 
-**化魔反追。** 选 1 → 2，击破两枚封印，按 E，在 5.5 秒内迎面撞碎追猎者。
+**LMB** punches, cuts or fires. **RMB** lets you grapple or kick unarmed, or throw a held weapon. Recover the blade where it lands. Break all three cyan seals and reach the gold bell. **R** retries and **Tab** opens the map. At the title use **1 → V** to watch the guide or **Tab** to play the other 18 courses.
 
-To transform, select 1 → 2 and break two seals. Press E and charge the hunters for 5.5 seconds.
+[锁魂井设计 / The Well](https://github.com/superboynick/perspicacous/blob/6bb78a6003217eefbf4593f42cc0b159221b9954/docs/WELL.md) · [其他关卡 / Original courses](https://github.com/superboynick/perspicacous/blob/6bb78a6003217eefbf4593f42cc0b159221b9954/docs/START.md)
 
 ## 迷宫工坊 / Maze Workshop
 
@@ -40,4 +40,4 @@ In a replay, press **I** to see inputs, then use `[` and `]` to move between act
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/7ba63a497b95bf195e0622b17dfab428171c4bea) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/6bb78a6003217eefbf4593f42cc0b159221b9954) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
