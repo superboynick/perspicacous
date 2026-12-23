@@ -23,6 +23,7 @@ public final class Shade {
 
     public static final class Bolt {
         Shade source;
+        boolean whistled;
         public float x, y, z, dx, dy, dz, ttl = 3f;
     }
 }

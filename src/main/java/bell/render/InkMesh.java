@@ -52,6 +52,11 @@ public final class InkMesh {
         for (int i=0;i<12;i+=4) t[i+3] += t[i]*x+t[i+1]*y+t[i+2]*z;
     }
 
+    /** Resolve an attachment point in the same space as the submitted vertices. */
+    void point(float x,float y,float z,float[] out,int offset){
+        for(int i=0;i<12;i+=4)out[offset++]=t[i]*x+t[i+1]*y+t[i+2]*z+t[i+3];
+    }
+
     public void scale(float x,float y,float z) {
         for (int i=0;i<12;i+=4) { t[i]*=x; t[i+1]*=y; t[i+2]*=z; }
     }

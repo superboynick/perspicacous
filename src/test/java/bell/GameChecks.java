@@ -274,6 +274,13 @@ public final class GameChecks {
             asset("audio/"+Soundtrack.name(Session.DEPTHS,kind)+".wav","RIFF");
         }
         for(String theme:Catalog.KEYS)asset("art/"+theme+".png","\211PNG");
+        Runner listener=new Runner(0,0);
+        Cue warn=new Cue(Cue.Kind.GUARD_AIM,26,1,0);
+        near(Soundtrack.pan(warn,listener),.76,1e-5,"Warning starts on the right");
+        near(Soundtrack.gain(warn,listener),.145,1e-5,"Distance attenuates the warning");
+        listener.look((float)Math.PI,0);
+        near(Soundtrack.pan(warn,listener),-.76,1e-5,"Turning reverses the warning");
+        near(Soundtrack.pan(new Cue(Cue.Kind.PUNCH,26,1,0),listener),0,0,"Hand sounds stay centered");
         expect(Catalog.time(59.9996).equals("01:00.000"),"Minute carry");
         expect(Catalog.time(0).equals("00:00.000"),"Zero timer");
     }
@@ -332,6 +339,7 @@ public final class GameChecks {
         }
         BellChecks.verify();
         DepthChecks.verify();
+        DepthPilot.verify();
         TempleHintChecks.run();
         WhiteoutChecks.verify();
         BreaklineChecks.run();

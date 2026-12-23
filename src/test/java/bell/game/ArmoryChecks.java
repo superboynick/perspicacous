@@ -121,6 +121,13 @@ public final class ArmoryChecks {
             require(b.last.by()==(knife?Chain.Finish.CUT:Chain.Finish.PUNCH),"Melee credit");
             require(b.weapons.hand()==(knife?blade:gun),"Unwanted swap on kill");
             require(gun.ammo()==6 && s.weapon==null,"Interrupted guard spent a round");
+            if(!knife){
+                advance(r,34,c);
+                require(gun.ammo()==6 && r.shots==0,"Held punch fired the catch");
+                c.clear();advance(r,1,c);
+                c.fire=true;advance(r,1,c);
+                require(gun.ammo()==5 && r.shots==1,"Fresh trigger press delayed after catch");
+            }
         }
         Run drive=lane("#S.@.W.E#");
         Commands c=new Commands();
@@ -129,6 +136,104 @@ public final class ArmoryChecks {
         c.fire=true;
         advance(drive,1,c);
         require(drive.kills==1 && drive.chainMoves.punches==1,"Running punch");
+    }
+
+    /** A spent gun is still an object, not a delayed reload. Empty it
+     * into the side wall, bash out of cover and close on the guard. */
+    private static void pistolGrip(){
+        Run r=lane("#SP.@%W.E#");
+        Weapon w=DepthChecks.equip(r,PISTOL);
+        r.player.look((float)-PI/2,0);
+        Commands c=new Commands();
+        c.fire=true;
+        advance(r,156,c);
+        Chain chain=r.chainMoves;
+        require(w.ammo()==0 && chain.dryAt>0 && r.shots==6,"Magazine did not run dry");
+        c.clear();advance(r,32,c);
+        r.player.look((float)PI/2,0);
+        c.fire=true;advance(r,1,c);
+        require(chain.bashes==1 && r.maze.at(5,1)=='.',"Pistol grip did not break cover");
+        c.forward=1;
+        for(int i=0;i<94 && r.kills==0;i++)advance(r,1,c);
+        require(r.kills==1 && chain.last.by()==Chain.Finish.BASH,"Dry gun failed in melee");
+        require(r.shots==6 && chain.weapons.hand()==w && w.ammo()==0,"Bashing refilled the gun");
+        require(cues(r,Cue.Kind.BASH)==2 && cues(r,Cue.Kind.PUNCH)==0,"Wrong grip impact sound");
+    }
+
+    private static long cues(Run run,Cue.Kind kind){
+        return run.events.stream().filter(c->c.kind()==kind).count();
+    }
+
+    private static void flyby(){
+        for(int type=0;type<4;type++){
+            Run r=lane("#S.@..E#");
+            Shade.Bolt b=new Shade.Bolt();
+            b.x=r.player.x-.08f;
+            b.y=r.player.eyeY()+(type==3?.93f:-.10f);
+            b.z=r.player.z+switch(type){case 0->.3f;case 1->-1.2f;case 2->1.2f;default->1.85f;};
+            b.dx=15;
+            r.bolts.add(b);
+            Commands c=new Commands();
+            c.fire=true;
+            advance(r,1,c);
+            require((r.hitsTaken==1)==(type==0),"Near miss caused damage");
+            boolean miss=type==1 || type==2;
+            if(miss){
+                r.player.x+=.13f; // Cross the same projectile again on the next step.
+                c.clear();
+                advance(r,1,c);
+            }
+            require(cues(r,Cue.Kind.WHIZ)==(miss?1:0),"Wrong sound for fly-by "+type);
+        }
+    }
+
+    private static void interruptedAim(){
+        Run r=lane("#S.@.W.E#");
+        Commands c=new Commands();
+        Weapon gun=r.shades.get(0).weapon;
+        c.forward=1;
+        advance(r,60,c);
+        require(cues(r,Cue.Kind.GUARD_AIM)==1 && r.shades.get(0).windup>0,"No warning before firing");
+        c.fire=true;
+        advance(r,62,c);
+        require(r.chainMoves.weapons.hand()==gun && gun.ammo()==6 && r.shots==0,"Interrupted shot spent ammo");
+        require(cues(r,Cue.Kind.GUARD_FIRE)==0 && cues(r,Cue.Kind.GUARD_AIM)==1 && r.bolts.isEmpty(),
+                "The interrupted guard still fired");
+    }
+
+    private static void dive(){
+        Run r=new Run(Depth.WELL);
+        Armory a=r.chainMoves.weapons;
+        Commands c=new Commands();
+        c.forward=1;
+        for(int i=1;i<=136;i++){
+            c.jump=i==62;
+            c.fire=i>83;
+            advance(r,1,c);
+        }
+        require(r.chainMoves.dives==1 && r.chainMoves.stomps==1 && r.kills==1,"No dive finish");
+        require(r.shots==0 && a.loaded() && a.hand().ammo()==5,"Dive burned the new magazine");
+        c.fire=false;advance(r,1,c);
+        c.fire=true;advance(r,1,c);
+        require(r.shots==1 && a.hand().ammo()==4,"Dive release blocked the next shot");
+    }
+
+    private static void simultaneousDrops(){
+        // One dash crosses two overlapping guards. Regardless of iteration
+        // order, only the closest original gun may reach the free hand.
+        for(boolean nearestFirst:new boolean[]{false,true}){
+            Run r=lane("#S.@WW.E#");
+            Shade near=r.shades.get(nearestFirst?0:1),far=r.shades.get(nearestFirst?1:0);
+            near.x=r.player.x+.82f;
+            far.x=r.player.x+1.68f;
+            Weapon loot=near.weapon,other=far.weapon;
+            Commands c=new Commands();
+            c.forward=1;c.dash=true;
+            advance(r,1,c);
+            Armory gear=r.chainMoves.weapons;
+            require(r.kills==2 && gear.catches==1 && gear.hand()==loot && other.available(),
+                    "Guard list order determined which gun was caught");
+        }
     }
 
     private static void disarm() {
@@ -152,11 +257,62 @@ public final class ArmoryChecks {
         require(a.enemyShots==1 && first.available() && loot.available(),"Disarmed guard fired");
     }
 
+    private static void brokenSupport(){
+        for(boolean resting:new boolean[]{false,true}){
+            Run r=lane("#SK.@.%..E#");
+            Weapon k=DepthChecks.equip(r,KNIFE);
+            Commands c=new Commands();
+            if(resting){
+                require(r.chainMoves.weapons.hurl(),"Cannot release blade");
+                k.x=Maze.center(6);
+                k.y=Maze.top('%')+.24f;
+                k.z=Maze.center(1);
+                k.move(Weapon.Place.GROUND);
+                r.breakGate(6,1);
+                c.fire=true;
+            }else{
+                r.player.y=1.4f;
+                r.player.grounded=false;
+                c.grapple=true;
+            }
+            advance(r,148,c);
+            require(r.maze.at(6,1)=='.',"Knife failed to break the top of the barricade");
+            require(k.place()==GROUND && abs(k.y-.24f)<.003f,"Knife suspended after a broken support "+resting);
+        }
+    }
+
+    /** A sub-tick endpoint can round up to exactly 40f while the DDA
+     * intersection is still a fraction of a micrometre beyond the step. */
+    private static void faceRounding(){
+        for(boolean xAxis:new boolean[]{true,false}){
+            Run r=DepthChecks.room("###########","#SP.@....E#","#.........#","#.........#",
+                    "#.........#","#.........#","#.........#","#.........#","#.........#","#.........#","###########");
+            Weapon w=DepthChecks.equip(r,PISTOL);
+            Armory a=r.chainMoves.weapons;
+            require(a.hurl(),"Cannot throw");
+            w.x=xAxis?39.75f:18;
+            w.z=xAxis?18:39.75f;
+            w.vx=xAxis?29.99987f:0;
+            w.vz=xAxis?0:29.99987f;
+            w.vy=0;
+            for(int i=0;i<126;i++)a.step();
+            require(w.place()==GROUND && abs(w.y-.24f)<.003f && w.x<40 && w.z<40,
+                    "Weapon climbed wall at "+w.x+", "+w.z+" height "+w.y);
+        }
+    }
+
     public static void verify() {
         pistol();
         knife();
         unarmedAndMelee();
         disarm();
+        simultaneousDrops();
+        interruptedAim();
+        flyby();
+        pistolGrip();
+        dive();
+        brokenSupport();
+        faceRounding();
         System.out.println("Gun ownership, remaining rounds, dry throws, returning to a knife, disarm and melee passed.");
     }
 

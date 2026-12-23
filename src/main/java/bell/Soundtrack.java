@@ -130,9 +130,34 @@ public final class Soundtrack implements Disposable {
             case PICK_GUN,PICK_KNIFE -> .37f;
             case PUNCH,SLASH,TOSS_GUN,TOSS_KNIFE -> .44f;
             case GUARD_FIRE -> .42f;
+            case GUARD_AIM -> .29f;
+            case WHIZ -> .28f;
+            case BASH -> .44f;
+            case FLY_KICK,STOMP -> .40f;
             case DRY -> .38f;
             default -> .52f;
         };
+    }
+
+    private static boolean spatial(Cue.Kind kind){
+        return switch(kind){
+            case HUNT,HURT,STRIKE,IMPACT,BREAK,GUARD_FIRE,GUARD_AIM,WHIZ,BARS -> true;
+            default -> false;
+        };
+    }
+
+    static float gain(Cue cue,Runner p){
+        float volume=gain(cue.kind());
+        if(!spatial(cue.kind()))return volume;
+        float d=(float)hypot(cue.x()-p.x, cue.z()-p.z);
+        return volume*min(1,13/max(1,d));
+    }
+
+    static float pan(Cue cue,Runner p){
+        if(!spatial(cue.kind()))return 0;
+        float dx=cue.x()-p.x,dz=cue.z()-p.z;
+        float d=(float)hypot(dx,dz);
+        return (float)(dx*cos(p.yaw)+dz*sin(p.yaw))*.76f/max(1,d);
     }
 
     public void emit(Cue cue,Session session) {
@@ -142,19 +167,11 @@ public final class Soundtrack implements Disposable {
         String id=effect(cue,session,step);
         if(kind==Cue.Kind.FOOT)step++;
         if(!sounds.containsKey(id)) id=kind==Cue.Kind.FOOT?"foot1":name(0,kind);
-        float vol=gain(kind);
         float pitch=switch(kind) {
-            case FIRE,HIT,IMPACT,BREAK,FOOT,PUNCH,SLASH,GUARD_FIRE -> .94f+random.nextFloat()*.105f;
+            case FIRE,HIT,IMPACT,BREAK,FOOT,PUNCH,SLASH,GUARD_FIRE,WHIZ,BASH -> .94f+random.nextFloat()*.105f;
             default -> 1;
         };
-        float pan=0;
-        if(kind==Cue.Kind.HUNT||kind==Cue.Kind.HURT||kind==Cue.Kind.STRIKE||kind==Cue.Kind.IMPACT||kind==Cue.Kind.BREAK
-                ||kind==Cue.Kind.GUARD_FIRE||kind==Cue.Kind.BARS) {
-            float dx=cue.x()-p.x, dz=cue.z()-p.z, d=(float)hypot(dx,dz);
-            pan=(float)(dx*cos(p.yaw)+dz*sin(p.yaw))*.76f/max(1,d);
-            vol*=min(1,13/max(1,d));
-        }
-        play(id,vol,pitch,pan);
+        play(id,gain(cue,p),pitch,pan(cue,p));
     }
 
     @Override public void dispose() {

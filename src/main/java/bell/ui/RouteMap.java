@@ -26,7 +26,9 @@ final class RouteMap {
     void draw(Session game,Trace old,float l,float t,float w,float h,boolean live,boolean detail,
               Trace selected,int ink) {
         if(source!=game){
-            if(game.bell!=null)chart=new Streets(canvas,game);
+            if(game.bell!=null && game.bell.depth!=null && game.bell.maze.terrain!=null)
+                chart=new WellChart(canvas,game);
+            else if(game.bell!=null)chart=new Streets(canvas,game);
             else if(game.other instanceof Whiteout snow)chart=new ValleyChart(canvas,snow);
             else chart=new HarborChart(canvas,(Breakline)game.other);
             source=game;

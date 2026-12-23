@@ -1,6 +1,7 @@
 package bell;
 
 import bell.game.*;
+import java.util.EnumSet;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import static java.lang.Math.*;
@@ -8,7 +9,7 @@ import static java.lang.Math.*;
 /** Routes for the prison. These pilots only steer and press keys. They cannot
  * set positions, speed, collisions, countdowns, enemy state or score. */
 public final class DepthPilot {
-    private enum Act { RUN, HOOK, FIRE, KICK, SLIDE, LEAP, DASH }
+    private enum Act { RUN, KICK, SLIDE, TOSS, DASH }
     private record Mark(int col,int row,Act action) {
         float x(){return Maze.center(col);}
         float z(){return Maze.center(row);}
@@ -17,21 +18,33 @@ public final class DepthPilot {
         }
     }
     private static Mark go(int x,int z){return new Mark(x,z,Act.RUN);}
-    private static Mark zip(int x,int z){return new Mark(x,z,Act.HOOK);}
     private static Mark dash(int x,int z){return new Mark(x,z,Act.DASH);}
-    private static Mark fire(int x,int z){return new Mark(x,z,Act.FIRE);}
+    private static Mark toss(int x,int z){return new Mark(x,z,Act.TOSS);}
     private static Mark kick(int x,int z){return new Mark(x,z,Act.KICK);}
     private static Mark slide(int x,int z){return new Mark(x,z,Act.SLIDE);}
-    private static Mark leap(int x,int z){return new Mark(x,z,Act.LEAP);}
-    private static Mark[] line(Depth depth) {
-        return switch(depth){
-            case WELL -> new Mark[]{
-                go(8,11),go(8,8),go(4,8),go(4,9),dash(8,9),go(12,9),
+    private static Mark[] line(WellRoute route) {
+        return switch(route){
+            case DROP, KICK, DISARM -> new Mark[]{
+                route==WellRoute.DROP?go(8,11):kick(8,11),go(8,8),
+                route==WellRoute.DISARM?toss(4,8):go(4,8),go(4,9),dash(8,9),go(12,9),
                 go(12,8),go(8,8),dash(8,5),go(8,2)
+            };
+            case STEEL -> new Mark[]{
+                go(7,13),toss(8,11),go(8,8),go(12,8),toss(12,9),go(8,9),dash(4,9),
+                go(4,8),go(8,8),go(8,5),go(8,2)
+            };
+            case FLANK -> new Mark[]{
+                go(9,13),go(9,12),slide(11,12),go(11,9),go(12,9),go(12,8),go(8,8),
+                go(4,8),go(4,9),dash(8,9),go(8,8),go(8,5),go(8,2)
+            };
+            case FISTS -> new Mark[]{
+                go(8,12),slide(11,12),go(11,9),go(12,9),go(12,8),go(8,8),
+                toss(4,8),go(4,9),dash(8,9),go(8,8),go(8,5),go(8,2)
             };
         };
     }
 
+    private final WellRoute route;
     private final Session game;
     private final Runner p;
     private final Run run;
@@ -41,15 +54,20 @@ public final class DepthPilot {
     private boolean used;
     private float rate;
 
-    private DepthPilot(int n) {
+    private DepthPilot(int n,WellRoute route) {
         game=Catalog.start(Session.DEPTHS,n);
         p=game.player;
         run=game.bell;
-        marks=line(run.depth);
+        this.route=route;
+        marks=line(route);
     }
 
     public static Session play(int index,BiConsumer<Session,Commands> before,Consumer<Session> frame) {
-        DepthPilot pilot=new DepthPilot(index);
+        return play(index,WellRoute.DROP,before,frame);
+    }
+
+    public static Session play(int index,WellRoute route,BiConsumer<Session,Commands> before,Consumer<Session> frame) {
+        DepthPilot pilot=new DepthPilot(index,route);
         while(!pilot.game.ended()) {
             pilot.next();
             if(before!=null)before.accept(pilot.game,pilot.c);
@@ -59,15 +77,46 @@ public final class DepthPilot {
         return pilot.game;
     }
 
-    private boolean reached(Mark mark) {
-        if(mark.action==Act.FIRE) {
-            if(run.maze.at(mark.col,mark.row)=='S')
-                return run.taken[run.maze.seals.indexOf(new Maze.Point(mark.col,mark.row))];
-            return run.maze.at(mark.col,mark.row)!='%';
+    /** Record a fresh run and make sure the intended combat line still works. */
+    public static Tape record(WellRoute route) {
+        Tape.Recorder recorder=new Tape.Recorder();
+        var methods=EnumSet.noneOf(Chain.Finish.class);
+        Session game=play(0,route,recorder::capture,s->{
+            Run run=s.bell;
+            ArmoryChecks.conserved(run);
+            Chain.Defeat last=run.chainMoves.last;
+            if(last!=null)methods.add(last.by());
+            s.events.clear();
+        });
+        Run r=game.bell;
+        Armory hand=r.chainMoves.weapons;
+        boolean performed=switch(route) {
+            case DROP -> methods.contains(Chain.Finish.STOMP);
+            case STEEL -> methods.contains(Chain.Finish.CUT) && methods.contains(Chain.Finish.KNIFE);
+            case FLANK -> r.slides>0 && methods.contains(Chain.Finish.HEAD);
+            case KICK -> methods.contains(Chain.Finish.KICK);
+            case FISTS -> r.slides>0 && methods.containsAll(EnumSet.of(Chain.Finish.PUNCH,
+                    Chain.Finish.KNIFE,Chain.Finish.SHOT));
+            case DISARM -> hand.gunThrows>0 && hand.disarms>0 && hand.catches>=2;
+        };
+        Tape tape=recorder.finish(game);
+        if(!performed || r.state!=Run.State.CLEARED || r.hitsTaken!=0 || tape==null)
+            throw new AssertionError(route+" lost its clean finish: "+methods+", damage "+r.hitsTaken);
+        return tape;
+    }
+
+    static void verify() {
+        for(WellRoute route:WellRoute.values()){
+            Tape.Player replay=record(route).player();
+            while(!replay.finished())replay.watch(1./60,null,null);
+            if(!replay.valid() || replay.session().state()!=Run.State.CLEARED)
+                throw new AssertionError(route+" failed in real-time playback");
         }
+    }
+
+    private boolean reached(Mark mark) {
         if(mark.action==Act.KICK && run.chainMoves.kick>0)return true;
-        float reach=mark.action==Act.HOOK?1.8f:1.23f;
-        return p.dist(mark.x(),mark.z())<reach;
+        return p.dist(mark.x(),mark.z())<1.23f;
     }
 
     private static float wrap(float radians){return (float)IEEEremainder(radians,PI*2);}
@@ -85,13 +134,13 @@ public final class DepthPilot {
             throw new AssertionError(run.depth+" at "+(p.x/4-.5f)+","+(p.z/4-.5f)+" towards "+mark+" seals "+run.count);
         float x=mark.x(),z=mark.z(),y=run.maze.deck(new Maze.Point(mark.col,mark.row))+1.62f;
         char tile=run.maze.at(mark.col,mark.row);
-        boolean aim=mark.action==Act.FIRE || mark.action==Act.HOOK || mark.action==Act.KICK;
-        if(mark.action==Act.KICK)for(Shade s:run.shades){
+        boolean aim=mark.action==Act.TOSS || mark.action==Act.KICK;
+        if(aim)for(Shade s:run.shades){
             if(s.spawnX==x && s.spawnZ==z && s.alive()){
                 x=s.x;z=s.z;y=s.eye();break;
             }
         }
-        if(tile=='g')y=Aim.RING_Y;
+        if(tile=='S')y=Aim.SEAL_Y+run.maze.deck(mark.col,mark.row);
         float forward=face(x-p.x,z-p.z);
         float desired=forward;
         float distance=p.dist(x,z);
@@ -108,38 +157,36 @@ public final class DepthPilot {
         double relative=forward-p.yaw;
         c.forward=round((float)cos(relative));
         c.strafe=round((float)sin(relative));
-        c.transform=p.charge>=1 && !p.powered();
-        if(mark.action==Act.HOOK && !used || mark.action==Act.KICK && !used){
+        c.transform=p.charge>=1 && !p.powered() && (route==WellRoute.DROP || run.open());
+        Armory hand=run.chainMoves.weapons;
+        if(mark.action==Act.KICK && !used){
             Aim.Target hook=run.aim(true);
-            if(hook!=null && distance>3 && p.pull<=0 && p.pullCooldown<=0 &&
-                    (mark.action==Act.KICK?hook.type()==Aim.Type.SHADE:mark.matches(hook))){
+            if(hook!=null && hook.type()==Aim.Type.SHADE && distance>3 && p.pull<=0 && p.pullCooldown<=0){
                 c.grapple=true;
                 used=true;
             }
         }
         Aim.Target target=run.aim(false);
-        if(mark.action==Act.FIRE)c.fire=mark.matches(target) || tile=='%' && abs(wrap(forward-p.yaw))<.035f;
-        if(target!=null && target.type()==Aim.Type.SHADE && mark.action!=Act.KICK && p.pull<=0
-                && run.chainMoves.weapons.loaded())c.fire=true;
-        if(index==0 && mark.action==Act.HOOK)c.fire=true;
+        if(mark.action==Act.TOSS && !used && !hand.empty() && mark.matches(target)){
+            c.grapple=true;
+            used=true;
+        }else if(target!=null && target.type()==Aim.Type.SHADE && !aim && p.pull<=0 && hand.loaded())c.fire=true;
+        if(!hand.loaded() && run.chainMoves.closeTarget(p.fx(),p.fy(),p.fz())!=null
+                && p.grounded && route!=WellRoute.DROP)c.fire=true;
         if(mark.action==Act.DASH && p.pull<=0 && p.dashCooldown<=0 && !used &&
                 distance>7 && abs(wrap(forward-p.yaw))<.13f){
             c.dash=true;
             used=true;
         }
-        if(mark.action==Act.LEAP && p.grounded && distance<6 && !used){
-            c.jump=true;
-            used=true;
-        }
-        c.slide=mark.action==Act.SLIDE && distance<6;
+        c.slide=mark.action==Act.SLIDE && distance<7.65f;
     }
 
     public static void main(String[] args) {
         for(int n=0;n<Catalog.COUNTS[Session.DEPTHS];n++){
-            Session s=play(n,null,f->f.events.clear());
+            Session s=play(n,args.length==0?WellRoute.DROP:WellRoute.valueOf(args[0]),null,f->f.events.clear());
             Run r=s.bell;
             Chain b=r.chainMoves;
-            System.out.printf("%s %s %.3f %s | dmg %d KOs %d zip %d dash %d slide %d vault %d kick %d stomp %d blade %d/%d%n",
+            System.out.printf("%s %s %.3f %s | dmg %d KOs %d zip %d dash %d slide %d vault %d kick %d stomp %d throws %d catches %d%n",
                     r.depth,r.state,r.time(),s.grade(r.time()),r.hitsTaken,r.kills,r.grapples,r.dashes,r.slides,
                     b.vaults,b.kicks,b.stomps,b.weapons.throwsMade,b.weapons.catches);
             if(!r.open()||r.state!=Run.State.CLEARED)throw new AssertionError(r.depth);

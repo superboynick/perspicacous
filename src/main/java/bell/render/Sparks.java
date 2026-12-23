@@ -31,6 +31,8 @@ final class Sparks {
             case BREAK -> { color=style==1?0xff6726:0xff391c; amount=32; }
             case SEAL -> { color=style==2?GOLD:MINT; amount=33; }
             case HIT, STRIKE -> { color=0xffb334; amount=12; }
+            case STOMP -> { color=0xffad36; amount=20; }
+            case FLY_KICK -> { color=0x64ebff; amount=16; }
             case PARRY, BOOST, DEMON -> { color=style==0?PURPLE:CYAN; amount=21; }
             case WIN, EXIT -> { color=GOLD; amount=54; }
             default -> { return; }

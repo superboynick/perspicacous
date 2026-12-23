@@ -14,6 +14,7 @@ public final class Apparition {
 
     private InkMesh m;
     private Shade actor;
+    final float[] muzzle=new float[3];
     private float t, charge, attack, stun, hit, gait, phase, tremor;
     private int black, dark, ink, rust, red, hot, paper, bone, gold;
 
@@ -22,7 +23,8 @@ public final class Apparition {
         actor=s;
         // The spawn-dependent offset keeps groups from moving in unison.
         t = time + .037f * s.spawnX + .153f * s.spawnZ;
-        charge = s.windup <= 0 ? 0 : .18f + .82f * clamp(1 - s.windup / (s.hunter ? .32f : .53f));
+        float windup=s.hunter?.32f:s.warden?.42f:.53f;
+        charge = s.windup <= 0 ? 0 : .18f + .82f * clamp(1 - s.windup / windup);
         stun = clamp(s.stun / .42f);
         hit = clamp(s.flash / .115f);
         float since = (s.hunter ? 1.18f : 1.22f) - s.cooldown;
@@ -146,6 +148,7 @@ public final class Apparition {
         if(gun){
             m.scale(1.53f,1.34f,1.35f);
             WeaponArt.pistol(m,actor.weapon);
+            m.point(0,7.8f,-31.3f,muzzle,0);
         }else{
             m.rotateZ(21);
             m.rotateX(-24);

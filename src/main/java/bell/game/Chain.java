@@ -14,12 +14,12 @@ public final class Chain {
     private static final double[] BEAT={4,3.5,3,2.5,2,1.75,1.5,1.25,1.25,1.25};
     private final Run run;
     private final Runner p;
-    private boolean firing,throwing,holdJump;
+    private boolean firing,throwing,holdJump,releaseForGun;
     private int triggerUntil=-1,slowTick=-100,handNumber;
     private Weapon tapped;
     private float tapX,tapY,tapZ;
     boolean liftHook;
-    int slideUntil=-1;
+    int slideUntil=-1,dashThrough=-1;
     public boolean kickTarget;
     public final Armory weapons;
     public final int[] unlocked;
@@ -51,6 +51,7 @@ public final class Chain {
         vault=Runner.decay(vault,STEP);
         opened=Runner.decay(opened,STEP);
         holdJump=input.heldJump;
+        if(!input.fire)releaseForGun=false;
         if(input.fire && !firing && p.gun>0) {
             triggerUntil=run.ticks+8;
             tapped=weapons.hand();
@@ -69,7 +70,15 @@ public final class Chain {
             plunge();
     }
 
+    /** Holding a punch or a dive through a catch is not a trigger pull.
+     * A fresh press can still fire on the tick after picking up a pistol. */
+    void caught() {
+        triggerUntil=-1;
+        releaseForGun=firing && weapons.loaded();
+    }
+
     void trigger(Commands input) {
+        if(releaseForGun && weapons.loaded())return;
         if(throwing || run.ticks<=diveUntil || p.gun>0 || (!input.fire && (run.ticks>triggerUntil || tapped!=weapons.hand())))return;
         triggerUntil=-1;
         float fx=input.fire?p.fx():tapX,fy=input.fire?p.fy():tapY,fz=input.fire?p.fz():tapZ;
@@ -119,7 +128,7 @@ public final class Chain {
         }else {
             swing=bash?Swing.BASH:left?Swing.LEFT:Swing.RIGHT;
             if(bash)bashes++;else punches++;
-            p.gun=bash?.226f:.176f;run.sound(PUNCH);
+            p.gun=bash?.226f:.176f;run.sound(bash?BASH:PUNCH);
         }
         if(victim!=null){
             boolean drive=p.speed>8 && p.vx*fx+p.vz*fz>6;
@@ -223,7 +232,7 @@ public final class Chain {
         boolean hook=p.pull>0 && kickTarget && abs(delta)<2.28f && distance<1.96f;
         if((!drop && !hook) || !run.maze.visible(p.x,p.eyeY(),p.z,s.x,s.eye(),s.z))return false;
         harm(s,4,drop?Finish.STOMP:Finish.KICK);
-        run.cue(PARRY,s.x,s.eye(),s.z);
+        run.cue(drop?STOMP:FLY_KICK,s.x,s.eye(),s.z);
         p.pull=p.pullCooldown=0;
         if(drop) {
             stomps++;
@@ -252,6 +261,7 @@ public final class Chain {
         if(dot<0 && abs(cross)<-dot*.34f) {
             p.vx*=.76f; p.vz*=.76f;
             p.slide=p.dash=0;
+            dashThrough=-1;
             return;
         }
         float angle=max(-radians,min(radians,(float)atan2(cross,dot)));

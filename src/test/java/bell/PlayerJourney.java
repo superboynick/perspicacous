@@ -108,6 +108,38 @@ public final class PlayerJourney extends Cutline {
 
     private void click(float u,float v,int id) { press(u,v,id);release(); }
 
+    private void wellRoutes() {
+        check(wellRoute()==WellRoute.DROP,"Default opening changed");
+        key(Q);
+        check(wellRoute()==WellRoute.FLANK,"Reverse route wrap");
+        click(842,819,NEXT_ROUTE);
+        check(wellRoute()==WellRoute.DROP,"Pointer route wrap");
+        key(E);
+        check(wellRoute()==WellRoute.FISTS && level==0,"Chose another stage");
+        Tape take=GuideRuns.get(mode,level,wellRoute());
+        saveImage("well-selector");
+        click(727,819,DEMO);
+        page(Page.REPLAY);
+        check(viewer.guide && viewer.recording()==take,"Wrong combat recording");
+        key(END);key(R);key(COMMA);key(I);
+        for(int i=0;i<5;i++)key(RIGHT);
+        var gun=viewer.session().bell.chainMoves.weapons.hand();
+        check(gun!=null && gun.pistol() && gun.ammo()==5,"Missing five-round catch");
+        saveImage("well-replay");
+        key(B);page(Page.PRACTICE);
+        var heldGun=activeRun().bell.chainMoves.weapons.hand();
+        check(heldGun!=gun && heldGun.ammo()==5 && waitingForPractice(),"Takeover changed the catch");
+        key(ESCAPE);page(Page.REPLAY);
+        key(V);page(Page.PLAY);
+        check(take.matches(benchmark) && game.bell.chainMoves.weapons.empty(),"Wrong comparison or inherited gun");
+        key(R);
+        check(take.matches(benchmark) && game.time()==0,"Retry lost the alternate route");
+        key(ESCAPE);key(UP);key(ENTER);page(Page.COURSES);
+        check(benchmark==null && scores.time(300)==0,"Guide became a race record");
+        click(493,817,PREV_ROUTE);
+        check(wellRoute()==WellRoute.DROP,"Could not return to the first demonstration");
+    }
+
     private void menuTour() {
         frame();
         page(Page.TITLE_SCREEN);
@@ -119,7 +151,9 @@ public final class PlayerJourney extends Cutline {
         key(M);page(Page.COURSES);
         key(V);page(Page.REPLAY);
         check(viewer.guide && viewer.session().key()==300,"Prison guide");
-        key(ESCAPE);key(ESCAPE);page(Page.TITLE_SCREEN);
+        key(ESCAPE);page(Page.COURSES);
+        wellRoutes();
+        key(ESCAPE);page(Page.TITLE_SCREEN);
         key(ENTER);page(Page.PLAY);
         check(game.key()==300 && game.bell.chainMoves!=null && game.time()==0,"Immediate first floor");
         key(ESCAPE);page(Page.PAUSE);

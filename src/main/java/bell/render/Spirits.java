@@ -11,7 +11,7 @@ import static bell.render.InkMesh.*;
 import static bell.render.Palette.*;
 import static java.lang.Math.*;
 
-/** Dynamic geometry in the six mountain stages. */
+/** Dynamic geometry in the mountain stages and the Well. */
 final class Spirits {
     private final Apparition apparition = new Apparition();
     private InkMesh m;
@@ -37,14 +37,18 @@ final class Spirits {
             m.pop(); m.glow(0); m.mat(PLAIN);
             if (!s.hunter && s.windup>0 && (!s.warden || s.weapon!=null && s.weapon.ammo()>0)) {
                 m.glow(.93f);
-                m.rod(s.x,s.eye(),s.z,s.aimX,s.aimY,s.aimZ,.012f,.017f,3,0xfe3127);
+                if(s.warden)warning(s);
+                else m.rod(s.x,s.eye(),s.z,s.aimX,s.aimY,s.aimZ,.012f,.017f,3,0xfe3127);
                 m.glow(0);
             }
         }
         for (Shade.Bolt b:run.bolts) {
             m.glow(1);
-            m.rod(b.x,b.y,b.z,b.x-b.dx*.065f,b.y-b.dy*.065f,b.z-b.dz*.065f,.18f,.051f,7,RED);
-            m.rod(b.x,b.y-.18f,b.z,b.x,b.y+.18f,b.z,.125f,.125f,6,0xffdb4d);
+            if(run.depth!=null)ember(b);
+            else{
+                m.rod(b.x,b.y,b.z,b.x-b.dx*.065f,b.y-b.dy*.065f,b.z-b.dz*.065f,.18f,.051f,7,RED);
+                m.rod(b.x,b.y-.18f,b.z,b.x,b.y+.18f,b.z,.125f,.125f,6,0xffdb4d);
+            }
             m.glow(0);
         }
         if(run.depth!=null) {
@@ -53,6 +57,42 @@ final class Spirits {
             WeaponArt.items(m,run,time);
         }
         else weather(run.stage);
+    }
+
+    /** Show the guard's committed aim. Clip the sight at cover and keep
+     * it out of the viewer's eye even during a head-on dash. */
+    private void warning(Shade s){
+        float[] tip=apparition.muzzle;
+        float x=tip[0],y=tip[1],z=tip[2];
+        float dx=s.aimX-x,dy=s.aimY-y,dz=s.aimZ-z;
+        float range=(float)sqrt(dx*dx+dy*dy+dz*dz);
+        if(range<.02f)return;
+        dx/=range;dy/=range;dz/=range;
+        float end=ground.cast(x,y,z,dx,dy,dz,range);
+        float a=player.x-x,b=player.eyeY()-y,c=player.z-z;
+        float along=max(0,min(end,a*dx+b*dy+c*dz));
+        a-=along*dx;b-=along*dy;c-=along*dz;
+        if(a*a+b*b+c*c<.64f)end=max(0,along-.86f);
+        if(end>.02f)m.rod(x,y,z,x+dx*end,y+dy*end,z+dz*end,.017f,.009f,4,0xfe3127);
+        float flash=1-min(1,s.windup/.42f);
+        m.rod(x,y,z,x+dx*.13f,y+dy*.13f,z+dz*.13f,.032f+.055f*flash,.017f,6,0xffbd49);
+    }
+
+    /** The nearer end never expands into a solid cone across the screen.
+     * Both this spark and its taper stay on the incoming velocity vector. */
+    private void ember(Shade.Bolt b){
+        float px=b.x-player.x,py=b.y-player.eyeY(),pz=b.z-player.z;
+        float d=(float)sqrt(px*px+py*py+pz*pz);
+        float scale=min(1,d*.245f);
+        if(d<.24f)return;
+        float length=min(.063f,(d-.20f)/19f);
+        float r=.105f*scale;
+        m.rod(b.x,b.y,b.z,b.x-b.dx*length,b.y-b.dy*length,b.z-b.dz*length,r,.008f*scale,5,RED);
+        float tip=.014f*scale;
+        m.rod(b.x,b.y,b.z,b.x+b.dx*tip,b.y+b.dy*tip,b.z+b.dz*tip,r,.008f*scale,6,0xffd440);
+        m.rod(b.x+b.dx*tip,b.y+b.dy*tip,b.z+b.dz*tip,
+                b.x+b.dx*tip*1.28f,b.y+b.dy*tip*1.28f,b.z+b.dz*tip*1.28f,
+                r*.54f,.004f,5,0xfff3be);
     }
 
     private void face(float x,float z) { m.rotateY((float)toDegrees(atan2(player.x-x,player.z-z))); }

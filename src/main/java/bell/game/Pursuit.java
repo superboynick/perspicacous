@@ -66,8 +66,21 @@ final class Pursuit {
                     if(!run.chainMoves.stompedThisTick(b.source))run.cue(PARRY,b.x,b.y,b.z);
                 }else run.damage(b.x-b.dx,b.z-b.dz);
                 run.bolts.remove(i);
+            } else if(run.chainMoves!=null && !b.whistled){
+                flyby(b,ox,oy,oz);
             }
         }
+    }
+
+    /** Sound once when a live projectile passes the ear, after contact
+     * and cover have been tested. No extra hit volume or damage. */
+    private void flyby(Shade.Bolt b,float ox,float oy,float oz) {
+        float dx=b.x-p.x,dy=b.y-p.eyeY(),dz=b.z-p.z;
+        if(dx*dx+dy*dy+dz*dz>1.95f*1.95f)return;
+        if(dx*b.dx+dy*b.dy+dz*b.dz<0)return;
+        if((ox-p.x)*b.dx+(oy-p.eyeY())*b.dy+(oz-p.z)*b.dz>=0)return;
+        b.whistled=true;
+        if(maze.visible(p.x,p.eyeY(),p.z,b.x,b.y,b.z))run.cue(WHIZ,b.x,b.y,b.z);
     }
 
     private boolean clearSight(Shade s) {
@@ -98,6 +111,7 @@ final class Pursuit {
             s.aimY = p.eyeY() - .12f;
             s.aimZ = p.z + p.vz * .24f;
             s.windup = run.chainMoves==null?.53f:.42f;
+            if(run.chainMoves!=null)run.cue(GUARD_AIM,s.x,s.eye(),s.z);
         }
     }
 

@@ -29,6 +29,9 @@ public class Cutline extends ApplicationAdapter {
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
     public static final int WATCH=107, MARATHON=108, DEMO=109, TRAIN_LEG=110, TO_TITLE=111;
+    public static final int PREV_ROUTE=112, NEXT_ROUTE=113;
+    private WellRoute wellRoute=WellRoute.DROP;
+    public WellRoute wellRoute(){return wellRoute;}
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
@@ -361,7 +364,7 @@ public class Cutline extends ApplicationAdapter {
         recorder=new Tape.Recorder();
         previous=scores.best(game.key());
         if(!challenge || rival!=null && rival.tape().key()!=game.key())rival=null;
-        benchmark=rival!=null?rival.best():challenge?GuideRuns.best(mode,level):null;
+        benchmark=rival!=null?rival.best():challenge?GuideRuns.best(mode,level,wellRoute):null;
         record=false;
         noticeTime=0;
         accumulator=0;
@@ -444,7 +447,7 @@ public class Cutline extends ApplicationAdapter {
     public boolean canReplay(){return availableTape()!=null;}
 
     private void replay(boolean guide){
-        Tape tape=guide?GuideRuns.get(mode,level):availableTape();
+        Tape tape=guide?GuideRuns.get(mode,level,wellRoute):availableTape();
         if(tape==null) {
             notify(guide?t("Guide unavailable","示范路线不可用"):t("No recording for this run","这次挑战没有可用的录像"));
             return;
@@ -485,7 +488,7 @@ public class Cutline extends ApplicationAdapter {
                     benchmark!=null?RaceSplits.Reference.GUIDE:RaceSplits.Reference.BEST;
             return new RaceSplits(tape,opponent(),kind);
         }
-        return new RaceSplits(tape,GuideRuns.best(tape.mode(),tape.index()),RaceSplits.Reference.GUIDE);
+        return new RaceSplits(tape,GuideRuns.best(tape.mode(),tape.index(),wellRoute),RaceSplits.Reference.GUIDE);
     }
 
     private void watch(Tape tape,boolean guide,boolean shared){
@@ -495,7 +498,7 @@ public class Cutline extends ApplicationAdapter {
         ReplayViewer.Source source=guide?ReplayViewer.Source.GUIDE:shared?ReplayViewer.Source.RIVAL:
                 page==Page.COURSES?ReplayViewer.Source.BEST:ReplayViewer.Source.LAST;
         Trace route=switch(source){
-            case GUIDE -> GuideRuns.best(tape.mode(),tape.index()).trace();
+            case GUIDE -> GuideRuns.best(tape.mode(),tape.index(),wellRoute).trace();
             case RIVAL -> rival.best().trace();
             case BEST -> scores.best(tape.key()).trace();
             case LAST -> game.trace;
@@ -807,6 +810,10 @@ public class Cutline extends ApplicationAdapter {
         }
         pointAtMenu(x,y,mx,my,click,dt);
         if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay(false);return;}
+        if(page==Page.COURSES && WellRoute.available(mode,level) && (pressed(Q)||pressed(Input.Keys.E))){
+            activate(pressed(Q)?PREV_ROUTE:NEXT_ROUTE);
+            return;
+        }
         if(pressed(V)&&page==Page.COURSES){replay(true);return;}
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
         if(page==Page.RESULTS && pressed(legKey()) && suggestedLeg()!=null){practiceSuggestion();return;}
@@ -869,6 +876,11 @@ public class Cutline extends ApplicationAdapter {
         sound.ui("confirm");
         if(id==BACK) {back();return;}
         if(id==TO_TITLE){titleScreen();return;}
+        if(id==PREV_ROUTE || id==NEXT_ROUTE){
+            if(page==Page.COURSES && WellRoute.available(mode,level))
+                wellRoute=wellRoute.next(id==PREV_ROUTE?-1:1);
+            return;
+        }
         if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}
         if(id==TRAIN_LEG){practiceSuggestion();return;}
         if(id==MARATHON){if(Catalog.COUNTS[mode]>1)screen(Page.CIRCUIT,0);return;}
