@@ -1,0 +1,164 @@
+package bell.game;
+
+import java.util.HashSet;
+import java.util.Set;
+
+import static bell.game.Weapon.Kind.*;
+import static bell.game.Weapon.Place.*;
+import static java.lang.Math.*;
+
+/** Exercise the real 120 Hz weapon and input paths, including failed throws. */
+public final class ArmoryChecks {
+    private ArmoryChecks() {}
+
+    private static void require(boolean ok,String why){
+        if(!ok)throw new AssertionError(why);
+    }
+
+    private static Run lane(String row) {
+        String wall="#".repeat(row.length());
+        Run run=DepthChecks.room(wall,row,wall);
+        run.player.look((float)PI/2,0);
+        return run;
+    }
+
+    /** Each gun has exactly one magazine, even after several changes of hands. */
+    public static void conserved(Run run) {
+        Armory a=run.chainMoves.weapons;
+        Set<Weapon> owned=new HashSet<>();
+        for(Shade s:run.shades)if(s.weapon!=null){
+            Weapon w=s.weapon;
+            require(s.alive() && w.carriedBy(s) && owned.add(w) && a.items.contains(w),"Guard ownership");
+        }
+        if(!a.empty()){
+            require(a.hand().place()==HAND && owned.add(a.hand()) && a.items.contains(a.hand()),"Hand ownership");
+        }
+        int spent=0;
+        for(int i=0;i<a.items.size();i++){
+            Weapon w=a.items.get(i);
+            require(w.id==i && owned.contains(w)==(w.place()==GUARD || w.place()==HAND),"Lost weapon");
+            require(w.ammo()>=0 && w.ammo()<=(w.pistol()?Weapon.CAPACITY:0),"Invalid magazine");
+            require(Float.isFinite(w.x+w.y+w.z+w.vx+w.vy+w.vz),"Invalid motion");
+            if(w.pistol())spent+=Weapon.CAPACITY-w.ammo();
+        }
+        require(spent==a.enemyShots+run.shots,"A shot was free or spent twice");
+    }
+
+    private static void advance(Run r,int ticks,Commands c) {
+        for(int i=0;i<ticks;i++) {
+            r.step(c);
+            conserved(r);
+        }
+    }
+
+    private static void pistol() {
+        for(int shots:new int[]{0,1,4,6}){
+            Run r=lane("#SP.@....E#");
+            Weapon w=DepthChecks.equip(r,PISTOL);
+            Armory a=r.chainMoves.weapons;
+            Commands c=new Commands();
+            c.fire=true;
+            advance(r,shots==6?220:shots*22,c);
+            require(r.shots==shots && w.ammo()==6-shots,"Incorrect shot cost");
+            if(shots==6)require(r.chainMoves.dryAt>120,"No empty trigger feedback");
+            c.grapple=true; // Even both buttons together cannot shoot a thrown gun.
+            advance(r,1,c);
+            require(a.empty() && w.place()==THROWN && r.grapples==0,"Hand-off command conflict");
+            c.clear();
+            advance(r,207,c);
+            require(w.place()==GROUND && w.ammo()==6-shots && a.gunThrows==1,"Lost thrown gun");
+            c.forward=1;
+            advance(r,175,c);
+            require(a.hand()==w && w.ammo()==6-shots && a.catches==2,"Gun refilled on return");
+        }
+    }
+
+    private static void knife() {
+        for(boolean blocked:new boolean[]{false,true}) {
+            Run r=lane(blocked?"#SK.@.#.W.E#":"#SK.@...W.E#");
+            Armory a=r.chainMoves.weapons;
+            Weapon k=DepthChecks.equip(r,KNIFE);
+            Shade enemy=r.shades.get(0);
+            Commands c=new Commands();
+            c.grapple=true;
+            float yaw=r.player.yaw;
+            advance(r,1,c);
+            require(a.empty() && k.place()==THROWN && r.grapples==0,"Throw did not release");
+            advance(r,25,c);
+            require(enemy.alive(),"Knife teleported");
+            advance(r,145,c);
+            require(blocked==enemy.alive() && a.knifeThrows==1 && a.empty(),"Knife hit through wall or missed");
+            require(k.place()==GROUND && k.x<(blocked?24:34) && k.x>18,"Knife did not fall in lane");
+            require(r.player.yaw==yaw,"Throw rotated the camera");
+            if(!blocked)require(r.chainMoves.last.by()==Chain.Finish.KNIFE,"Knife kill attribution");
+            c.forward=1;
+            for(int i=0;i<168 && a.empty();i++)advance(r,1,c);
+            if(!blocked) {
+                // The dislodged pistol reaches this lane first. Throw it while
+                // still running and recover the blade a few steps farther on.
+                require(a.loaded(),"Missed the nearer gun");
+                c.grapple=true;
+                for(int i=0;i<55 && a.hand()!=k;i++)advance(r,1,c);
+            }
+            require(a.hand()==k,"Could not recover the original blade");
+        }
+    }
+
+    private static void unarmedAndMelee() {
+        for(boolean knife:new boolean[]{false,true}){
+            Run r=lane("#SK.@W..E#");
+            Shade s=r.shades.get(0);
+            Weapon gun=s.weapon;
+            Weapon blade=knife?DepthChecks.equip(r,KNIFE):null;
+            r.player.x=s.x-2;
+            Commands c=new Commands();
+            c.fire=true;
+            advance(r,1,c);
+            require(s.alive()!=knife && (knife || s.health==1),"Melee strength");
+            if(!knife)advance(r,22,c);
+            require(!s.alive() && r.kills==1 && r.shots==0,"Melee kill");
+            Chain b=r.chainMoves;
+            require(b.last.by()==(knife?Chain.Finish.CUT:Chain.Finish.PUNCH),"Melee credit");
+            require(b.weapons.hand()==(knife?blade:gun),"Unwanted swap on kill");
+            require(gun.ammo()==6 && s.weapon==null,"Interrupted guard spent a round");
+        }
+        Run drive=lane("#S.@.W.E#");
+        Commands c=new Commands();
+        c.forward=1;
+        advance(drive,60,c);
+        c.fire=true;
+        advance(drive,1,c);
+        require(drive.kills==1 && drive.chainMoves.punches==1,"Running punch");
+    }
+
+    private static void disarm() {
+        Run r=lane("#SP.@..W..E#");
+        Armory a=r.chainMoves.weapons;
+        Shade s=r.shades.get(0);
+        Weapon loot=s.weapon,first=DepthChecks.equip(r,PISTOL);
+        Commands c=new Commands();
+        for(int i=0;i<100 && a.enemyShots==0;i++){
+            c.fire=i==0;
+            if(c.fire)r.player.look(0,.91f);
+            advance(r,1,c);
+            if(c.fire)r.player.look(0,-.91f);
+        }
+        require(a.enemyShots==1 && loot.ammo()==5,"Guard failed to fire");
+        c.grapple=true;
+        advance(r,58,c);
+        require(a.disarms==1 && s.weapon==null && s.alive() && s.stun>0,"Gun did not disarm");
+        require(first!=loot && loot.ammo()==5 && first.ammo()==5,"Merged magazines");
+        advance(r,190,c);
+        require(a.enemyShots==1 && first.available() && loot.available(),"Disarmed guard fired");
+    }
+
+    public static void verify() {
+        pistol();
+        knife();
+        unarmedAndMelee();
+        disarm();
+        System.out.println("Gun ownership, remaining rounds, dry throws, returning to a knife, disarm and melee passed.");
+    }
+
+    public static void main(String[] args){verify();}
+}

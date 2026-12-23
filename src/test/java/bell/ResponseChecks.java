@@ -16,6 +16,7 @@ public final class ResponseChecks {
     private static void dash(int mode,int early,boolean secondary,boolean interrupt) {
         int cooldown=switch(mode) {
             case Session.BELL -> 124;
+            case Session.DEPTHS -> 94;
             case Session.SNOW -> 163;
             default -> 52;
         };

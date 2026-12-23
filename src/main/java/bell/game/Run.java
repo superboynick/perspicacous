@@ -17,6 +17,8 @@ public final class Run {
     public static final float STEP = 1f / HZ;
     public static final float DEMON_TIME = 5.5f;
     public final Stage stage;
+    public final Depth depth;
+    public final Chain chainMoves;
     public final Maze maze;
     public final Runner player;
     public final Navigation nav;
@@ -36,17 +38,31 @@ public final class Run {
 
     public Run(Stage stage) { this(stage, stage.maze()); }
 
-    public Run(Stage stage, Maze maze) {
+    public Run(Depth floor) {
+        this(Stage.values()[floor.ordinal()], floor.maze(), floor);
+    }
+
+    public Run(Stage stage, Maze maze) { this(stage,maze,null); }
+
+    Run(Stage stage, Maze maze, Depth depth) {
+        this.depth=depth;
         this.stage = stage;
         this.maze = maze;
         player = new Runner(maze.start);
+        if(maze.terrain!=null){
+            player.y=maze.deck(maze.start);
+            player.pitch=-.245f;
+            if(depth==Depth.WELL)player.z-=1.2f;
+        }
         taken = new boolean[maze.seals.size()];
         spent = new boolean[maze.tokens.size()];
         for (Point p : maze.watchers) shades.add(new Shade(false, p));
         for (Point p : maze.hunters) shades.add(new Shade(true, p));
+        for(Shade s:shades)s.y=maze.deck(tile(s.x),tile(s.z));
+        chainMoves = depth==null ? null : new Chain(this);
         motion = new Motion(this);
         nav = new Navigation(maze);
-        nav.update(player.x, player.z);
+        nav.update(player.x,player.y,player.z);
         pursuit = new Pursuit(this);
         trace.sample(0, 0, player, true);
     }
@@ -84,12 +100,15 @@ public final class Run {
             changes++;
             sound(DEMON);
         }
+        if(chainMoves!=null)chainMoves.begin(in);
         motion.step(in, STEP);
         in.consumeEdges();
-        if (in.fire && player.gun <= 0) shoot();
+        if (chainMoves!=null) chainMoves.trigger(in);
+        else if(in.fire && player.gun<=0) shoot(player.fx(),player.fy(),player.fz());
         pickups();
-        nav.update(player.x, player.z);
+        nav.update(player.x,player.y,player.z);
         if (state == State.RACING) pursuit.step(STEP);
+        if(chainMoves!=null)chainMoves.weapons.collect();
         trace.sample(ticks, (float) time(), player, ended());
     }
 
@@ -111,20 +130,20 @@ public final class Run {
         for (int i = 0; i < taken.length; i++) {
             Point seal = maze.seals.get(i);
             if (!taken[i] && seal.dist2(p.x, p.z) < sq(p.powered() ? 2.75f : 1.67f)
-                    && (p.y < 2.5f || p.powered())
-                    && maze.visible(p.x, p.eyeY(), p.z, seal.x(), Aim.SEAL_Y, seal.z())) take(i);
+                    && (abs(p.y-maze.deck(seal)) < 2.5f || p.powered())
+                    && maze.visible(p.x, p.eyeY(), p.z, seal.x(), maze.deck(seal)+Aim.SEAL_Y, seal.z())) take(i);
         }
         for (int i = 0; i < spent.length; i++) {
             Point token = maze.tokens.get(i);
-            if (!spent[i] && token.dist2(p.x, p.z) < sq(1.6f) && p.y < 2) {
+            if (!spent[i] && token.dist2(p.x, p.z) < sq(1.6f) && abs(p.y-maze.deck(token)) < 2) {
                 spent[i] = true;
                 p.dashCooldown = 0;
                 p.overdrive = 1;
                 score(.28f);
-                cue(BOOST, token.x(), 1.1f, token.z());
+                cue(BOOST, token.x(), maze.deck(token)+1.1f, token.z());
             }
         }
-        if (maze.exit.dist2(p.x, p.z) < sq(1.95f) && p.y < 3.9f) {
+        if (maze.exit.dist2(p.x, p.z) < sq(1.95f) && abs(p.y-maze.deck(maze.exit)) < (maze.terrain==null?3.9f:2.35f)) {
             if (open()) {
                 state = State.CLEARED;
                 sound(WIN);
@@ -135,10 +154,11 @@ public final class Run {
         }
     }
 
-    private void take(int id) {
+    void take(int id) {
         if (taken[id]) return;
         taken[id] = true;
         count++;
+        if(chainMoves!=null)chainMoves.unlock(count);
         Point seal = maze.seals.get(id);
         trace.splits.add(new Trace.Split(id, (float) time(), seal.x(), seal.z()));
         splitTimer = 1.6f;
@@ -147,29 +167,39 @@ public final class Run {
         player.hit = .14f;
         player.hearts = min(3, player.hearts + 1);
         score(.50f);
-        cue(SEAL, seal.x(), Aim.SEAL_Y, seal.z());
-        if (open()) cue(EXIT, maze.exit.x(), 2, maze.exit.z());
+        cue(SEAL, seal.x(), maze.deck(seal)+Aim.SEAL_Y, seal.z());
+        if (open()) cue(EXIT, maze.exit.x(), maze.deck(maze.exit)+2, maze.exit.z());
     }
 
     public void breakGate(int col, int row) {
-        if (maze.breakGate(col, row)) cue(BREAK, center(col), 1.4f, center(row));
+        if (maze.breakGate(col, row)) cue(BREAK, center(col), maze.deck(col,row)+1.4f, center(row));
     }
 
-    private void shoot() {
+    void shoot(float fx, float fy, float fz) {
         Runner p = player;
         shots++;
         p.gun = p.powered() ? .113f : .182f;
         sound(FIRE);
-        Aim.Target target = aim(false);
+        Aim.Target target = Aim.pick(this,false,fx,fy,fz);
+        if(chainMoves!=null)chainMoves.muzzle(fx,fy,fz,target);
         if (target != null) {
             if (target.type() == Aim.Type.SEAL) take(target.id());
-            else strike(shades.get(target.id()), p.powered() ? 4 : 1);
+            else {
+                Shade victim=shades.get(target.id());
+                if(chainMoves==null)strike(victim,p.powered()?4:1);
+                else {
+                    float dx=victim.x-p.x,dy=victim.eye()-p.eyeY(),dz=victim.z-p.z;
+                    float along=fx*dx+fy*dy+fz*dz;
+                    boolean head=along>0 && dx*dx+dy*dy+dz*dz-along*along<.16f;
+                    chainMoves.harm(victim,p.powered() || head?4:1,head?Chain.Finish.HEAD:Chain.Finish.SHOT);
+                }
+            }
         } else {
-            float fx = p.fx(), fy = p.fy(), fz = p.fz();
             float d = maze.cast(p.x, p.eyeY(), p.z, fx, fy, fz, 60);
             float x = p.x + (d + .015f) * fx, z = p.z + (d + .015f) * fz;
             float y = p.eyeY() + d * fy;
-            if (maze.at(x, z) == '%' && y >= 0 && y <= 2.81f) {
+            float base=maze.deck(tile(x),tile(z));
+            if (maze.at(x, z) == '%' && y>=base && y<=base+2.81f) {
                 breakGate(tile(x), tile(z));
                 p.hit = .11f;
             } else if (d < 55) cue(IMPACT, x - fx * .07f, y - fy * .07f, z - fz * .07f);
@@ -188,7 +218,7 @@ public final class Run {
             kills++;
             score(s.hunter ? .50f : .34f);
             player.dashCooldown = 0;
-            cue(BREAK, s.x, s.eye(), s.z);
+            cue(chainMoves==null?BREAK:SLAY, s.x, s.eye(), s.z);
         } else cue(HIT, s.x, s.eye(), s.z);
     }
 

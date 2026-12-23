@@ -8,6 +8,11 @@ public record Palette(int sky, int horizon, int sun, int fog, int shade, int pav
     public static final int DARK=0x161523, INK=0x100f1c, BLACK=0x0b0a18, PAPER=0xffedce, IVORY=0xfff7df,
             RED=0xef3926, FIRE=0xff6240, GOLD=0xffb633, MINT=0x41ffe3, CYAN=0x3becff, PURPLE=0xbc68ee;
 
+    public static Palette dungeon(Stage stage) {
+        return new Palette(0x15122a,0x351a2c,0xff6a0c,0x431e38,0x35366a,0x837d8c,0x797c99,0x4e2632,
+            0x9a1c1b,0x21142a,0x249ab2,0xff5620,0x67f4ff,0x828096);
+    }
+
     public static Palette of(Stage stage) {
         return switch (stage) {
             case THRESHOLD -> new Palette(0xff9a60,0xffe2a9,0xff5326,0xfbb794,0x564263,0xd09c75,0xffdcaa,0x75353a,

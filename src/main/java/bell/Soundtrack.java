@@ -46,7 +46,7 @@ public final class Soundtrack implements Disposable {
 
     private static String prefix(int mode) { return mode==1 ? "snow_" : mode==2 ? "port_":""; }
     static String name(int mode, Cue.Kind kind) {
-        return mode==0 && kind==Cue.Kind.BREAK ? "shatter" : prefix(mode)+kind.name().toLowerCase(Locale.ROOT);
+        return Session.bellMode(mode) && kind==Cue.Kind.BREAK ? "shatter" : prefix(mode)+kind.name().toLowerCase(Locale.ROOT);
     }
 
     private void load(String id) {
@@ -125,6 +125,12 @@ public final class Soundtrack implements Disposable {
             case SEAL,CHARGED,EXIT -> .47f;
             case WIN -> .60f;
             case HUNT,STRIKE -> .41f;
+            case BARS -> .23f;
+            case SLAY -> .53f;
+            case PICK_GUN,PICK_KNIFE -> .37f;
+            case PUNCH,SLASH,TOSS_GUN,TOSS_KNIFE -> .44f;
+            case GUARD_FIRE -> .42f;
+            case DRY -> .38f;
             default -> .52f;
         };
     }
@@ -138,11 +144,12 @@ public final class Soundtrack implements Disposable {
         if(!sounds.containsKey(id)) id=kind==Cue.Kind.FOOT?"foot1":name(0,kind);
         float vol=gain(kind);
         float pitch=switch(kind) {
-            case FIRE,HIT,IMPACT,BREAK,FOOT -> .94f+random.nextFloat()*.105f;
+            case FIRE,HIT,IMPACT,BREAK,FOOT,PUNCH,SLASH,GUARD_FIRE -> .94f+random.nextFloat()*.105f;
             default -> 1;
         };
         float pan=0;
-        if(kind==Cue.Kind.HUNT||kind==Cue.Kind.HURT||kind==Cue.Kind.STRIKE||kind==Cue.Kind.IMPACT||kind==Cue.Kind.BREAK) {
+        if(kind==Cue.Kind.HUNT||kind==Cue.Kind.HURT||kind==Cue.Kind.STRIKE||kind==Cue.Kind.IMPACT||kind==Cue.Kind.BREAK
+                ||kind==Cue.Kind.GUARD_FIRE||kind==Cue.Kind.BARS) {
             float dx=cue.x()-p.x, dz=cue.z()-p.z, d=(float)hypot(dx,dz);
             pan=(float)(dx*cos(p.yaw)+dz*sin(p.yaw))*.76f/max(1,d);
             vol*=min(1,13/max(1,d));

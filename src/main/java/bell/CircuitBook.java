@@ -63,7 +63,7 @@ public final class CircuitBook {
         return true;
     }
 
-    private Path file(int mode){return folder.resolve("circuit-"+mode+".bin");}
+    private Path file(int mode){return folder.resolve(Catalog.circuitName(mode)+".bin");}
 
     private boolean write(int mode,Result run) {
         Path temp=null;

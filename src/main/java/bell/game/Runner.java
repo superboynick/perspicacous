@@ -8,6 +8,7 @@ public final class Runner {
     public static final float GRAVITY = 31f, SPEED = 10f;
     public float x, y, z, vx, vy, vz, yaw, pitch;
     public float eye = EYE, stride, travel, speed, bank, landing;
+    public float landSpeed;
     public boolean grounded = true, low;
     public float jumpBuffer, coyote, slide, slideCooldown, dash, dashCooldown;
     /** Duration of the current Last Bell cooldown, even across a transformation. */

@@ -309,6 +309,29 @@ public final class Tape {
             playTo(min(head + deltaSeconds, tape.duration), false, beforeTick,afterTick);
         }
 
+        /** Watch at the live presentation rate. Seeking, split timestamps
+         * and direct advance() are all expressed in unscaled race seconds.
+         * Charge a recorded stall once, even if it was next to a kill. */
+        public void watch(double elapsed,Consumer<Session> beforeTick,Consumer<Session> afterTick) {
+            if(session.mode!=Session.DEPTHS){advance(elapsed,beforeTick,afterTick);return;}
+            if(!(elapsed>0) || finished())return;
+            session.events.clear();
+            while(elapsed>0 && !finished()){
+                double gap=max(0,nextTime-1.0/Run.HZ-head);
+                double wait=min(elapsed,gap);
+                head+=wait;
+                elapsed-=wait;
+                if(elapsed<=0)return;
+                double cost=session.tickCost();
+                double needed=(nextTime-head)*cost;
+                if(elapsed+1e-10<needed){head+=elapsed/cost;return;}
+                elapsed-=needed;
+                if(beforeTick!=null)beforeTick.accept(session);
+                if(step() && afterTick!=null)afterTick.accept(session);
+                session.events.clear();
+            }
+        }
+
         /** Seek silently. Backward seeks can replace the session, so read session() again. */
         public void seek(double seconds) {
             if (Double.isNaN(seconds) || !valid) return;
@@ -332,7 +355,7 @@ public final class Tape {
         }
     }
 
-    public static Path path(Path home, int key) { return home.resolve("replays").resolve("race-" + key + ".ctape"); }
+    public static Path path(Path home, int key) { return home.resolve("replays").resolve(Catalog.recordName(key) + ".ctape"); }
 
     private static int checksum(byte[] bytes, int length) {
         CRC32 crc = new CRC32();
@@ -359,7 +382,7 @@ public final class Tape {
         Path target = path(home, key), temporary = null;
         try {
             Files.createDirectories(target.getParent());
-            temporary = Files.createTempFile(target.getParent(), "race-" + key + "-", ".tmp");
+            temporary = Files.createTempFile(target.getParent(), Catalog.recordName(key) + "-", ".tmp");
             Files.write(temporary, encoded());
             try { Files.move(temporary, target, ATOMIC_MOVE, REPLACE_EXISTING); }
             catch (AtomicMoveNotSupportedException ignored) { Files.move(temporary, target, REPLACE_EXISTING); }

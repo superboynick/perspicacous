@@ -275,7 +275,7 @@ public final class Endurance extends Cutline {
             options.guide=(lap+course)%3!=0;
         }
         mode=world;
-        screen(Page.HOME,world);
+        screen(world==Session.DEPTHS?Page.TITLE_SCREEN:Page.HOME,world==Session.DEPTHS?0:world);
         frame(0);
         selectCampaign(world);
         frame(0);
@@ -379,7 +379,7 @@ public final class Endurance extends Cutline {
                 if(!test.finished)throw new IllegalStateException("Unexpected exit");
             } finally {
                 for(int mode=0;mode<Catalog.MODES;mode++)for(int i=0;i<Catalog.COUNTS[mode];i++)
-                    Files.deleteIfExists(home.resolve("times/race-"+(mode*100+i)+".bin"));
+                    Files.deleteIfExists(home.resolve("times/"+Catalog.recordName(mode*100+i)+".bin"));
                 Files.deleteIfExists(home.resolve("times"));
                 Files.deleteIfExists(home.resolve("settings.properties"));
                 Files.deleteIfExists(home.resolve(ScoreLock.FILE));

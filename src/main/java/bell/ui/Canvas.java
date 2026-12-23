@@ -31,7 +31,7 @@ public final class Canvas implements Disposable {
     private final PixmapPacker atlas=new PixmapPacker(2048,2048,Pixmap.Format.RGBA8888,3,false);
     private final Texture white, speckle;
     private final float whiteU,whiteV;
-    private final Texture[] art=new Texture[3];
+    private final Texture[] art=new Texture[Catalog.MODES];
     private final BitmapFont[] fonts=new BitmapFont[Face.values().length];
     private float scale;
     public float left,right,top,bottom,span,height;
@@ -64,7 +64,7 @@ public final class Canvas implements Disposable {
         fonts[1]=font("BarlowCondensed-BoldItalic",78,latin,atlas);
         fonts[2]=font("SpaceMono-Bold",102,latin,atlas);
         fonts[3]=font("NotoSansSC",64,Gdx.files.internal("fonts/glyphs.txt").readString("UTF-8"),atlas);
-        fonts[4]=font("NotoSansSC",144," 暂停操作指南设置退出游戏？过关失手",null);
+        fonts[4]=font("NotoSansSC",144," 暂停操作指南设置退出游戏？过关失手终钟地牢钟狱",null);
         white=solid.page.getTexture();
         resize();
     }

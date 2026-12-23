@@ -110,8 +110,23 @@ public final class PlayerJourney extends Cutline {
 
     private void menuTour() {
         frame();
-        page(Page.HOME);
-        check(mode==Session.BELL && choice==mode && options.sensitivity==33,"New profile default");
+        page(Page.TITLE_SCREEN);
+        check(mode==Session.DEPTHS && choice==0 && options.sensitivity==100,"New profile default");
+        key(F1); page(Page.HELP); key(ESCAPE); page(Page.TITLE_SCREEN);
+        key(O); page(Page.SETTINGS); key(ESCAPE); page(Page.TITLE_SCREEN);
+        key(NUM_1); page(Page.COURSES);
+        check(mode==Session.DEPTHS && choice==0,"Prison course list");
+        key(M);page(Page.COURSES);
+        key(V);page(Page.REPLAY);
+        check(viewer.guide && viewer.session().key()==300,"Prison guide");
+        key(ESCAPE);key(ESCAPE);page(Page.TITLE_SCREEN);
+        key(ENTER);page(Page.PLAY);
+        check(game.key()==300 && game.bell.chainMoves!=null && game.time()==0,"Immediate first floor");
+        key(ESCAPE);page(Page.PAUSE);
+        key(UP);key(ENTER);page(Page.COURSES);key(ESCAPE);page(Page.TITLE_SCREEN);
+        key(ESCAPE);page(Page.QUIT);key(BACKSPACE);page(Page.TITLE_SCREEN);
+        key(TAB);page(Page.HOME);
+        check(mode==Session.BELL && choice==mode,"Archive");
         key(RIGHT);
         check(mode==Session.SNOW && choice==mode,"Home navigation");
         click(1364,58,LANGUAGE);
@@ -136,10 +151,10 @@ public final class PlayerJourney extends Cutline {
         click(600,612,0);
         page(Page.HOME);
         key(ESCAPE);
-        page(Page.QUIT);
-        key(BACKSPACE);
+        page(Page.TITLE_SCREEN);
+        key(TAB);
         page(Page.HOME);
-        for(int m=0;m<Catalog.MODES;m++){
+        for(int m=0;m<Session.DEPTHS;m++){
             pointer(330+477*m,451);
             frame();
             check(hover==m && mode==m,"World hover");
@@ -147,7 +162,7 @@ public final class PlayerJourney extends Cutline {
             page(Page.COURSES);
             check(mode==m,"World selected");
             click(461,42,NEXT);
-            check(mode==(m+1)%3,"World cycle");
+            check(mode==(m+1)%Catalog.MODES,"World cycle");
             click(241,42,PREVIOUS);
             check(mode==m,"World restored");
             click(1194,43,MANUAL);
@@ -492,6 +507,8 @@ public final class PlayerJourney extends Cutline {
         check(game.time()==0,"Pause ignored custom retry");
         key(P);key(UP);key(ENTER);
         page(Page.COURSES);
+        key(LEFT);
+        check(mode==Session.DEPTHS,"Course wrap skipped the prison");
         key(LEFT);key(NUM_1);
         page(Page.PLAY);
         frame();
@@ -1139,7 +1156,9 @@ public final class PlayerJourney extends Cutline {
             check(viewer.tickNumber()==size-1 && !viewer.session().ended(),"Back from finish");
             key(PERIOD);
             check(viewer.tickNumber()==size && viewer.session().ended() && viewer.valid(),"Finish after rewind");
-            key(ESCAPE);key(ESCAPE);page(Page.HOME);
+            key(ESCAPE);key(ESCAPE);
+            if(world==Session.DEPTHS){page(Page.TITLE_SCREEN); key(TAB);}
+            page(Page.HOME);
         }
         check(count==scores.finished(),"Input viewer changed scores");
     }
@@ -1315,7 +1334,7 @@ public final class PlayerJourney extends Cutline {
             if(!run.complete)throw new AssertionError("Player journey exited early");
         } finally {
             for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<Catalog.COUNTS[m];i++)
-                Files.deleteIfExists(profile.resolve("times/race-"+(m*100+i)+".bin"));
+                Files.deleteIfExists(profile.resolve("times/"+Catalog.recordName(m*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(Tape.path(profile,103));
             Files.deleteIfExists(Tape.path(profile,200));

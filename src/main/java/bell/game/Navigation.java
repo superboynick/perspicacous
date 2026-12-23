@@ -11,15 +11,19 @@ import static java.lang.Math.*;
  */
 public final class Navigation {
     private final int[] parent, dist, queue;
-    private final int width, depth;
+    private final int width, depth,area;
+    private final boolean reverse;
     private final Maze maze;
     private int origin = -1, revision = -1;
 
-    public Navigation(Maze maze) {
+    public Navigation(Maze maze) { this(maze,false); }
+    Navigation(Maze maze,boolean reverse) {
         this.maze = maze;
+        this.reverse=reverse;
         width = maze.width;
         depth = maze.depth;
-        parent = new int[width * depth];
+        area=width*depth;
+        parent = new int[maze.terrain==null?area:area*2];
         dist = new int[parent.length];
         queue = new int[parent.length];
     }
@@ -30,8 +34,10 @@ public final class Navigation {
         dist[next] = dist[previous] + 1;
     }
 
-    public void update(float x, float z) {
-        int col = tile(x), row = tile(z), start = row * width + col;
+    public void update(float x, float z) { update(x,maze.deck(tile(x),tile(z)),z); }
+
+    public void update(float x,float y,float z) {
+        int start=index(x,y,z);
         if (origin == start && revision == maze.revision) return;
         origin = start;
         revision = maze.revision;
@@ -43,6 +49,10 @@ public final class Navigation {
         int tail = 1;
         for (int head = 0; head < tail; head++) {
             int p = queue[head];
+            if(maze.terrain!=null) {
+                tail=flood(p,tail);
+                continue;
+            }
             for (int side = 0; side < 4; side++) {
                 int n = p + (side == 0 ? -width : side == 1 ? 1 : side == 2 ? width : -1);
                 if (n < 0 || n >= width * depth || parent[n] != -1) continue;
@@ -53,7 +63,38 @@ public final class Navigation {
         }
     }
 
+    // The first layer contains landings, stairs and the upper face of a
+    // bridge. Only a bridge can also have a lower node at the same (x,z).
+    private int flood(int p,int tail) {
+        int x=p%width, z=row(p);
+        for(int side=0;side<4;side++) {
+            int nx=x+(side==1?1:side==3?-1:0),nz=z+(side==0?-1:side==2?1:0);
+            if(!walkable(maze.at(nx,nz)))continue;
+            int count=maze.terrain.bridge(nx,nz)?2:1;
+            for(int layer=0;layer<count;layer++){
+                int n=nx+nz*width+layer*area;
+                if(parent[n]>=0)continue;
+                float edgeX=(center(x)+center(nx))*.5f,edgeZ=(center(z)+center(nz))*.5f;
+                int from=reverse?n:p, to=reverse?p:n;
+                float high=height(from,edgeX,edgeZ),low=height(to,edgeX,edgeZ);
+                if(low>high+Terrain.STEP_UP || (to>=area && high>Terrain.UNDER-1.82f))continue;
+                if(from>=area && low>0)continue;
+                push(n,p,tail++);
+            }
+        }
+        return tail;
+    }
+
+    private float height(int i,float x,float z) {
+        return i>=area?0:maze.terrain.topAt(i%width,row(i),x,z);
+    }
+
+    public int row(int cell){return (cell%area)/width;}
     public int index(float x, float z) { return tile(z) * width + tile(x); }
+    public int index(float x,float y,float z) {
+        int i=index(x,z);
+        return maze.terrain!=null && y<Terrain.DECK-.003f && maze.terrain.bridge(tile(x),tile(z)) ? i+area:i;
+    }
     public int next(int cell) { return cell < 0 || cell >= parent.length ? -1 : parent[cell]; }
     public int steps(Point p) { return dist[p.row() * width + p.col()]; }
 
@@ -74,6 +115,7 @@ public final class Navigation {
 
     /** Height of the HUD marker above a landing or the edge of a raised walkway. */
     public float hintY(int cell) {
+        if(maze.terrain!=null)return height(cell,center(cell%width),center(row(cell)))+.71f;
         char start = maze.at(origin % width, origin / width);
         float floor = top(maze.at(cell % width, cell / width));
         if (start == '^' && floor > 0) return floor + 1.2f;
@@ -154,6 +196,18 @@ public final class Navigation {
      * the route. On a platform the ledge itself can hide the ground below. */
     public int hint(Point p, Runner runner) {
         int n = p.row() * width + p.col();
+        if(maze.terrain!=null) {
+            if(dist[n]==Integer.MAX_VALUE)return -1;
+            while(dist[n]>3)n=next(n);
+            while(n>=0 && n!=origin) {
+                int prev=next(n);
+                if(prev==origin)return n;
+                if((n%width==origin%width || row(n)==row(origin))
+                    && maze.visible(runner.x,runner.eyeY(),runner.z,center(n%width),hintY(n),center(row(n))))return n;
+                n=prev;
+            }
+            return n;
+        }
         while (n >= 0 && dist[n] > 4) n = next(n);
         int fallback = -1;
         while (n >= 0 && n != origin) {

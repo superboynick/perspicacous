@@ -107,6 +107,7 @@ public class Workshop extends Cutline {
         race=new WorkshopRace(settings);
         maps=new WorkshopMaps(root);
         slot=maps.slot();
+        page=Page.HOME;
         mode=Session.BELL;
         level=0;
     }

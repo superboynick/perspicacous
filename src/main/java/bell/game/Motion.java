@@ -29,10 +29,15 @@ final class Motion {
         float dx = forward * s + side * c;
         float dz = -forward * c + side * s;
         boolean roof = maze.lowRoof(p.x, p.z, RADIUS);
+        Terrain terrain=maze.terrain;
+        boolean prison=run.chainMoves!=null;
         if (p.grounded) p.coyote = .1f;
         if (input.jump) p.jumpBuffer = .12f;
 
-        if (input.slide && !p.lastSlide && p.grounded && p.slideCooldown <= 0 && p.dash <= 0) {
+        boolean slideTap=input.slide && !p.lastSlide;
+        if(prison && slideTap)run.chainMoves.slideUntil=run.ticks+10;
+        if ((prison?run.ticks<=run.chainMoves.slideUntil:slideTap) && p.grounded && p.slideCooldown <= 0 && p.dash <= 0) {
+            if(prison)run.chainMoves.slideUntil=-1;
             p.slide = .44f;
             p.slideCooldown = .66f;
             p.vx = (norm > 0 ? dx : s) * 15.8f;
@@ -55,7 +60,7 @@ final class Motion {
         if (input.dash && p.dashCooldown <= 0) {
             p.slide = p.pull = 0;
             p.dash = .176f;
-            p.dashPeriod = p.powered() ? .35f : 1.03f;
+            p.dashPeriod = p.powered() ? .35f : run.chainMoves==null ? 1.03f : .78f;
             p.dashCooldown = p.dashPeriod;
             p.vx = (norm > 0 ? dx : s) * 29f;
             p.vz = (norm > 0 ? dz : -c) * 29f;
@@ -67,6 +72,7 @@ final class Motion {
         if (input.grapple && p.pullCooldown <= 0) {
             Aim.Target target = run.aim(true);
             if (target != null) {
+                if(run.chainMoves!=null)run.chainMoves.hook(target);
                 p.pullX = target.x();
                 p.pullZ = target.z();
                 p.pullY = target.y();
@@ -79,11 +85,21 @@ final class Motion {
             }
         }
 
+        if(prison && norm>0) {
+            if(p.dash>0)run.chainMoves.steer(dx,dz,8.8f*dt);
+            else if(p.slide>0)run.chainMoves.steer(dx,dz,6.2f*dt);
+            else run.chainMoves.vault(dx,dz);
+        }
         if (p.pull > 0) {
             pull();
         } else if (p.dash <= 0) {
             float goal = p.powered() ? 14.7f : p.overdrive > 0 ? 12.8f : SPEED;
             float rate = p.grounded ? (norm == 0 ? 96 : 108) : (norm == 0 ? 14 : 44);
+            if (prison) {
+                goal = p.powered() ? 16 : p.overdrive>0 ? 14.25f : 11.75f;
+                rate = p.grounded ? (norm==0 ? 188 : 184) : (norm==0 ? 25 : 86);
+                if (norm>0 && p.grounded && dx*p.vx+dz*p.vz<0) rate=235;
+            }
             if (p.low) goal = 6.4f;
             if (p.slide > 0) {
                 goal = 12.3f;
@@ -101,6 +117,11 @@ final class Motion {
         float startX = p.x, startZ = p.z;
         move(p.vx * dt, true);
         move(p.vz * dt, false);
+        if(prison && (p.dash>0 || p.slide>0) && p.vx*p.vx+p.vz*p.vz<1f) {
+            // A head-on impact releases movement next tick. Glancing impacts
+            // retain the tangential impulse, including a curved dash.
+            p.dash=p.slide=0;
+        }
         float distance = p.dist(startX, startZ);
         if (p.pull > 0 && distance < .002f && abs(p.vy) < .05f) p.pull = 0;
         p.speed = distance / dt;
@@ -108,7 +129,9 @@ final class Motion {
         p.stride += distance * 1.36f;
         p.bank = approach(p.bank, side, dt * 8);
 
-        float floor = maze.floorAt(p.x, p.z, RADIUS);
+        float floor = maze.floorAt(p.x,p.z,RADIUS,p.y);
+        float ceiling = terrain==null?Float.POSITIVE_INFINITY:terrain.roof(p.x,p.z,RADIUS,p.y);
+        if(terrain!=null && p.grounded && p.vy<=0 && abs(floor-p.y)<=Terrain.STEP_UP)p.y=floor;
         roof = maze.lowRoof(p.x, p.z, RADIUS);
         if (p.pull <= 0 && p.dash <= 0) p.vy -= GRAVITY * dt;
         p.y += p.vy * dt;
@@ -119,9 +142,14 @@ final class Motion {
                 p.vy = min(0, p.vy);
             }
         }
+        if (prison && p.y>min(ceiling,8.24f)-p.height()) {
+            p.y=min(ceiling,8.24f)-p.height();
+            p.vy=min(0,p.vy);
+        }
         if (p.y <= floor + .001f && p.vy <= 0) {
             if (!p.grounded && p.vy < -5) {
-                p.landing = .19f;
+                p.landSpeed=-p.vy;
+                p.landing = prison?.145f:.19f;
                 run.sound(LAND);
             }
             p.y = floor;
@@ -152,6 +180,12 @@ final class Motion {
         float dx = p.pullX - p.x, dz = p.pullZ - p.z;
         boolean high = p.pullY > 2.7f;
         float dy = high ? p.pullY - .55f - p.y : -p.y * .65f;
+        if(run.chainMoves!=null && run.chainMoves.liftHook) {
+            // Climb a low lip under tension. Each tick still passes through
+            // the normal floor and ceiling tests, even at point blank range.
+            float rise=(1.48f-p.y)*max(1f,p.dist(p.pullX,p.pullZ)/2.8f);
+            dy=max(dy,rise);
+        }
         float d = (float)sqrt(dx * dx + dy * dy + dz * dz);
         if (d < 1.06f || (!high && p.dist(p.pullX, p.pullZ) < 1.05f)) {
             p.pull = 0;
@@ -170,7 +204,9 @@ final class Motion {
     private boolean clear(float x, float z) {
         if (x < CELL + RADIUS || z < CELL + RADIUS
                 || x > (maze.width - 1) * CELL - RADIUS || z > (maze.depth - 1) * CELL - RADIUS) return false;
-        if (maze.floorAt(x, z, RADIUS) > p.y + .003f) return false;
+        float step=maze.terrain!=null && p.grounded ? Terrain.STEP_UP:.003f;
+        if(maze.floorAt(x,z,RADIUS,p.y)>p.y+step)return false;
+        if(maze.terrain!=null && p.y+p.height()>maze.terrain.roof(x,z,RADIUS,p.y)+.002f)return false;
         return p.y + p.height() <= CEILING || !maze.lowRoof(x, z, RADIUS);
     }
 

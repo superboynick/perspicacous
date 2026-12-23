@@ -13,11 +13,13 @@ public final class Apparition {
     private static final int PAPER = 0xffeccc, BONE = 0xe1bea0, GOLD = 0xffb340;
 
     private InkMesh m;
+    private Shade actor;
     private float t, charge, attack, stun, hit, gait, phase, tremor;
     private int black, dark, ink, rust, red, hot, paper, bone, gold;
 
     public void draw(InkMesh mesh, Shade s, float time) {
         m = mesh;
+        actor=s;
         // The spawn-dependent offset keeps groups from moving in unison.
         t = time + .037f * s.spawnX + .153f * s.spawnZ;
         charge = s.windup <= 0 ? 0 : .18f + .82f * clamp(1 - s.windup / (s.hunter ? .32f : .53f));
@@ -42,8 +44,16 @@ public final class Apparition {
 
         m.push();
         m.translate(0, s.eye(), 0);
-        m.scale(.01f, .01f, .01f);
-        if (s.hunter) hunter(s.health);
+        m.scale(.01f, s.warden && !s.hunter?.011f:.01f, .01f);
+        if(s.warden){
+            gait=s.hunter || s.weapon==null || s.weapon.ammo()==0?gait:0;
+            if(!s.hunter) {
+                dark=lit(0x682332);ink=lit(0xc23127);
+                rust=lit(0xef3218);red=lit(0xff4a1c);
+            }
+            m.glow(.31f);
+        }
+        if (s.hunter || s.warden) hunter(s.health);
         else sentry();
         m.pop();
         m.glow(0);
@@ -79,7 +89,8 @@ public final class Apparition {
             m.tri(33,-22,35, 47,-7,26, 55,8,35, black);
             m.tri(31,-7,15, 47,-19,20, 54,-2,41, dark);
             m.tri(31,-9,14, 46,-17,18, 40,-5,17, ink);
-            arm(s);
+            if(actor.weapon!=null && (actor.weapon.pistol() || s==1))armed(s);
+            else arm(s);
             streamer(s);
             m.pop();
         }
@@ -116,6 +127,32 @@ public final class Apparition {
         m.rod(17,knee-5,forward+1, 18,knee-8,forward+4, 8.3f,8.25f,5, rust);
         m.rod(19,toe+3,ankle, 19,toe-3,ankle-17, 6.6f,3.2f,5, black);
         m.tri(17,toe,ankle-15, 22,toe-4,ankle-11, 18,toe-6,ankle-25, bone);
+    }
+
+    private void armed(int side) {
+        boolean gun=actor.weapon.pistol();
+        float x=gun?side*11:49;
+        float y=gun?-35+21*charge+9*attack-22*stun:-48+23*charge;
+        float z=gun?-35-21*charge+10*attack:-18-24*attack;
+        float elbow=gun?31:51;
+        m.rod(33,-10,26,elbow,-42,4,12,9,6,dark);
+        m.rod(elbow,-42,4,x,y,z,10,8,7,ink);
+        m.rod(elbow,-41,5,elbow,-40,-3,12,12,6,red);
+        m.rod(x,y,z+4,x,y,z-8,9,8,7,black);
+        if(side<0)return;
+        m.push();
+        m.translate(x,y+3,z-6);
+        m.rotateX(-17+22*charge+19*attack);
+        if(gun){
+            m.scale(1.53f,1.34f,1.35f);
+            WeaponArt.pistol(m,actor.weapon);
+        }else{
+            m.rotateZ(21);
+            m.rotateX(-24);
+            m.scale(1.6f,1.55f,1.52f);
+            Moonblade.draw(m);
+        }
+        m.pop();
     }
 
     private void arm(int side) {
@@ -182,47 +219,68 @@ public final class Apparition {
         for (int s = -1; s <= 1; s += 2) {
             m.push();
             m.scale(s,1,1);
-            // Tapered ivory horns with dark ferrules and a split outer fork.
-            m.rod(14,17,13, 27,44,22, 10.9f,7.6f,6, bone);
-            m.rod(26,41,21, 39,78,18, 8.4f,4.4f,6, paper);
-            m.rod(38,74,19, 30,115,-8, 5.2f,0,6, paper);
-            m.rod(31,55,20, 52,82,26, 5.6f,0,5, bone);
-            m.rod(17,22,15, 22,32,19, 11.5f,10.2f,6, black);
-            m.rod(21,30,18, 23,34,19, 10.8f,10.4f,6, red);
-            m.tri(23,36,8, 34,67,13, 35,57,9, rust);
-            // The brow and jaw contour a dark negative-space socket.
-            m.tri(0,32,5, 21,19,11, 0,5,-7, paper);
-            m.tri(0,32,5, 6,27,30, 21,19,11, bone);
-            m.quad(0,5,-7, 21,19,11, 25,12,6, 3,-1,-5, paper);
-            m.tri(3,7,-6, 26,24,6, 12,8,-1, bone);
-            m.quad(0,4,-6, 23,12,5, 17,-14,3, 0,-16,-4, black);
-            m.tri(19,10,3, 27,21,20, 19,-20,14, dark);
-            m.glow(1);
-            m.quad(2,-1,-7, 21,9,1, 16,-1,-2.7f, 7,-4,-6, red);
-            m.tri(3,-1,-7.3f, 19,6,-1.7f, 12,-2,-5.6f, hot);
-            m.tri(9,1,-6.9f, 15,3,-5, 11,-1.7f,-6, charge>0 ? PAPER : GOLD);
-            if (charge > 0) {
-                m.tri(7,0,-7, 18,5,-4, 36+24*charge,7+charge*3,-9, hot);
-                m.tri(7,0,-7.5f, 18,4,-6, 32+16*charge,6,-10, GOLD);
-            }
-            m.glow(0);
-            m.tri(3,-10,-9, 25,1,7, 14,-27,-1, bone);
-            m.tri(3,-8,-8, 25,1,7, 9,-15,-6, paper);
-            m.tri(8,-14,-7, 15,-18,-3, 5,-35,-12, paper);
-            m.tri(3,-10,-9, 15,-18,-3, 5,-35,-12, bone);
-            m.tri(0,-25,-16, 5,-11,-9, 0,-14,2, bone);
-            m.tri(1,6,-7, 5,-11,-9, 0,-25,-16, paper);
-            m.tri(7,-12,-7, 19,-5,0, 13,-12,-5, rust);
-            m.tri(2,5,-8, 12,14,-1, 6,13,-4, red);
-            if (health < 3 && (s==1 || health==1)) {
-                m.tri(5,22,-2, 14,13,-1, 8,16,-5, black);
-                m.tri(8,16,-5, 14,13,-1, 7,9,-6, black);
-            }
+            halfMask(health,s);
             m.pop();
         }
         m.tri(0,29,1, -2.2f,16,-4, 2.2f,16,-4, red);
         m.tri(0,7,-9, -2.2f,16,-4, 2.2f,16,-4, rust);
         m.quad(-1,7,-8, 1,7,-8, 2,-13,-15, -2,-13,-15, bone);
+    }
+
+    /** The same ceramic shell is used by a live guardian and by the two
+     * halves spun off its centre seam after a finishing strike. */
+    void fragment(InkMesh mesh,int side,float flash) {
+        m=mesh;
+        charge=0;
+        hit=flash;
+        black=lit(BLACK);dark=lit(DARK);rust=lit(RUST);red=lit(RED);
+        hot=lit(HOT);paper=lit(PAPER);bone=lit(BONE);
+        m.push();
+        m.scale(side,1,1);
+        m.glow(.65f);
+        halfMask(1,side);
+        m.pop();
+        m.glow(0);
+        m=null;
+    }
+
+    private void halfMask(int health,int s) {
+        // Tapered ivory horns with dark ferrules and a split outer fork.
+        m.rod(14,17,13, 27,44,22, 10.9f,7.6f,6, bone);
+        m.rod(26,41,21, 39,78,18, 8.4f,4.4f,6, paper);
+        m.rod(38,74,19, 30,115,-8, 5.2f,0,6, paper);
+        m.rod(31,55,20, 52,82,26, 5.6f,0,5, bone);
+        m.rod(17,22,15, 22,32,19, 11.5f,10.2f,6, black);
+        m.rod(21,30,18, 23,34,19, 10.8f,10.4f,6, red);
+        m.tri(23,36,8, 34,67,13, 35,57,9, rust);
+        // The brow and jaw contour a dark negative-space socket.
+        m.tri(0,32,5, 21,19,11, 0,5,-7, paper);
+        m.tri(0,32,5, 6,27,30, 21,19,11, bone);
+        m.quad(0,5,-7, 21,19,11, 25,12,6, 3,-1,-5, paper);
+        m.tri(3,7,-6, 26,24,6, 12,8,-1, bone);
+        m.quad(0,4,-6, 23,12,5, 17,-14,3, 0,-16,-4, black);
+        m.tri(19,10,3, 27,21,20, 19,-20,14, dark);
+        m.glow(1);
+        m.quad(2,-1,-7, 21,9,1, 16,-1,-2.7f, 7,-4,-6, red);
+        m.tri(3,-1,-7.3f, 19,6,-1.7f, 12,-2,-5.6f, hot);
+        m.tri(9,1,-6.9f, 15,3,-5, 11,-1.7f,-6, charge>0 ? PAPER : GOLD);
+        if (charge > 0) {
+            m.tri(7,0,-7, 18,5,-4, 36+24*charge,7+charge*3,-9, hot);
+            m.tri(7,0,-7.5f, 18,4,-6, 32+16*charge,6,-10, GOLD);
+        }
+        m.glow(0);
+        m.tri(3,-10,-9, 25,1,7, 14,-27,-1, bone);
+        m.tri(3,-8,-8, 25,1,7, 9,-15,-6, paper);
+        m.tri(8,-14,-7, 15,-18,-3, 5,-35,-12, paper);
+        m.tri(3,-10,-9, 15,-18,-3, 5,-35,-12, bone);
+        m.tri(0,-25,-16, 5,-11,-9, 0,-14,2, bone);
+        m.tri(1,6,-7, 5,-11,-9, 0,-25,-16, paper);
+        m.tri(7,-12,-7, 19,-5,0, 13,-12,-5, rust);
+        m.tri(2,5,-8, 12,14,-1, 6,13,-4, red);
+        if (health < 3 && (s==1 || health==1)) {
+            m.tri(5,22,-2, 14,13,-1, 8,16,-5, black);
+            m.tri(8,16,-5, 14,13,-1, 7,9,-6, black);
+        }
     }
 
     private void sentry() {

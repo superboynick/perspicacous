@@ -70,14 +70,14 @@ public final class RecordBook {
         return true;
     }
 
-    private Path path(int key) { return directory.resolve("race-"+key+".bin"); }
+    private Path path(int key) { return directory.resolve(Catalog.recordName(key)+".bin"); }
 
     private boolean write(int key, Best best) {
         Path target=path(key);
         Path tmp=null;
         try {
             Files.createDirectories(directory);
-            tmp=Files.createTempFile(directory,"race-"+key+"-", ".tmp");
+            tmp=Files.createTempFile(directory,Catalog.recordName(key)+"-", ".tmp");
             try (DataOutputStream out=new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(tmp)))) {
                 out.writeInt(WITH_POSE);
                 out.writeInt(key);

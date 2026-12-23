@@ -229,7 +229,7 @@ final class GhostRunner {
         m.rod(0,-.052f,-.046f,0,.052f,-.03f,.133f,.155f,8,INK);
         m.tri(-.127f,.035f,-.149f,0,-.012f,-.194f,.127f,.035f,-.149f,ICE);
         for(int side=-1;side<=1;side+=2){
-            if(mode==Session.BELL)
+            if(Session.bellMode(mode))
                 m.rod(side*.104f,.073f,-.025f,side*.183f,.262f,.103f,.062f,0,5,ICE);
             else if(mode==Session.SNOW)
                 m.rod(side*.116f,0,.026f,side*.177f,0,.026f,.084f,.069f,6,BLUE);

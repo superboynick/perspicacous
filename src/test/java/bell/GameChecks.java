@@ -182,7 +182,8 @@ public final class GameChecks {
         Options options=new Options();
         options.load(profile);
         expect(options.newProfile,"Unexpected data in temporary directory");
-        expect(options.sensitivity==33 && options.lastMode==Session.BELL,"Solo profile");
+        expect(options.sensitivity==100 && options.lastMode==Session.BELL,"Solo profile");
+        expect(options.radiansPerPixel()==15*.0000205f,"Restore previous minimum exactly");
         for (int level=0;level<=100;level++){
             options.setSensitivityPosition(level/100f);
             expect(options.sensitivity==level,"Linear mouse slider "+level);
@@ -197,10 +198,12 @@ public final class GameChecks {
         options.setSensitivityPosition(1.1f);
         options.adjustSensitivity(1);
         expect(options.sensitivity==100,"Sensitivity cap");
-        for(int old:new int[]{5,15,100,300}){
+        for(int old:new int[]{0,1,5,10,14,15,100,300}){
             Files.writeString(profile.resolve("settings.properties"),"sensitivity="+old+"\nfov=82\nmode=2\n");
             Options legacy=new Options(); legacy.load(profile);
-            expect(legacy.sensitivity==33 && legacy.fov==82 && legacy.lastMode==2,"Legacy profile "+old);
+            int expected=Math.min(100,(old*100+7)/15);
+            expect(legacy.sensitivity==expected && legacy.fov==82 && legacy.lastMode==2,"Legacy profile "+old);
+            if(old==15)expect(legacy.radiansPerPixel()==old*.0000205f,"Legacy minimum changed");
         }
         options.sensitivity=77;options.fov=88;options.motion=12;options.quality=1;
         options.ghost=false;options.zh=true;options.lastMode=2;options.lastCourse=5;
@@ -217,7 +220,7 @@ public final class GameChecks {
         RecordBook book=new RecordBook(profile);
         Catalog catalog=new Catalog();
         expect(book.finished()==0,"New profile contains records");
-        for(int mode=0;mode<3;mode++) for(int index=0;index<Catalog.COUNTS[mode];index++){
+        for(int mode=0;mode<Catalog.MODES;mode++) for(int index=0;index<Catalog.COUNTS[mode];index++){
             Session s=Catalog.start(mode,index);
             expect(s.key()==mode*100+index && !s.title(true).isEmpty(),"Catalog key");
             expect(!book.record(s),"Saved an unstarted time");
@@ -266,6 +269,10 @@ public final class GameChecks {
             asset("audio/"+music+".ogg","OggS");
         for(String sound:List.of("confirm","ready","restart","snow_fire","port_dash","shatter","seal","ui"))
             asset("audio/"+sound+".wav","RIFF");
+        for(Cue.Kind kind:Cue.Kind.values()){
+            if(kind==Cue.Kind.FOOT)continue;
+            asset("audio/"+Soundtrack.name(Session.DEPTHS,kind)+".wav","RIFF");
+        }
         for(String theme:Catalog.KEYS)asset("art/"+theme+".png","\211PNG");
         expect(Catalog.time(59.9996).equals("01:00.000"),"Minute carry");
         expect(Catalog.time(0).equals("00:00.000"),"Zero timer");
@@ -277,22 +284,54 @@ public final class GameChecks {
         }
     }
 
+    private static void legacyCrypt() throws IOException {
+        Path home=Files.createTempDirectory("cutline-legacy");
+        Path[] legacy={home.resolve("times/race-300.bin"),home.resolve("circuits/circuit-3.bin"),
+                home.resolve("replays/race-300.ctape")};
+        try {
+            for(Path p:legacy){
+                Files.createDirectories(p.getParent());
+                Files.writeString(p,"old data");
+            }
+            Session win=DepthPilot.play(0,null,s->s.events.clear());
+            CircuitBook book=new CircuitBook(home);
+            Circuit run=book.start(Session.DEPTHS);
+            run.finishLeg(win);
+            expect(book.submit(run) && new CircuitBook(home).best(Session.DEPTHS)!=null,"New circuit");
+            expect(new RecordBook(home).record(win) && new RecordBook(home).time(win.key())>0,"New time");
+            expect(TapeChecks.record(win.mode,win.index).save(home) && Tape.load(home,win.key())!=null,"New tape");
+            for(Path p:legacy)expect(Files.readString(p).equals("old data"),"Legacy profile overwritten");
+        } finally {
+            Files.deleteIfExists(home.resolve("times/"+Catalog.recordName(300)+".bin"));
+            Files.deleteIfExists(home.resolve("circuits/"+Catalog.circuitName(3)+".bin"));
+            Files.deleteIfExists(Tape.path(home,300));
+            Files.deleteIfExists(home.resolve(ScoreLock.FILE));
+            for(Path p:legacy){
+                Files.deleteIfExists(p);
+                Files.deleteIfExists(p.getParent());
+            }
+            Files.deleteIfExists(home);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         long begin=System.nanoTime();
         maps();movement();trace();assets();
+        legacyCrypt();
         Path profile=Files.createTempDirectory("cutline-check");
         try {
             settings(profile);
             records(profile);
         } finally {
             for(int mode=0;mode<Catalog.MODES;mode++) for(int i=0;i<Catalog.COUNTS[mode];i++)
-                Files.deleteIfExists(profile.resolve("times/race-"+(mode*100+i)+".bin"));
+                Files.deleteIfExists(profile.resolve("times/"+Catalog.recordName(mode*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
             Files.deleteIfExists(profile.resolve(ScoreLock.FILE));
             Files.deleteIfExists(profile);
         }
         BellChecks.verify();
+        DepthChecks.verify();
         TempleHintChecks.run();
         WhiteoutChecks.verify();
         BreaklineChecks.run();
