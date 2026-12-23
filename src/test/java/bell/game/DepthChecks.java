@@ -10,7 +10,7 @@ public final class DepthChecks {
         if(!valid)throw new AssertionError(what);
     }
 
-    private static Run room(String... rows) {
+    static Run room(String... rows) {
         return new Run(Stage.THRESHOLD,new Maze(String.join("\n",rows),true),Depth.WELL);
     }
 
@@ -92,7 +92,7 @@ public final class DepthChecks {
         }
     }
 
-    private static Weapon equip(Run r,Weapon.Kind kind) {
+    static Weapon equip(Run r,Weapon.Kind kind) {
         Runner p=r.player;
         float x=p.x,z=p.z;
         Armory a=r.chainMoves.weapons;
@@ -156,6 +156,8 @@ public final class DepthChecks {
         slideAndDash();
         vault();
         weapon();
+        ArmoryChecks.verify();
+        TerrainChecks.verify();
         for(int delay=1;delay<=10;delay++) {
             tap(false,delay);
             tap(true,delay);

@@ -21,6 +21,7 @@ from cues import cues
 from dsp import RATE, frames, peak, rms
 from mix import check_mix
 from score import TRACKS, battle, menu, middle
+from well import WELL, well
 
 
 OUTPUT = Path(__file__).resolve().parents[2] / 'src/main/resources/audio'
@@ -29,7 +30,7 @@ EFFECTS = (
     'seal hurt hunt strike death demon exit win ui confirm restart bell ready boost parry '
     'impact charged locked'
 ).split()
-EFFECTS += ['snow_' + name for name in SNOW] + ['port_' + name for name in PORT]
+EFFECTS += WELL + ['snow_' + name for name in SNOW] + ['port_' + name for name in PORT]
 
 
 def db(value):
@@ -37,7 +38,7 @@ def db(value):
 
 
 def effects(directory):
-    for name, x in (cues() | whiteout() | breakline()).items():
+    for name, x in (cues() | whiteout() | breakline() | well()).items():
         pcm = np.rint(x * 32767).astype(np.int16)
         wavfile.write(directory / f'{name}.wav', RATE, pcm)
 
@@ -118,6 +119,8 @@ def process(directory, args):
             song = check_music(name, directory)
             if args.only is None:
                 check_mix(name, song, directory, measure)
+                if name == "chase":
+                    check_mix("well", song, directory, measure)
     if args.only is None:
         files = {f.stem for f in directory.glob('*.ogg')}
         if files != set(TRACKS):

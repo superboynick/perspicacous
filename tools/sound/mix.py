@@ -11,11 +11,27 @@ GAIN = {
     'seal': .47, 'charged': .47, 'exit': .47, 'win': .60,
     'hunt': .41, 'strike': .41, 'ui': .34, 'ready': .46, 'restart': .46,
     'confirm': .46, 'bell': .46,
+    'bars': .23, 'slay': .53, 'pick_gun': .37, 'pick_knife': .37,
+    'punch': .44, 'slash': .44, 'toss_gun': .44, 'toss_knife': .44,
+    'guard_fire': .42, 'dry': .38,
 }
 
 
 def events(track):
     """The same sequence is replayed at four different phases of the music."""
+    if track == 'well':
+        return [
+            (0, 'ready'), (.47, 'foot1'), (.73, 'guard_fire'), (.81, 'slay'),
+            (.81, 'parry'), (.81, 'pick_gun'), (1.25, 'fire'), (1.25, 'seal'),
+            (1.25, 'bars'), (1.25, 'bars'), (1.62, 'fire'), (1.62, 'slay'),
+            (1.87, 'fire'), (1.87, 'hit'), (2.11, 'fire'), (2.11, 'slay'),
+            (2.58, 'fire'), (2.58, 'shatter'), (2.78, 'dry'), (3.15, 'toss_gun'),
+            (3.24, 'hit'), (3.32, 'pick_knife'), (3.48, 'slash'), (3.48, 'slay'),
+            (3.74, 'toss_knife'), (3.92, 'seal'), (3.92, 'bars'), (4.08, 'guard_fire'),
+            (4.30, 'punch'), (4.30, 'hit'), (4.49, 'punch'), (4.49, 'slay'),
+            (4.49, 'pick_gun'), (4.49, 'charged'), (4.76, 'demon'),
+            (5.20, 'seal'), (5.20, 'exit'), (5.20, 'bars'), (5.68, 'win'),
+        ]
     if track in ('menu', 'cutline'):
         return [(0, 'ui'), (.106, 'ui'), (.247, 'confirm'), (.54, 'bell'),
                 (1.21, 'ui'), (1.74, 'confirm'), (2.15, 'ready'), (4.7, 'restart')]
@@ -70,11 +86,12 @@ def check_mix(name, song, output, measure):
     cues = events(name)
     names = {key for _, key in cues}
     sounds = {n: wavfile.read(output / f'{n}.wav')[1] / 32768. for n in names}
-    effects = np.zeros(frames(7))
+    last = max(frames(t) + len(sounds[key]) for t, key in cues)
+    effects = np.zeros(max(frames(7), last))
     for at, key in cues:
         kind = key.rsplit('_', 1)[-1].rstrip('01234')
         effect = sounds[key]
-        effects[frames(at):frames(at) + len(effect)] += GAIN.get(kind, .52) * effect
+        effects[frames(at):frames(at) + len(effect)] += GAIN.get(key, GAIN.get(kind, .52)) * effect
     # Assume no distance, pitch change or pan. Identical simultaneous effects
     # then reinforce one another instead of being spread apart by the game.
     beds = [song[frames(t):frames(t) + len(effects)] for t in (0, 11.35, 27.19, 42.71)]

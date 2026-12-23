@@ -198,6 +198,10 @@ public final class Chain {
         run.sound(DASH);
     }
 
+    boolean stompedThisTick(Shade shooter) {
+        return shooter!=null && shooter==stomped && run.ticks==stompTick;
+    }
+
     /** Only a descending foot aimed at the firing guard can intercept that
      * guard's last shot. Side shots and level approaches still deal damage. */
     boolean intercept(Shade shooter) {

@@ -269,6 +269,10 @@ public final class GameChecks {
             asset("audio/"+music+".ogg","OggS");
         for(String sound:List.of("confirm","ready","restart","snow_fire","port_dash","shatter","seal","ui"))
             asset("audio/"+sound+".wav","RIFF");
+        for(Cue.Kind kind:Cue.Kind.values()){
+            if(kind==Cue.Kind.FOOT)continue;
+            asset("audio/"+Soundtrack.name(Session.DEPTHS,kind)+".wav","RIFF");
+        }
         for(String theme:Catalog.KEYS)asset("art/"+theme+".png","\211PNG");
         expect(Catalog.time(59.9996).equals("01:00.000"),"Minute carry");
         expect(Catalog.time(0).equals("00:00.000"),"Zero timer");
@@ -280,9 +284,40 @@ public final class GameChecks {
         }
     }
 
+    private static void legacyCrypt() throws IOException {
+        Path home=Files.createTempDirectory("cutline-legacy");
+        Path[] legacy={home.resolve("times/race-300.bin"),home.resolve("circuits/circuit-3.bin"),
+                home.resolve("replays/race-300.ctape")};
+        try {
+            for(Path p:legacy){
+                Files.createDirectories(p.getParent());
+                Files.writeString(p,"old data");
+            }
+            Session win=DepthPilot.play(0,null,s->s.events.clear());
+            CircuitBook book=new CircuitBook(home);
+            Circuit run=book.start(Session.DEPTHS);
+            run.finishLeg(win);
+            expect(book.submit(run) && new CircuitBook(home).best(Session.DEPTHS)!=null,"New circuit");
+            expect(new RecordBook(home).record(win) && new RecordBook(home).time(win.key())>0,"New time");
+            expect(TapeChecks.record(win.mode,win.index).save(home) && Tape.load(home,win.key())!=null,"New tape");
+            for(Path p:legacy)expect(Files.readString(p).equals("old data"),"Legacy profile overwritten");
+        } finally {
+            Files.deleteIfExists(home.resolve("times/"+Catalog.recordName(300)+".bin"));
+            Files.deleteIfExists(home.resolve("circuits/"+Catalog.circuitName(3)+".bin"));
+            Files.deleteIfExists(Tape.path(home,300));
+            Files.deleteIfExists(home.resolve(ScoreLock.FILE));
+            for(Path p:legacy){
+                Files.deleteIfExists(p);
+                Files.deleteIfExists(p.getParent());
+            }
+            Files.deleteIfExists(home);
+        }
+    }
+
     public static void main(String[] args) throws IOException {
         long begin=System.nanoTime();
         maps();movement();trace();assets();
+        legacyCrypt();
         Path profile=Files.createTempDirectory("cutline-check");
         try {
             settings(profile);

@@ -63,7 +63,7 @@ final class Pursuit {
             } else if (abs(p.y + p.height() * .5f - b.y) < p.height() * .5f + .2f
                     && p.dist(b.x, b.z) < .62f) {
                 if(run.chainMoves!=null && run.chainMoves.intercept(b.source)) {
-                    run.cue(PARRY,b.x,b.y,b.z);
+                    if(!run.chainMoves.stompedThisTick(b.source))run.cue(PARRY,b.x,b.y,b.z);
                 }else run.damage(b.x-b.dx,b.z-b.dz);
                 run.bolts.remove(i);
             }

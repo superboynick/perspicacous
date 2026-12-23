@@ -219,7 +219,7 @@ public final class CircuitChecks {
             Files.deleteIfExists(home.resolve(ScoreLock.FILE));
             Files.deleteIfExists(home);
         }
-        System.out.println("Verified all three circuits, retries, replayed ties and record recovery.");
+        System.out.println("Verified "+Catalog.MODES+" circuits, retries, replayed ties and record recovery.");
     }
 
     /** Optional fault injection prints one expected save warning. Block the

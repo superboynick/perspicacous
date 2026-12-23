@@ -363,12 +363,48 @@ public final class TapeChecks {
         check(Tape.load(home,-1)==null && Tape.load(home,Catalog.MODES*100)==null,"Unknown course");
     }
 
+    /** Wall time includes slow motion only for the ten weighted steps of each
+     * kill. Raw replay position and checkpoint times stay in race seconds. */
+    private static void slowMotion(Tape tape) {
+        int[] fps={240,30,60,144,120};
+        Tape.Player[] players=new Tape.Player[fps.length];
+        Arrays.setAll(players,i->tape.player());
+        Tape.Player ref=players[0];
+        int windows=0;
+        do {
+            for(int i=0;i<fps.length;i++){
+                Tape.Player p=players[i];
+                for(int f=0;f<fps[i]/2;f++)p.watch(1.0/fps[i],null,null);
+                check(p.valid() && p.tickNumber()==ref.tickNumber() && Math.abs(p.time()-ref.time())<1e-9,
+                        fps[i]+" fps replay drift at sample "+windows);
+            }
+            check(++windows<100,"Playback stopped advancing");
+        }while(!ref.finished());
+        Tape.Player raw=tape.player();
+        double slowSeconds=0;
+        while(raw.step())slowSeconds+=(raw.session().tickCost()-1)/Run.HZ;
+        check(raw.valid() && slowSeconds>=.099,"Missing slow motion");
+        Tape.Player p=tape.player();
+        p.watch(tape.duration()+slowSeconds-.0001,null,null);
+        check(!p.finished() && p.tickNumber()==tape.ticks()-1,"Early finish after stall");
+        p.watch(.0001,null,null);
+        check(p.finished() && p.valid() && p.time()==tape.duration(),"Late finish after stall");
+        p.seek(.5);
+        p.watch(.5,null,null);
+        Tape.Player fresh=tape.player();
+        fresh.advance(.5,null);
+        fresh.watch(.5,null,null);
+        check(p.tickNumber()==fresh.tickNumber() && Math.abs(p.time()-fresh.time())<1e-9,"Watch after seek");
+    }
+
     public static void verify() {
         try {
             Path home=Files.createTempDirectory("cutline-replays-");
             try {
                 check(Tape.load(home,0)==null && !Files.exists(Tape.path(home,0).getParent()),"Empty profile changed");
                 for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<Catalog.COUNTS[m];i++)roundTrip(home,m,i);
+                slowMotion(record(Session.DEPTHS,0));
+                slowMotion(new Attempt(false).pilot(Session.DEPTHS,0,.153));
                 oldHarborJump(home);
                 edgeInputs(home);
                 timeLimit(home);
