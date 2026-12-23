@@ -28,9 +28,9 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
  */
 public final class Tape {
     private static final int MAGIC = 0x43544150; // CTAP
-    // Version 2 keeps the file layout. Only Breakline's held jump changed.
-    // Old tapes must replay their original falls, even after a backward seek.
-    private static final int ORIGINAL = 1, VERSION = 2;
+    // Each rules change keeps the file layout. Rewinds reconstruct the same
+    // movement and combat rules that produced the original finish.
+    private static final int ORIGINAL=1, HELD_JUMP=2, WELL_COMBAT=3;
     private static final int SKIP = 1 << 10;
     private static final int FRAME_BYTES = 18, SKIP_BYTES = 10;
     private static final int HEADER_BYTES = 36, SPLIT_BYTES = 16, FOOTER_BYTES = 4;
@@ -217,7 +217,11 @@ public final class Tape {
         public Tape finish(Session s) {
             if (closed || data == null || !s.ended() || key != s.key() || count != tick(s)
                     || count / (double)Run.HZ + skipped != s.time() || s.trace.splits.size() > MAX_SPLITS) return null;
-            int version = s.mode == Session.PORT ? VERSION : ORIGINAL;
+            int version = switch(s.mode) {
+                case Session.PORT -> HELD_JUMP;
+                case Session.DEPTHS -> WELL_COMBAT;
+                default -> ORIGINAL;
+            };
             Tape result = new Tape(version, key, count, s.time(), s.state(), s.trace.splits, stamp(s.trace), data.flip());
             stop();
             return result;
@@ -250,6 +254,8 @@ public final class Tape {
         private void rewind() {
             session = Catalog.start(tape.mode(), tape.index());
             if (tape.version == ORIGINAL && session.other instanceof Breakline race) race.useLegacyJumps();
+            if (tape.version < WELL_COMBAT && session.mode == Session.DEPTHS)
+                session.bell.chainMoves.useOriginalTiming();
             frame = checkedSplits = 0;
             head = skipped = 0;
             valid = true;
@@ -442,9 +448,9 @@ public final class Tape {
             source.limit(length);
             if (source.getInt() != MAGIC) return null;
             int version = source.getInt();
-            if ((version != ORIGINAL && version != VERSION) || source.getInt() != Run.HZ) return null;
+            if (version < ORIGINAL || version > WELL_COMBAT || source.getInt() != Run.HZ) return null;
             int key = source.getInt();
-            if (!validKey(key)) return null;
+            if (!validKey(key) || version == WELL_COMBAT && key / 100 != Session.DEPTHS) return null;
             int ticks = source.getInt();
             double duration = source.getDouble();
             int stamp = source.getInt(), count = source.getInt();

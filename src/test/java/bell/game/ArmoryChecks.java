@@ -140,6 +140,62 @@ public final class ArmoryChecks {
 
     /** A spent gun is still an object, not a delayed reload. Empty it
      * into the side wall, bash out of cover and close on the guard. */
+    /** A human can press a few ticks before contact. Reach, visibility,
+     * direction and what is actually in the hand still matter at impact. */
+    private static void activeSwing(){
+        for(boolean blade:new boolean[]{false,true}){
+            for(int delay:new int[]{1,3,6}){
+                Run r=lane("#SK.@W..E#");
+                Chain b=r.chainMoves;
+                if(blade)DepthChecks.equip(r,KNIFE);
+                Shade s=r.shades.get(0);
+                s.stun=1;
+                r.player.x=s.x-b.reach()-.32f;
+                Commands c=new Commands();
+                c.fire=true;
+                advance(r,1,c);
+                require(s.health==2 && b.swingAt==1,"Early attack reached too far");
+                c.clear();
+                advance(r,delay-1,c);
+                require(s.health==2,"Stationary reach grew");
+                r.player.x=s.x-b.reach()+.02f;
+                advance(r,1,c);
+                require(s.health==(blade?-2:1) && b.hitAt==1+delay,"Missed active contact "+blade+" +"+delay);
+                advance(r,9,c);
+                require(s.health==(blade?-2:1) && b.punches+b.slashes==1,"One swing landed twice");
+                require(cues(r,blade?Cue.Kind.SLASH:Cue.Kind.PUNCH)==1,"Swing sound repeated");
+            }
+        }
+        for(int stop=0;stop<4;stop++){
+            Run r=lane("#SP.@W..E#");
+            Shade s=r.shades.get(0);
+            s.stun=1;
+            Commands c=new Commands();
+            r.player.x=s.x-3.23f;
+            c.fire=true;
+            advance(r,1,c);
+            c.clear();
+            switch(stop){
+                case 0 -> advance(r,9,c);
+                case 1 -> r.player.look((float)PI,0);
+                case 2 -> DepthChecks.equip(r,PISTOL);
+                case 3 -> c.grapple=true;
+            }
+            r.player.x=s.x-2.53f;
+            advance(r,1,c);
+            require(r.chainMoves.hitAt<0 && r.shots==0,"Stale hit after cancellation "+stop);
+        }
+        Run gate=lane("#S..@%W.E#");
+        Commands input=new Commands();
+        input.fire=true;
+        advance(gate,1,input);
+        require(gate.maze.at(5,1)=='.',"Fist missed board");
+        gate.player.x=gate.shades.get(0).x-2;
+        input.clear();
+        advance(gate,1,input);
+        require(gate.shades.get(0).health==2,"Board and guard took the same punch");
+    }
+
     private static void pistolGrip(){
         Run r=lane("#SP.@%W.E#");
         Weapon w=DepthChecks.equip(r,PISTOL);
@@ -305,6 +361,7 @@ public final class ArmoryChecks {
         pistol();
         knife();
         unarmedAndMelee();
+        activeSwing();
         disarm();
         simultaneousDrops();
         interruptedAim();

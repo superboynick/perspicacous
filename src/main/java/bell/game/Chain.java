@@ -18,6 +18,10 @@ public final class Chain {
     private int triggerUntil=-1,slowTick=-100,handNumber;
     private Weapon tapped;
     private float tapX,tapY,tapZ;
+    private boolean originalTiming;
+    private int activeUntil=-1;
+    private float swingX,swingY,swingZ;
+    public int swingHitAt=-100;
     boolean liftHook;
     int slideUntil=-1,dashThrough=-1;
     public boolean kickTarget;
@@ -40,6 +44,12 @@ public final class Chain {
         unlocked=new int[run.maze.locks.size()];
     }
 
+    /** Only playback of pre-window Well recordings uses the one-tick swing. */
+    public void useOriginalTiming(){
+        originalTiming=true;
+        activeUntil=-1;
+    }
+
     public double tickCost() {
         int age=run.ticks-slowTick;
         return age>=0 && age<BEAT.length?BEAT[age]:1;
@@ -60,6 +70,7 @@ public final class Chain {
         firing=input.fire;
         // Resolve the edge against the item held at the start of this tick.
         // A new catch during a throw must not also launch the new item.
+        if(input.grapple)activeUntil=-1;
         throwing=input.grapple && weapons.hurl();
         if(throwing){
             input.grapple=false;
@@ -73,11 +84,12 @@ public final class Chain {
     /** Holding a punch or a dive through a catch is not a trigger pull.
      * A fresh press can still fire on the tick after picking up a pistol. */
     void caught() {
-        triggerUntil=-1;
+        activeUntil=triggerUntil=-1;
         releaseForGun=firing && weapons.loaded();
     }
 
     void trigger(Commands input) {
+        if(run.ticks<=activeUntil)followThrough();
         if(releaseForGun && weapons.loaded())return;
         if(throwing || run.ticks<=diveUntil || p.gun>0 || (!input.fire && (run.ticks>triggerUntil || tapped!=weapons.hand())))return;
         triggerUntil=-1;
@@ -121,6 +133,7 @@ public final class Chain {
             p.gun=.25f;dryAt=run.ticks;run.sound(DRY);return;
         }
         boolean left=(handNumber++&1)==0;
+        activeUntil=-1;
         swingAt=run.ticks;
         if(knife){
             swing=left?Swing.SLASH:Swing.BACKHAND;
@@ -130,17 +143,38 @@ public final class Chain {
             if(bash)bashes++;else punches++;
             p.gun=bash?.226f:.176f;run.sound(bash?BASH:PUNCH);
         }
-        if(victim!=null){
-            boolean drive=p.speed>8 && p.vx*fx+p.vz*fz>6;
-            harm(victim,knife || p.powered()?4:drive || bash?2:1,
-                    knife?Finish.CUT:bash?Finish.BASH:Finish.PUNCH);
-        }else if(hitSeal)run.take(target.id());
+        if(victim!=null)contact(victim,fx,fz);
+        else if(hitSeal)run.take(target.id());
         else if(hitGate) {
             run.breakGate(col,row);
-            p.hit=.11f;hitAt=run.ticks;
+            p.hit=.11f;swingHitAt=hitAt=run.ticks;
         }else if(wall<reach()-.1f){
             run.cue(IMPACT,p.x+(wall-.04f)*fx,p.eyeY()+(wall-.04f)*fy,p.z+(wall-.04f)*fz);
+        }else if(!originalTiming){
+            swingX=fx;swingY=fy;swingZ=fz;
+            activeUntil=run.ticks+(knife?8:6);
         }
+    }
+
+    /** Test the outward part of the animation, at the current position.
+     * A reversal, weapon change or first solid contact ends the stroke. */
+    private void followThrough(){
+        float x=p.fx(),y=p.fy(),z=p.fz();
+        if(x*swingX+y*swingY+z*swingZ<.84f){
+            activeUntil=-1;
+            return;
+        }
+        Shade target=closeTarget(x,y,z);
+        if(target!=null)contact(target,x,z);
+    }
+
+    private void contact(Shade target,float fx,float fz){
+        activeUntil=-1;
+        swingHitAt=run.ticks;
+        boolean knife=weapons.blade(),bash=weapons.pistol();
+        boolean drive=p.speed>8 && p.vx*fx+p.vz*fz>6;
+        harm(target,knife || p.powered()?4:drive || bash?2:1,
+                knife?Finish.CUT:bash?Finish.BASH:Finish.PUNCH);
     }
 
     void muzzle(float fx,float fy,float fz,Aim.Target target) {

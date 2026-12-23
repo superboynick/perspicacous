@@ -298,6 +298,37 @@ public final class TapeChecks {
         return bytes;
     }
 
+    /** Recorded on bdab748. The same early blade taps
+     * now connect during the outward swing and avoid a hit on the stairs. */
+    private static void oldWellSwing(Path home) throws IOException {
+        byte[] bytes;
+        try(var in=TapeChecks.class.getResourceAsStream("/legacy/well-early-swing.ctape")){
+            check(in!=null,"Missing early-swing recording");
+            bytes=in.readAllBytes();
+        }
+        int key=Session.DEPTHS*100;
+        Path path=Tape.path(home,key);
+        Files.write(path,bytes);
+        Tape old=Tape.load(home,key);
+        check(old!=null && old.ticks()==992,"Early-swing recording rejected");
+        Tape.Player player=old.player();
+        for(int i=0;i<2;i++){
+            player.seek(1.8);
+            player.seek(old.duration());
+            check(player.valid() && player.session().state()==Run.State.CLEARED
+                    && player.session().bell.hitsTaken==1,"Old swing changed after rewind");
+        }
+        check(old.save(home) && Arrays.equals(Files.readAllBytes(path),bytes),"Rewriting changed old timing");
+        ByteBuffer.wrap(bytes).putInt(4,3);
+        Files.write(path,seal(bytes));
+        Tape revised=Tape.load(home,key);
+        check(revised!=null,"New combat rules rejected");
+        player=revised.player();
+        player.seek(revised.duration());
+        check(!player.valid() && player.session().bell.hitsTaken==0,"Early cut failed to connect");
+        check(ByteBuffer.wrap(record(Session.DEPTHS,0).encoded()).getInt(4)==3,"New run saved old timing");
+    }
+
     /** Recorded on 72c9f81. Holding jump from tick 300 missed the first landing.
      * This file includes the recovery and the rest of a real finished run. */
     private static void oldHarborJump(Path home) throws IOException {
@@ -406,6 +437,7 @@ public final class TapeChecks {
                 slowMotion(record(Session.DEPTHS,0));
                 slowMotion(new Attempt(false).pilot(Session.DEPTHS,0,.153));
                 oldHarborJump(home);
+                oldWellSwing(home);
                 edgeInputs(home);
                 timeLimit(home);
                 malformed(home);
