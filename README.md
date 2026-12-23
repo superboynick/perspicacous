@@ -8,6 +8,12 @@
 
 Open `index.html` to step through the run. The uncut capture includes the countdown, hit slowdowns and results. **Enter** starts the floor. **1 → E → V** plays this guide and **B** takes over.
 
+## [锁魂井 · 武器演示 / Weapons](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Well-Arsenal.mp4)
+
+点「武器演示」看九个动作。前四段以半速对比同一名守卫掉五发与掉六发的区别、投刀收刀和掷枪缴械。冲拳夺刀一段恢复原速。影片长 26.77 秒。
+
+Choose **Weapons** to see a five-round stomp and a six-round kick, then a knife throw, a close slash and a disarm. The last clip plays at game speed.
+
 ## 三个原有世界 / Three original worlds
 
 想自己跑一遍，完整解压游戏包，双击 `CUTLINE.exe`。**按 2 再按 1**，等计时归零，按住 **W + G** 试试雪盲的投枪和接枪。想跑放映室里的三条完整路线，先在标题页按 **Tab**，选世界之后按 **6**。想画自己的地图，双击 `Workshop.exe`。
@@ -46,8 +52,8 @@ Choose **Workshop** to see a map edit and two challenges in 40 seconds. Click a 
 
 Use Space to play or pause, Left and Right to seek by two seconds, comma and period to step through frames, 1–3 to choose a world, M for mute, F for full screen and L to change language.
 
-六部影片均为 60 帧立体声实机录制。工坊为 1920 × 1080，双键开局为 1600 × 900，其余为 1280 × 720。三条第六关示范使用正常物理、碰撞和计时，包含 1.5 秒的起跑准备和约 2.5 秒的结算。剪辑中三处慢放标有 0.5×。自动演示成绩不代表真人纪录。
+八部影片均为 60 帧立体声实机录制。两部锁魂井影片和工坊为 1920 × 1080，双键开局为 1600 × 900，其余为 1280 × 720。三条第六关示范使用正常物理、碰撞和计时，包含 1.5 秒的起跑准备和约 2.5 秒的结算。剪辑中三处慢放标有 0.5×。自动演示成绩不代表真人纪录。
 
-All six films run at 60 fps with stereo audio. Workshop is 1920 × 1080, First Moves is 1600 × 900 and the rest are 1280 × 720. The three full runs are uncut. Each includes 1.5 seconds at the start and about 2.5 seconds on the results screen. The 68-second montage labels its three slow-motion shots. All gameplay uses automated inputs and the game's own renderer.
+All eight films run at 60 fps with stereo audio. Both Well films and Workshop are 1920 × 1080, First Moves is 1600 × 900 and the rest are 1280 × 720. The three full runs are uncut. Each includes 1.5 seconds at the start and about 2.5 seconds on the results screen. The 68-second montage labels its three slow-motion shots. All gameplay uses automated inputs and the game's own renderer.
 
 [第六关和剪辑源码 / Final runs and reel](https://github.com/superboynick/perspicacous/tree/eabca8fb3668d19294e79f789cf10df686681000) · [录制说明 / Capture notes](https://github.com/superboynick/perspicacous/blob/main/docs/REEL.md) · [双键开局与工坊源码 / First Moves and Workshop](https://github.com/superboynick/perspicacous/tree/main/tools/demos) · [封面美术 / Artwork](https://github.com/superboynick/perspicacous/blob/main/docs/ART.md) · [Anton 字体许可 / License](assets/anton-OFL.txt)

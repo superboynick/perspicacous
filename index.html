@@ -134,15 +134,17 @@ footer{flex-wrap:wrap;margin-top:var(--s6);padding:var(--s5) 0 var(--s7);border-
 .launch a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-hover);font-weight:700;text-underline-offset:4px}
 .launch a:hover{color:var(--c-50)}
 kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-200)}
-@media(max-width:699px){
+@media(max-width:839px){
   .tools svg{display:none}
 }
-@media(max-width:519px){
-  .tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
-  .tools button{grid-column:span 2}
-  .tools button:nth-child(n+4){grid-column:span 3}
+@media(max-width:839px) and (min-width:621px){
+  .tools button{padding:0 5px;font-size:13px}
+}
+@media(max-width:620px){
+  .tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .tools button{padding:0 var(--s1)}
-  .tools svg{display:none}
+}
+@media(max-width:519px){
   html[lang=en] .headline{gap:var(--s2)}
   html[lang=en] .headline h2{font-size:clamp(16px,4.95vw,20px)}
   .headline output:empty{display:none}
@@ -193,7 +195,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
   .compare .expand .sub{display:none}
   .compare .expand{padding-inline:var(--s2)}
 }
-@media(min-width:1050px){
+@media(min-width:1210px){
   header{grid-template-columns:1fr auto auto;grid-template-areas:"brand tools lang"}
   .tools button{flex:auto}
 }
@@ -218,6 +220,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
 </head>
 <body>
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-blade" viewBox="0 0 24 24"><path d="M7 13L17 3l5-1-1 5-10 10M4 10l10 10m-6-6-6 6 2 2 6-6M13 11l6-6"/></symbol>
   <symbol id="i-well" viewBox="0 0 24 24"><path d="M8 21h8M4 17h16l-2.5-4V9a5.5 5.5 0 0 0-11 0v4L4 17zM12 2v1M12 8v4"/></symbol>
   <symbol id="i-reel" viewBox="0 0 24 24"><path d="M2 9h20v12H2zM2 9l-1-4 19-4 1 4zM6 4l3 3m3-4 3 3"/><path fill="currentColor" d="M10 13v4l4-2z"/></symbol>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M5 12h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M8 15h8"/></symbol>
@@ -239,6 +242,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
     <div class="stamp"><h1>CUTLINE</h1><span id="brand">实机放映室</span></div>
     <nav class="tools" aria-label="播放模式">
       <button id="well" aria-pressed="false"><svg aria-hidden="true"><use href="#i-well"/></svg><span>锁魂井</span></button>
+      <button id="arsenal" aria-pressed="false"><svg aria-hidden="true"><use href="#i-blade"/></svg><span>武器演示</span></button>
       <button id="reel" aria-pressed="false"><svg aria-hidden="true"><use href="#i-reel"/></svg><span>68 秒剪辑</span></button>
       <button id="moves" aria-pressed="false"><svg aria-hidden="true"><use href="#i-keys"/></svg><span>双键开局</span></button>
       <button id="workshop" aria-pressed="false"><svg aria-hidden="true"><use href="#i-maze"/></svg><span>迷宫工坊</span></button>
@@ -286,7 +290,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
     <p id="caption">游戏实机录制 · 自动示范输入 · 60 fps</p>
     <div class="shortcuts"></div>
   </footer>
-  <noscript>请直接打开文件夹中的影片。Open a video from this folder. The-Well.mp4 · Whiteout.mp4 · Last-Bell.mp4 · Breakline.mp4 · First-Moves.mp4 · Workshop.mp4 · CUTLINE.mp4</noscript>
+  <noscript>请直接打开文件夹中的影片。Open a video from this folder. The-Well.mp4 · Well-Arsenal.mp4 · Whiteout.mp4 · Last-Bell.mp4 · Breakline.mp4 · First-Moves.mp4 · Workshop.mp4 · CUTLINE.mp4</noscript>
 </main>
 <script>
 'use strict';
@@ -319,10 +323,14 @@ const tracks = [
   {file:'The-Well', title:['锁魂井','The Well'], route:['出拳夺刀','Punch & throw'], frames:739, time:'08.017',
    note:['向右滑过矮门，空手上坡出拳。接刀后瞄准对面的守卫，右键掷出。冲过去接枪，还剩五发。游戏内按 B 可从示范里的任意时刻接手练习。',
          'Slide right under the gate. Punch uphill and catch the blade. Throw it across the well and take the fallen pistol with five rounds left. In the game, press B during the guide to take over.'],
-   jumps:[[0,'高台起跑','Start'],[196,'冲拳夺刀','Punch'],[324,'投刀','Throw'],[383,'接枪','Catch'],[478,'穿过钟门','Finish']]}
+   jumps:[[0,'高台起跑','Start'],[196,'冲拳夺刀','Punch'],[324,'投刀','Throw'],[383,'接枪','Catch'],[478,'穿过钟门','Finish']]},
+  {file:'Well-Arsenal', title:['锁魂井','The Well'], route:['武器演示','Weapons'], frames:1606,
+   note:['同一把枪，守卫开火后就剩五发。起点右键飞踢能夺到六发。月刃可以扔出、接回再挥砍，手枪投中能缴械。前四段半速，最后一段原速。',
+         'Stomp after the first shot for five rounds or kick early for six. Throw and retrieve the blade, slash, then disarm a guard with a thrown gun. The first four clips play at half speed. The punch route runs at game speed.'],
+   jumps:[[0,'踏击','Stomp'],[234,'飞踢','Kick'],[412,'飞刀','Throw'],[522,'挥砍','Slash'],[804,'投枪','Disarm'],[1032,'冲拳','Punch']]}
 ];
 const groupJumps=[[90,'同步起跑','Race start'],[420,'第一次化魔','Transform'],[1002,'雪地双击','Double hit'],[1362,'港口风跳','Wind lifts']];
-const extras=['reel','moves','workshop','well'];
+const extras=['reel','moves','workshop','well','arsenal'];
 let english=false, notice=['',''], currentChapter=null;
 const tr=(zh,en)=>english?en:zh;
 const $ = s => document.getElementById(s);
@@ -518,6 +526,7 @@ function describe(){
   const world=selected+1;
   let tip=tr('先试 2 → 1，等计时归零再按住 W + G','Try 2 → 1. Hold W + G when the clock appears.');
   if(group)tip=tr('标题页按 Tab，选世界再按 6','Press Tab at the title, select a world and press 6.');
+  else if(selected===7)tip=tr('回车试玩   ·   标题页按 1，Q / E 选路线，V 观看','Enter to play   ·   1, then Q / E to choose and V to watch');
   else if(selected===6)tip=tr('回车试玩   ·   1 → E → V 看这条路线','Enter to play   ·   1 → E → V for this run');
   else if(selected<3)tip=tr('标题页 Tab   ·   同关 ','Tab   ·   This run ')+world+' → 6   ·   '+tr('入门 ','First try ')+world+' → 1';
   $('menuPath').textContent=selected===5 ? 'Workshop.exe · '+tr('I 看示范，B 接手','I to review, B to take over') : 'CUTLINE.exe · '+tip;
@@ -631,6 +640,7 @@ function labels(){
   document.querySelector('.tools').setAttribute('aria-label',tr('播放模式','Viewing mode'));
   $('reel').querySelector('span').textContent=tr('68 秒剪辑','68s reel');
   $('well').querySelector('span').textContent=tr('锁魂井','The Well');
+  $('arsenal').querySelector('span').textContent=tr('武器演示','Weapons');
   $('moves').querySelector('span').textContent=tr('双键开局','Openers');
   $('workshop').querySelector('span').textContent=tr('迷宫工坊','Workshop');
   $('deck').setAttribute('aria-label',tr('比赛录像','Replay player'));
