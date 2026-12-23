@@ -182,7 +182,8 @@ public final class GameChecks {
         Options options=new Options();
         options.load(profile);
         expect(options.newProfile,"Unexpected data in temporary directory");
-        expect(options.sensitivity==33 && options.lastMode==Session.BELL,"Solo profile");
+        expect(options.sensitivity==100 && options.lastMode==Session.BELL,"Solo profile");
+        expect(options.radiansPerPixel()==15*.0000205f,"Restore previous minimum exactly");
         for (int level=0;level<=100;level++){
             options.setSensitivityPosition(level/100f);
             expect(options.sensitivity==level,"Linear mouse slider "+level);
@@ -197,10 +198,12 @@ public final class GameChecks {
         options.setSensitivityPosition(1.1f);
         options.adjustSensitivity(1);
         expect(options.sensitivity==100,"Sensitivity cap");
-        for(int old:new int[]{5,15,100,300}){
+        for(int old:new int[]{0,1,5,10,14,15,100,300}){
             Files.writeString(profile.resolve("settings.properties"),"sensitivity="+old+"\nfov=82\nmode=2\n");
             Options legacy=new Options(); legacy.load(profile);
-            expect(legacy.sensitivity==33 && legacy.fov==82 && legacy.lastMode==2,"Legacy profile "+old);
+            int expected=Math.min(100,(old*100+7)/15);
+            expect(legacy.sensitivity==expected && legacy.fov==82 && legacy.lastMode==2,"Legacy profile "+old);
+            if(old==15)expect(legacy.radiansPerPixel()==old*.0000205f,"Legacy minimum changed");
         }
         options.sensitivity=77;options.fov=88;options.motion=12;options.quality=1;
         options.ghost=false;options.zh=true;options.lastMode=2;options.lastCourse=5;

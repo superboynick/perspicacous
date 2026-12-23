@@ -24,7 +24,7 @@ CUTLINE     /     WINDOWS x64
     Q 掉头      R 立即重跑          Esc 暂停       F1 操作说明    F11 全屏
     L 切换语言   O 主菜单设置         F3 帧率        F 和 G 也能代替鼠标左右键
 
-主菜单按 O 调鼠标。新 0 到 100 线性对应旧 0 到 15。默认 33，0 关闭鼠标转向，方向键仍可用。
+主菜单按 O 调鼠标。新 0 到 100 线性对应旧 0 到 15。默认 100，0 关闭鼠标转向，方向键仍可用。
 在设置页按 K 或点击键盘布局，选中动作后按新键。已占用的键位会自动交换。按 Esc 取消。
 左右 Shift 和 Ctrl 通用。鼠标按钮、菜单和回放的快捷键保持原样。
 
@@ -90,7 +90,7 @@ to ram them while transformed.
     F1 controls      L language                 O home settings     F11 fullscreen
     F3 frame rate    F / G can replace the left and right mouse buttons.
 
-Press O for settings. The 0-100 mouse scale spans the former 0-15. Start at 33.
+Press O for settings. The 0-100 mouse scale spans the former 0-15. 100 matches the old 15 and is the default.
 Zero disables mouse look. Arrow keys still work.
 Press K in Settings, select an action and press a new key. Existing assignments
 swap. Esc cancels. Both sides of Shift and Ctrl work. Mouse buttons remain

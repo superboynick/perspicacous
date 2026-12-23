@@ -111,7 +111,7 @@ public final class PlayerJourney extends Cutline {
     private void menuTour() {
         frame();
         page(Page.HOME);
-        check(mode==Session.BELL && choice==mode && options.sensitivity==33,"New profile default");
+        check(mode==Session.BELL && choice==mode && options.sensitivity==100,"New profile default");
         key(RIGHT);
         check(mode==Session.SNOW && choice==mode,"Home navigation");
         click(1364,58,LANGUAGE);

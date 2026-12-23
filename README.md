@@ -10,9 +10,9 @@
 
 Extract the Windows archive and open `CUTLINE.exe`. The unsigned portable build includes Java. Press **1 → 1**. Keep your opening aim and hold **F + G** until the first seal breaks. Pick a side, get the other two seals and run to the gold bell. Use **Tab** for the map and **R** to retry. **F1** shows controls.
 
-**调鼠标**　在主菜单按 **O**，用左右键微调。新刻度 0 到 100 线性对应旧刻度 0 到 15，默认 33。0 只关鼠标转向，方向键仍可用。按 **Q** 能立刻转身。
+**调鼠标**　在主菜单按 **O**，用左右键微调。新刻度 0 到 100 线性对应旧刻度 0 到 15，默认 100，等于旧版的 15。0 只关鼠标转向，方向键仍可用。按 **Q** 能立刻转身。
 
-**Mouse**　Use **O** and the arrow keys. The new 0–100 scale covers the old 0–15. Start at 33. Zero disables mouse look. Use **Q** to turn around.
+**Mouse**　Use **O** and the arrow keys. The new 0–100 scale covers the old 0–15. The default of 100 matches the old 15. Zero disables mouse look. Use **Q** to turn around.
 
 [中英文按键卡 / Printable controls](docs/CUTLINE-Desk.pdf) · [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md) · [打印单人和双人速查卡 / Desk guide](docs/CUTLINE-Desk.pdf)
 

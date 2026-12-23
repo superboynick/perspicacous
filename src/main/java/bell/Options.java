@@ -11,7 +11,7 @@ import java.util.Properties;
 /** Settings use a simple text file so they can be reset without erasing race records. */
 public final class Options {
     public final KeyLayout keys = new KeyLayout();
-    public static final int DEFAULT_SENSITIVITY = 33;
+    public static final int DEFAULT_SENSITIVITY = 100;
     private static final int MIN_SENSITIVITY = 0, MAX_SENSITIVITY = 100;
     public int sensitivity = DEFAULT_SENSITIVITY, fov = 71, motion = 65, music = 65, effects = 85, quality = 2;
     public boolean zh = Locale.getDefault().getLanguage().equals("zh");
@@ -40,13 +40,13 @@ public final class Options {
         if (!Files.isRegularFile(path)) return;
         try (InputStream in = Files.newInputStream(path)) {
             p.load(in);
-            // Old profiles bottomed out at 15, which was too fast even at minimum.
-            // Preserve any finer value set by hand or in the short-lived low-speed build.
+            // Keep every saved step on the fine scale. Its upper endpoint is
+            // exactly the previous minimum, including the original float rounding.
             if ("2".equals(p.getProperty("sensitivityScale"))) {
                 sensitivity = get(p, "sensitivity", DEFAULT_SENSITIVITY, MIN_SENSITIVITY, MAX_SENSITIVITY);
             } else {
                 int old = get(p, "sensitivity", 15, 0, 300);
-                sensitivity = old < 15 ? Math.round(old * (100f / 15)) : DEFAULT_SENSITIVITY;
+                sensitivity = Math.round(Math.min(old, 15) * (MAX_SENSITIVITY / 15f));
             }
             fov = get(p, "fov", 71, 55, 95);
             motion = get(p, "motion", 65, 0, 100);
