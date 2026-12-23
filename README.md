@@ -1,16 +1,16 @@
 # CUTLINE · Windows x64
 
-**[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · [离线影片对比包 / All films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)
+**[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4) · [离线影片对比包 / All films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)
 
 完整解压，双击 **CUTLINE.exe**，按 **回车** 进「锁魂井」。已附带 Java。空手直按 W 能踩守卫接枪。他已打了一发，接到手就剩五发。也可以先走左前方拿刀、右前方拿枪。
 
-左键出拳、开火或挥刀。右键空手时飞踢或钩索，持械时投掷。刀扔出去可以捡回。打破三枚青印，冲进金色钟门。**R** 重来，**Tab** 展开地图。标题页按 **1 → V** 看示范，按 **Tab** 去另外 18 关。按 **O** 调鼠标，默认 100 对应旧刻度 15。
+左键出拳、开火或挥刀。右键空手时飞踢或钩索，持械时投掷。刀扔出去可以捡回。打破三枚青印，冲进金色钟门。**R** 重来，**Tab** 展开地图。标题页按 **1**，用 **Q / E** 选六种打法，**V** 看示范，**B** 接手，按 **Tab** 去另外 18 关。按 **O** 调鼠标，默认 100 对应旧刻度 15。
 
 Extract the whole ZIP. Launch **CUTLINE.exe** and press **Enter** to start The Well unarmed. Run straight to stomp a guard and catch his pistol. Shots already fired are gone. A blade waits on your left and a loaded pistol on your right.
 
-**LMB** punches, cuts or fires. **RMB** lets you grapple or kick unarmed, or throw a held weapon. Recover the blade where it lands. Break all three cyan seals and reach the gold bell. **R** retries and **Tab** opens the map. At the title use **1 → V** to watch the guide or **Tab** to play the other 18 courses.
+**LMB** punches, cuts or fires. **RMB** lets you grapple or kick unarmed, or throw a held weapon. Recover the blade where it lands. Break all three cyan seals and reach the gold bell. **R** retries and **Tab** opens the map. At the title use **1**, choose one of six routes with **Q / E**, watch with **V** and take over with **B** or **Tab** to play the other 18 courses.
 
-[锁魂井设计 / The Well](https://github.com/superboynick/perspicacous/blob/6bb78a6003217eefbf4593f42cc0b159221b9954/docs/WELL.md) · [其他关卡 / Original courses](https://github.com/superboynick/perspicacous/blob/6bb78a6003217eefbf4593f42cc0b159221b9954/docs/START.md)
+[锁魂井设计 / The Well](https://github.com/superboynick/perspicacous/blob/bdab7489dde2ed47fff9340a14bca9b913363764/docs/WELL.md) · [其他关卡 / Original courses](https://github.com/superboynick/perspicacous/blob/bdab7489dde2ed47fff9340a14bca9b913363764/docs/START.md)
 
 ## 迷宫工坊 / Maze Workshop
 
@@ -40,4 +40,4 @@ In a replay, press **I** to see inputs, then use `[` and `]` to move between act
 
 Windows x64 · OpenGL · Offline · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/6bb78a6003217eefbf4593f42cc0b159221b9954) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/bdab7489dde2ed47fff9340a14bca9b913363764) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
