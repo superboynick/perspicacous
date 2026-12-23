@@ -46,7 +46,7 @@ public final class Soundtrack implements Disposable {
 
     private static String prefix(int mode) { return mode==1 ? "snow_" : mode==2 ? "port_":""; }
     static String name(int mode, Cue.Kind kind) {
-        return mode==0 && kind==Cue.Kind.BREAK ? "shatter" : prefix(mode)+kind.name().toLowerCase(Locale.ROOT);
+        return Session.bellMode(mode) && kind==Cue.Kind.BREAK ? "shatter" : prefix(mode)+kind.name().toLowerCase(Locale.ROOT);
     }
 
     private void load(String id) {

@@ -13,11 +13,13 @@ public final class Apparition {
     private static final int PAPER = 0xffeccc, BONE = 0xe1bea0, GOLD = 0xffb340;
 
     private InkMesh m;
+    private Shade actor;
     private float t, charge, attack, stun, hit, gait, phase, tremor;
     private int black, dark, ink, rust, red, hot, paper, bone, gold;
 
     public void draw(InkMesh mesh, Shade s, float time) {
         m = mesh;
+        actor=s;
         // The spawn-dependent offset keeps groups from moving in unison.
         t = time + .037f * s.spawnX + .153f * s.spawnZ;
         charge = s.windup <= 0 ? 0 : .18f + .82f * clamp(1 - s.windup / (s.hunter ? .32f : .53f));
@@ -42,8 +44,16 @@ public final class Apparition {
 
         m.push();
         m.translate(0, s.eye(), 0);
-        m.scale(.01f, .01f, .01f);
-        if (s.hunter) hunter(s.health);
+        m.scale(.01f, s.warden && !s.hunter?.011f:.01f, .01f);
+        if(s.warden){
+            gait=s.hunter || s.weapon==null || s.weapon.ammo()==0?gait:0;
+            if(!s.hunter) {
+                dark=lit(0x682332);ink=lit(0xc23127);
+                rust=lit(0xef3218);red=lit(0xff4a1c);
+            }
+            m.glow(.31f);
+        }
+        if (s.hunter || s.warden) hunter(s.health);
         else sentry();
         m.pop();
         m.glow(0);
@@ -79,7 +89,8 @@ public final class Apparition {
             m.tri(33,-22,35, 47,-7,26, 55,8,35, black);
             m.tri(31,-7,15, 47,-19,20, 54,-2,41, dark);
             m.tri(31,-9,14, 46,-17,18, 40,-5,17, ink);
-            arm(s);
+            if(actor.weapon!=null && (actor.weapon.pistol() || s==1))armed(s);
+            else arm(s);
             streamer(s);
             m.pop();
         }
@@ -116,6 +127,32 @@ public final class Apparition {
         m.rod(17,knee-5,forward+1, 18,knee-8,forward+4, 8.3f,8.25f,5, rust);
         m.rod(19,toe+3,ankle, 19,toe-3,ankle-17, 6.6f,3.2f,5, black);
         m.tri(17,toe,ankle-15, 22,toe-4,ankle-11, 18,toe-6,ankle-25, bone);
+    }
+
+    private void armed(int side) {
+        boolean gun=actor.weapon.pistol();
+        float x=gun?side*11:49;
+        float y=gun?-35+21*charge+9*attack-22*stun:-48+23*charge;
+        float z=gun?-35-21*charge+10*attack:-18-24*attack;
+        float elbow=gun?31:51;
+        m.rod(33,-10,26,elbow,-42,4,12,9,6,dark);
+        m.rod(elbow,-42,4,x,y,z,10,8,7,ink);
+        m.rod(elbow,-41,5,elbow,-40,-3,12,12,6,red);
+        m.rod(x,y,z+4,x,y,z-8,9,8,7,black);
+        if(side<0)return;
+        m.push();
+        m.translate(x,y+3,z-6);
+        m.rotateX(-17+22*charge+19*attack);
+        if(gun){
+            m.scale(1.53f,1.34f,1.35f);
+            WeaponArt.pistol(m,actor.weapon);
+        }else{
+            m.rotateZ(21);
+            m.rotateX(-24);
+            m.scale(1.6f,1.55f,1.52f);
+            Moonblade.draw(m);
+        }
+        m.pop();
     }
 
     private void arm(int side) {

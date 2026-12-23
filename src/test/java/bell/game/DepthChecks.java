@@ -1,0 +1,167 @@
+package bell.game;
+
+import static java.lang.Math.*;
+
+/** Prison-only movement and combat checks run on the same fixed step as a tape. */
+public final class DepthChecks {
+    private DepthChecks() {}
+
+    private static void check(boolean valid,String what) {
+        if(!valid)throw new AssertionError(what);
+    }
+
+    private static Run room(String... rows) {
+        return new Run(Stage.THRESHOLD,new Maze(String.join("\n",rows),true),Depth.WELL);
+    }
+
+    // Unlock only what a walking player can collect. No movement shortcuts,
+    // ranged hits, grappling through glass or help from a previous attempt.
+    private static void maps() {
+        for(Depth depth:Depth.values()) {
+            Run r=new Run(depth);
+            Maze m=r.maze;
+            Navigation nav=r.nav;
+            int total=m.seals.size();
+            check(total>=3 && !m.locks.isEmpty(),depth+" has no puzzle");
+            check(m.revision==0,depth+" inherited a door");
+            for(int count=0;count<=total;count++) {
+                if(count>0)r.chainMoves.unlock(count);
+                nav.update(r.player.x,r.player.z);
+                int available=0;
+                for(Maze.Point seal:m.seals)if(nav.steps(seal)<Integer.MAX_VALUE)available++;
+                if(count<total)check(available>count,depth+" soft lock at "+count);
+                else check(available==total && nav.steps(m.exit)<Integer.MAX_VALUE,depth+" no path out");
+                for(Maze.Lock gate:m.locks) {
+                    Maze.Point spot=gate.cell();
+                    check((m.at(spot.col(),spot.row())=='.')==(count>=gate.cost()),depth+" wrong gate");
+                }
+            }
+            check(m.revision==m.locks.size(),depth+" duplicate opening");
+            Maze fresh=depth.maze();
+            for(Maze.Lock gate:m.locks)
+                check(fresh.at(gate.cell().col(),gate.cell().row())=='#',depth+" shared map state");
+        }
+
+        Run r=room("#######","#@S1.E#","#######");
+        check(r.nav.steps(r.maze.exit)==Integer.MAX_VALUE,"Walked through a gate");
+        r.chainMoves.unlock(1);
+        r.nav.update(r.player.x,r.player.z);
+        check(r.nav.steps(r.maze.exit)==4,"Stationary player missed the opening");
+    }
+
+    private static void slideAndDash() {
+        for(boolean slide:new boolean[]{false,true}) {
+            Run r=room("#######","#..@.S#","#....E#","#######");
+            Commands c=new Commands();
+            c.slide=slide;
+            c.dash=!slide;
+            c.forward=1;
+            for(int i=0;i<16;i++)r.step(c);
+            check(r.player.z>=4+Runner.RADIUS && r.player.speed<.01f,"Wall collision");
+            check(r.player.dash==0 && r.player.slide==0,"Stuck impulse against a wall");
+            c.clear();
+            c.strafe=1;
+            r.step(c);
+            check(r.player.vx>1.4f,"First step out of an impact");
+        }
+
+        Run r=room("###########","#..@....S.#","#.......E.#","###########");
+        Commands c=new Commands();
+        c.dash=true; c.strafe=c.forward=1;
+        for(int i=0;i<12;i++)r.step(c);
+        check(r.player.dash>0 && r.player.vx>8,"Brushing a wall killed the dash");
+        check(r.player.yaw==0,"Dash rotated the camera");
+    }
+
+    private static void vault() {
+        for(boolean hook:new boolean[]{false,true})for(int gap:new int[]{0,1,2,3}) {
+            String middle="#@"+ ".".repeat(gap)+"vS.E#";
+            String wall="#".repeat(middle.length());
+            Run r=room(wall,middle,wall);
+            r.player.look((float)PI/2,0);
+            Commands c=new Commands();
+            c.grapple=hook; c.forward=1;
+            for(int i=0;i<300 && !r.open();i++) {
+                r.step(c);
+                Runner p=r.player;
+                check(p.y+.004f>=r.maze.floorAt(p.x,p.z,Runner.RADIUS),"Player inside a stone lip");
+            }
+            check(r.grapples==(hook?1:0),"Hook range");
+            check(r.open() && r.chainMoves.vaults==1,"Lip with "+gap+" empty tiles. Hook "+hook);
+            check(r.player.yaw==(float)PI/2,"Vault rotated the camera");
+        }
+    }
+
+    private static Weapon equip(Run r,Weapon.Kind kind) {
+        Runner p=r.player;
+        float x=p.x,z=p.z;
+        Armory a=r.chainMoves.weapons;
+        for(Weapon w:a.items)if(w.kind==kind && w.available()){
+            p.x=w.x;
+            p.z=w.z;
+            a.collect();
+            p.x=x;
+            p.z=z;
+            check(a.hand()==w,"Collect "+kind);
+            return w;
+        }
+        throw new AssertionError("Missing "+kind);
+    }
+
+    private static void weapon() {
+        for(boolean hook:new boolean[]{false,true}){
+            Run r=new Run(Depth.WELL);
+            Chain b=r.chainMoves;
+            Armory a=b.weapons;
+            check(a.empty(),"Start unarmed");
+            Commands c=new Commands();
+            c.forward=1;
+            c.grapple=hook;
+            for(int i=0;i<150 && a.empty();i++){
+                r.step(c);
+                c.consumeEdges();
+            }
+            int fired=hook?0:1;
+            check(a.loaded() && a.catches==1 && a.enemyShots==fired,"First catch");
+            check(a.hand().ammo()==Weapon.CAPACITY-fired,"Caught weapon refilled");
+            check((hook?b.kicks:b.stomps)==1 && r.kills==1 && r.hitsTaken==0,"Clean opening");
+            check(b.tickCost()==4,"No kill pause");
+            double effect=0;
+            for(int i=0;i<10;i++){
+                effect+=b.tickCost()-1;
+                r.step(c);
+            }
+            check(effect==12 && b.tickCost()==1,"Kill timing");
+        }
+    }
+
+    private static void tap(boolean hold,int delay) {
+        Run r=room("#######","#..S..#","#.....#","#P.@.S#","#....E#","#######");
+        equip(r,Weapon.Kind.PISTOL);
+        r.player.gun=(delay+.5f)*Run.STEP;
+        Commands c=new Commands();
+        c.fire=true;
+        r.step(c);
+        r.player.look((float)PI/2,0);
+        c.fire=hold;
+        for(int i=0;i<12;i++)r.step(c);
+        int expected=hold || delay<=8 ? 1:0;
+        check(r.shots==expected && r.count==expected,"Shot count. Hold "+hold+", delay "+delay);
+        if(expected>0)check(r.taken[hold?1:0],"A flick used a later aim");
+        check(r.player.yaw==(float)PI/2,"Gun pulled the camera");
+    }
+
+    public static void verify() {
+        maps();
+        slideAndDash();
+        vault();
+        weapon();
+        for(int delay=1;delay<=10;delay++) {
+            tap(false,delay);
+            tap(true,delay);
+        }
+        System.out.println("Prison gates, wall recovery, vaults, blade and 20 trigger timings passed.");
+    }
+
+    public static void main(String[] args) {verify();}
+}

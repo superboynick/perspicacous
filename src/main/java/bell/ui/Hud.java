@@ -54,13 +54,14 @@ public final class Hud {
         switch(e.kind()) {
             case HIT -> hit=.12f;
             case PARRY, BREAK -> {hit=.18f; impact=.16f;}
-            case SEAL -> {if(game.mode==BELL)hit=.17f; surge=.3f;}
+            case SLAY -> {hit=.24f;impact=.23f;}
+            case SEAL -> {if(game.bell!=null)hit=.17f; surge=.3f;}
             case BOOST, DEMON -> surge=.4f;
             case HURT -> {damage=.43f;hitX=e.x();hitZ=e.z();}
             case LOCKED -> locked=.95f;
             default -> {}
         }
-        if(game.mode==BELL) {
+        if(game.bell!=null) {
             switch(e.kind()){
                 case EXIT, DEMON, CHARGED -> {toast=1.65f; last=e.kind();}
                 case HUNT -> {if(toast==0) {toast=1.15f;last=e.kind();}}
@@ -213,6 +214,11 @@ public final class Hud {
     // the two-key shortcut, but looking around before the start is free.
     private String firstMove(){
         KeyLayout k=a.options.keys;
+        if(game.mode==DEPTHS){
+            if(abs(p.yaw)>.18f)return t("Walk over a weapon with empty hands to pick it up","空手靠近武器自动拾取");
+            return k.label(RUN_FORWARD)+t("    Run off the edge to stomp     /     Left for blade, right for gun",
+                    "    直冲下台踩杀    /    左边拿刀，右边拿枪");
+        }
         if(abs(p.yaw)>.02f || game.mode!=PORT && abs(p.pitch)>.02f)
             return k.label(RETRY)+t("    Reset your aim to try the opening move","    回到开局视角，试试双键起步");
         String forward=k.label(RUN_FORWARD), right=k.label(STRAFE_RIGHT);
@@ -247,6 +253,7 @@ public final class Hud {
         c.text(LABEL,t("GOAL","目标"),522,y+24,17,BLACK,MID,53);
         c.text(LABEL,Catalog.objective(game.mode,zh),831,y+23,20,WHITE,MID,515);
         String keys=switch(game.mode){
+            case DEPTHS -> t("Move to a weapon to take it    /    RMB  Throw","空手靠近自动拾取    /    持武器时右键投掷");
             case BELL -> t("WASD  Run    RMB  Hook 22 m    LMB  Strike 11 m","WASD  跑动    右键  钩索 22 米    左键  击破 11 米");
             case SNOW -> t("WASD  Run    LMB  Fire    RMB  Throw    E  Catch","WASD  跑动    左键  开火    右键  投掷    E  磁吸");
             default -> panel.hint();
@@ -291,7 +298,18 @@ public final class Hud {
         }
         if(!a.options.guide || advice!=null && advice.watching())return;
         if(g.lockedTimer>0 || locked>0) hint(t("Break every seal before entering","先击破全部青色封印"),GOLD,c.bottom-65);
-        else {
+        else if(game.mode==DEPTHS){
+            if(g.chainMoves.weapons.empty() && !p.grounded && p.y>1.89f && p.vy<4 && p.pull<=0) {
+                for(Shade s:g.shades) {
+                    if(s.alive() && p.y>s.y+2 && p.dist(s.x,s.z)<3.55f){
+                        hint(t("LMB    Dive","左键    下砸"),GOLD,c.bottom-87);
+                        break;
+                    }
+                }
+            }else if(g.chainMoves.weapons.pistol() && !g.chainMoves.weapons.loaded()){
+                hint(t("Out of rounds    /    RMB   Throw to disarm","子弹用尽    /    右键扔枪缴械"),GOLD,c.bottom-87);
+            }
+        }else {
             Aim.Hint action=Aim.hint(g);
             if(advice!=null)action=advice.allowed(action);
             String s=switch(action){
@@ -365,12 +383,12 @@ public final class Hud {
         int color=panel==null?0xff7540:accent;
         int keyWidth=panel==null && key.length()<=2?39:67;
         boolean primed=charge>=(game.mode==PORT?.5f:1f) && p.dashCooldown<=0;
-        if(game.mode==BELL)primed=p.powered()||p.charge>=1;
+        if(game.bell!=null)primed=p.powered()||p.charge>=1;
         c.slash(x-8,y-40,253,43,10,BLACK,.91f);
         c.slash(x-1,y-35,keyWidth,32,7,primed?color:NAVY,1);
         c.text(LABEL,key,x+keyWidth*.5f+3,y-19,16,primed?BLACK:MUTED,MID,keyWidth-8);
         c.text(LABEL,ability,x+keyWidth+14,y-21,16,WHITE,LEFT,89);
-        if(game.mode==BELL) {
+        if(game.bell!=null) {
             c.text(LABEL,a.options.keys.label(DASH),x+171,y-24,12,p.dashCooldown<=0?WHITE:MUTED,LEFT,56);
             c.slash(x+170,y-13,55,4,1,NAVY,1);
             c.slash(x+170,y-13,55*max(0,1-p.dashCooldown/p.dashPeriod),4,1,ICE,1);
@@ -380,10 +398,72 @@ public final class Hud {
         if(game.mode==PORT)c.slash(x+113,y+3,4,10,2,BLACK,1);
         if(game.other instanceof Whiteout alpine)
             snow.draw(c,alpine,camera.fieldOfView,panel.weapon(),zh);
-        float right=c.right-38,base=y-(game.mode==SNOW?56:0);
+        if(game.mode==DEPTHS)inventory(game.bell,c.right-38,y);
+        float right=c.right-38,base=y-(game.mode==SNOW?56:game.mode==DEPTHS?87:0);
         c.slash(right-138,base-33,134,34,7,BLACK,.82f);
         c.text(MONO,String.valueOf(round(p.speed)),right-59,base-18,21,accent,RIGHT,64);
         c.text(LABEL,"M/S",right-12,base-15,14,WHITE,RIGHT,37);
+    }
+
+    private void inventory(Run run,float x,float y) {
+        Chain b=run.chainMoves;
+        Armory gear=b.weapons;
+        boolean gun=gear.pistol(),blade=gear.blade();
+        String title=gun?t("PISTOL","手枪"):blade?t("MOON KNIFE","月刃"):t("FISTS","徒手");
+        int hue=gun?(gear.loaded()?GOLD:RED):blade?MINT:WHITE;
+        float pop=max(0,1-(run.ticks-gear.pickedAt)/20f);
+        float left=x-246;
+        c.slash(left,y-79,239,52,10,BLACK,.93f);
+        c.slash(left-2,y-79,5+pop*9,52,10,hue,1);
+        c.text(LABEL,title,left+21,y-54,23,hue,LEFT,gun?91:148);
+        if(gun){
+            int ammo=gear.hand().ammo();
+            c.text(MONO,Catalog.number(ammo),x-25,y-55,29,ammo==0?RED:WHITE,RIGHT,62);
+            for(int i=0;i<6;i++){
+                int fill=i<ammo?hue:0x464052;
+                c.slash(left+99+12*i,y-63,9,18,2,fill,1);
+                c.slash(left+100+12*i,y-67,7,3,1,fill,1);
+            }
+        }else if(blade) {
+            c.tri(x-87,y-47,x-28,y-65,x-55,y-48,MINT,1);
+            c.tri(x-87,y-47,x-67,y-52,x-64,y-44,WHITE,1);
+            c.line(x-96,y-43,x-79,y-50,4,GOLD,1);
+        }else {
+            for(int i=0;i<4;i++)
+                c.slash(x-91+i*13,y-65+abs(1.5f-i)*2,11,i<3?20:16,4,i<3?WHITE:GOLD,1);
+            c.line(x-96,y-39,x-50,y-39,3,RED,1);
+        }
+        String primary=blade?t("Cut","挥刀"):gun?(gear.loaded()?t("Fire","开枪"):t("Bash","枪托")):t("Punch","出拳");
+        String secondary=gear.empty()?t("Kick / Hook","飞踢或钩索"):t("Throw","投掷");
+        String keys=t("LMB  ","左键  ")+primary+t("    RMB  ","    右键  ")+secondary;
+        c.slash(left-9,y-26,240,35,9,BLACK,.84f);
+        c.text(LABEL,keys,left+107,y-9,15,WHITE,MID,220);
+        if(b.last==null)return;
+        int age=run.ticks-b.last.tick();
+        if(age>77)return;
+        String method=switch(b.last.by()){
+            case PUNCH -> t("KNUCKLES","重拳");
+            case BASH -> t("PISTOL WHIP","枪托击倒");
+            case HEAD -> t("MASK BREAK","碎面");
+            case KICK -> t("FLYING KICK","飞踢");
+            case STOMP -> t("STOMP","踩杀");
+            case CUT -> t("SLASH","斩击");
+            case KNIFE -> t("KNIFE THROW","飞刀");
+            case THROW -> t("GUN THROW","掷枪");
+            case DASH -> t("RAM","撞击");
+            case DEMON -> t("FURY","化魔");
+            default -> t("SHOT","枪击");
+        };
+        float slide=a.options.cameraMotion()*(max(0,1-age/8f)*24+max(0,(age-70)/7f)*70);
+        float px=c.right-51+slide,py=c.top+234;
+        float w=max(101,c.measure(LABEL,method,25)+44);
+        c.slash(px-w-14,py+7,w+14,43,14,BLACK,.93f);
+        c.slash(px-w-7,py,w,43,12,RED,1);
+        c.text(LABEL,method,px-w*.5f,py+21,25,WHITE,MID,w-20);
+        if(b.streak>=2){
+            c.slash(px-w-63,py+1,53,42,11,GOLD,1);
+            c.text(LABEL,"x"+b.streak,px-w-31,py+22,21,BLACK,MID,43);
+        }
     }
 
     private void fullMap() {
@@ -475,8 +555,8 @@ public final class Hud {
             int next=run.nav.hint(point,p);
             float x=point.x(),z=point.z();
             boolean turn=next>=0 && next!=run.nav.index(x,z);
-            if(turn) {x=Maze.center(next%run.maze.width);z=Maze.center(next/run.maze.width);}
-            marker(x,turn?run.nav.hintY(next):3.15f,z,run.open()?GOLD:ICE,true,turn);
+            if(turn) {x=Maze.center(next%run.maze.width);z=Maze.center(run.nav.row(next));}
+            marker(x,turn?run.nav.hintY(next):run.maze.deck(point)+3.15f,z,run.open()?GOLD:ICE,true,turn);
         } else {
             boolean first=true;
             for(Alternative.Marker m:game.other.guideMarkers()) {

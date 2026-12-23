@@ -11,6 +11,10 @@ public final class DemoRuns {
     public static Session visit(int mode,int index,Consumer<Session> frame) {
         Session[] run={null};
         switch(mode) {
+            case Session.DEPTHS -> DepthPilot.play(index,null,s->{
+                run[0]=s;
+                frame.accept(s);
+            });
             case Session.BELL -> RoutePilot.play(Stage.values()[index],game -> {
                 if(run[0]==null) run[0]=new Session(game);
                 frame.accept(run[0]);

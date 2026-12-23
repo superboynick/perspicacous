@@ -103,6 +103,10 @@ public final class TapeChecks {
         Tape pilot(int mode,int index,double delay) {
             this.delay=delay;
             switch(mode) {
+                case Session.DEPTHS -> DepthPilot.play(index,(s,c)->{
+                    if(game==null)game=s;
+                    before(c);
+                },s->after());
                 case Session.BELL -> RoutePilot.play(Stage.values()[index],(run,c)->{
                     if(game==null) game=new Session(run);
                     before(c);
@@ -356,7 +360,7 @@ public final class TapeChecks {
         ByteBuffer.wrap(duplicate).putInt(36,ByteBuffer.wrap(good).getInt(52));
         invalidFile(home,0,seal(duplicate));
         invalidFile(home,0,new byte[3_000_000]);
-        check(Tape.load(home,-1)==null && Tape.load(home,300)==null,"Unknown course");
+        check(Tape.load(home,-1)==null && Tape.load(home,Catalog.MODES*100)==null,"Unknown course");
     }
 
     public static void verify() {

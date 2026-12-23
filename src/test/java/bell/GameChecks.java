@@ -220,7 +220,7 @@ public final class GameChecks {
         RecordBook book=new RecordBook(profile);
         Catalog catalog=new Catalog();
         expect(book.finished()==0,"New profile contains records");
-        for(int mode=0;mode<3;mode++) for(int index=0;index<Catalog.COUNTS[mode];index++){
+        for(int mode=0;mode<Catalog.MODES;mode++) for(int index=0;index<Catalog.COUNTS[mode];index++){
             Session s=Catalog.start(mode,index);
             expect(s.key()==mode*100+index && !s.title(true).isEmpty(),"Catalog key");
             expect(!book.record(s),"Saved an unstarted time");
@@ -289,13 +289,14 @@ public final class GameChecks {
             records(profile);
         } finally {
             for(int mode=0;mode<Catalog.MODES;mode++) for(int i=0;i<Catalog.COUNTS[mode];i++)
-                Files.deleteIfExists(profile.resolve("times/race-"+(mode*100+i)+".bin"));
+                Files.deleteIfExists(profile.resolve("times/"+Catalog.recordName(mode*100+i)+".bin"));
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(profile.resolve("settings.properties"));
             Files.deleteIfExists(profile.resolve(ScoreLock.FILE));
             Files.deleteIfExists(profile);
         }
         BellChecks.verify();
+        DepthChecks.verify();
         TempleHintChecks.run();
         WhiteoutChecks.verify();
         BreaklineChecks.run();

@@ -5,6 +5,7 @@ uniform sampler2D u_noise;
 uniform vec2 u_step;
 uniform float u_time;
 uniform float u_rush;
+uniform float u_cut;
 uniform float u_pain;
 uniform float u_demon;
 uniform float u_ink;
@@ -46,7 +47,26 @@ void main() {
     c*=1.-vignette*.19;
     float dust=texture2D(u_noise,gl_FragCoord.xy/256.).r;
     c+=(dust-.5)*.039;
-    if (u_rush>.04 && rad>.27) {
+    if (u_style==3. && u_motion>.001) {
+        // Stable angular lanes, each with an independent radial phase. Short
+        // tapered scratches move outwards. The centre stays clear for aim.
+        float speed=max(u_rush,u_cut*.86);
+        if(speed>.03 && rad>.225){
+            float lane=atan(center.y,center.x)*53.;
+            float hash=texture2D(u_noise,vec2((floor(lane)+.5)/256.,.359375)).r;
+            float wave=fract(u_time*(1.36+hash*1.8)+hash*23.);
+            float end=.29+wave*.53-.05*speed;
+            float tail=(end-rad)/(.038+.21*hash*speed);
+            float width=(.048+.15*speed)*(1.-smoothstep(.01,.96,tail));
+            float stroke=(1.-smoothstep(width,width+.072,abs(fract(lane)-.5)))
+                         *step(0.,tail)*step(tail,1.)*smoothstep(.23,.53,rad);
+            float amount=u_motion*speed*stroke*smoothstep(.28,.57,hash);
+            c=mix(c,mix(vec3(.81,.99,1.),vec3(1.,.57,.19),u_cut),amount*.93);
+        }
+        float beat=u_motion*u_cut*u_cut;
+        c=mix(c,c*vec3(1.17,.89,.81),beat);
+        c+=vec3(.17,.032,.014)*beat*vignette;
+    } else if (u_rush>.04 && rad>.27) {
         float a=atan(center.y,center.x);
         float dart=texture2D(u_noise,vec2(floor(a*156.)/256.,floor(u_time*18.)/256.)).r;
         float strength=max(0.,dart-.82)*5.5*smoothstep(.31,.63,rad)*u_rush*u_motion;

@@ -43,6 +43,7 @@ public final class Menu {
         clear();
         a=app;zh=a.options.zh;accent=ACCENTS[a.mode];
         switch(a.page){
+            case TITLE_SCREEN -> titleScreen();
             case HOME -> home();
             case COURSES -> courses();
             case CIRCUIT -> circuit();
@@ -74,12 +75,55 @@ public final class Menu {
         target(id,x,y,w+8,44);
     }
 
+    private void titleScreen() {
+        int id=Session.DEPTHS;
+        c.background(id);
+        c.gradient(c.left,c.top,733-c.left,c.height,0x050710,.68f,0,false);
+        // Keep the hand, bell and mask clear. All controls stay on the binding.
+        logo(75,68,38);
+        float x=76;
+        int red=0xff4524, paper=0xffefd6;
+        c.text(TITLE,"LAST",x,211,163,paper,LEFT,432);
+        c.text(TITLE,"BELL",x,396,171,red,LEFT,435);
+        c.slash(426,330,69,110,9,red,1);
+        c.text(HAN,"终",465,360,36,BLACK,MID,48);
+        c.text(HAN,"钟",460,405,36,BLACK,MID,48);
+        int floor=a.nextFloor();
+        int cleared=a.scores.completed(id);
+        String name=caps(a.catalog.preview(id,floor).title(zh));
+        c.text(LABEL,t("THE DEPTHS","地下牢城"),x+6,519,zh?22:25,paper,LEFT,237);
+        c.line(268,519,465,519,2,0xa29c9f,.72f);
+        for(int i=0;i<COUNTS[id];i++)
+            c.diamond(283+33*i,519,9,a.scores.time(id*100+i)>0?ICE:i==floor?red:0x656273,1);
+        String enter=cleared==0?t("ENTER","进入"):cleared<COUNTS[id]?t("CONTINUE","继续"):t("REPLAY","重跑");
+        String[] items={enter+"    "+number(floor+1)+"   "+name,t("SELECT FLOOR","地牢选关"),t("OTHER COURSES","其他关卡")};
+        String[] binds={"ENTER","1","TAB"};
+        for(int i=0;i<3;i++) {
+            boolean on=a.choice==i;
+            float y=569+i*65,l=71-i*7;
+            if(on){
+                c.slash(l,y,418,57,12,red,1);
+                c.slash(l-11,y,6,57,12,red,1);
+                c.slash(l+424,y,4,57,12,red,1);
+            }
+            c.text(LABEL,items[i],l+25,y+28,zh?21:27,on?BLACK:paper,LEFT,298);
+            c.text(MONO,binds[i],l+392,y+28,15,on?BLACK:MUTED,RIGHT,90);
+            target(i,l-6,y,441,60);
+        }
+        c.gradient(c.left,778,c.span,c.bottom-778,0x070714,0,.89f,true);
+        nav(MANUAL,t("F1   CONTROLS","F1   操作"),42,809,154,true);
+        nav(OPTIONS,t("O   SETTINGS","O   设置"),203,809,147,true);
+        nav(LANGUAGE,t("L   中文","L   ENGLISH"),356,809,144,true);
+        nav(LEAVE,t("ESC   QUIT","ESC   退出"),1391,809,148,true);
+    }
+
     private void home(){
         c.fill(BLACK,1);
         c.grain(0x7784a8,.067f);
         logo(52,58,47);
         c.text(MONO,number(a.scores.finished())+" / "+TOTAL,338,49,14,WHITE,LEFT,0);
         c.text(LABEL,t("COURSES CLEARED","已通关"),338,75,13,MUTED,LEFT,143);
+        nav(TO_TITLE,t("<   THE DEPTHS","<   返回地牢"),557,35,183,true);
         nav(MANUAL,t("[F1]  CONTROLS","[F1]  操作"),966,35,160,true);
         nav(OPTIONS,t("[O]  SETTINGS","[O]  设置"),1147,35,155,true);
         nav(LANGUAGE,t("中文","ENGLISH"),1321,35,95,true);
@@ -119,21 +163,23 @@ public final class Menu {
 
     private void courses() {
         c.background(a.mode);
-        c.gradient(c.left,c.top,c.span*.55f,c.height,0xfff7dc,a.mode==0?.18f:.07f,0,false);
+        boolean dungeon=a.mode==Session.DEPTHS;
+        if (dungeon)c.gradient(c.left,c.top,1010-c.left,c.height,0x080a15,.95f,0,false);
+        else c.gradient(c.left,c.top,c.span*.55f,c.height,0xfff7dc,a.mode==0?.18f:.07f,0,false);
         c.rect(c.left,c.top,c.span,82-c.top,BLACK,.97f);
-        nav(BACK,t("<   WORLDS","<  返回"),55,20,113,true);
+        nav(BACK,t("<   BACK","<  返回"),55,20,113,true);
         nav(PREVIOUS,"<",218,20,48,true);
-        c.text(MONO,"0"+(a.mode+1)+"  /  03",351,42,15,WHITE,MID,152);
+        c.text(MONO,dungeon?t("DUNGEON","地牢"):number(a.mode+1)+"  /  03",351,42,15,WHITE,MID,152);
         nav(NEXT,">",437,20,48,true);
         nav(MANUAL,t("[F1]  CONTROLS","[F1]  操作"),1122,20,154,true);
         nav(OPTIONS,t("SETTINGS","设置"),1292,20,123,true);
         nav(LANGUAGE,t("中文","ENGLISH"),1433,20,104,true);
-        c.text(TITLE,NAMES[a.mode],74,179,104,BLACK,LEFT,613);
+        c.text(TITLE,NAMES[a.mode],74,179,104,dungeon?WHITE:BLACK,LEFT,613);
         if (zh) {
             c.slash(80,253,96,41,7,BLACK,1);
             c.centre(CHINESE[a.mode],131,274,23,accent);
         }
-        c.text(LABEL,objective(a.mode,zh),zh?200:80,274,zh?19:23,BLACK,LEFT,zh?472:601);
+        c.text(LABEL,objective(a.mode,zh),zh?200:80,274,zh?19:23,dungeon?WHITE:BLACK,LEFT,zh?472:601);
         c.slash(67,322,636,441,42,BLACK,.94f);
         c.text(MONO,t("STAGE","赛道"),138,350,14,MUTED,LEFT,0);
         c.text(MONO,t("S TIME","目标 S"),495,350,14,GOLD,MID,88);
@@ -307,6 +353,13 @@ public final class Menu {
         String[] motion={k.movement(zh),move},camera={"MOUSE",look};
         String[] pivot={k.label(TURN_AROUND)+"  /  "+k.label(MAP),turn},restart={k.label(RETRY)+"  /  ESC",end};
         String left="LMB  /  "+k.label(PRIMARY),right="RMB  /  "+k.label(SECONDARY);
+        if(mode==Session.DEPTHS) return new String[][]{
+            motion,camera,{k.label(JUMP),zh?"踩杀时按住再跳，"+slide+" 滑铲":"Hold to bounce off a stomp. "+slide+" slides"},
+            {k.label(DASH),zh?"冲刺中可以转弯，撞碎敌人或木门":"Steer a dash through enemies or timber"},
+            {left,zh?"出拳、挥刀、开枪。空枪可近身砸击":"Punch, slash, fire or bash with an empty gun"},
+            {right,zh?"空手飞踢或钩索，持武器时投掷":"Kick or hook unarmed. Throw a held weapon"},
+            {k.label(SPECIAL),zh?"蓄满后化魔，撞碎敌人并加速":"At full charge, transform to rush through foes"},
+            pivot,restart};
         if (mode==0) return new String[][]{
             motion,camera,{k.label(JUMP),jump},{k.label(DASH),zh?"冲刺，穿过敌人或撞破木障":"Dash through spirits and timber gates"},
             {left,zh?"射击，11 米内可击破封印":"Fire. Break seals within 11 m"},

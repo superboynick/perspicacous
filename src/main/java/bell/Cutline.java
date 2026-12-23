@@ -21,21 +21,21 @@ import static java.lang.Math.*;
 /** Desktop screens, clock and input. Course logic never reads wall time. */
 public class Cutline extends ApplicationAdapter {
     public enum Page {
-        HOME, COURSES, CIRCUIT, CHALLENGE_LIST, PLAY, PRACTICE, PAUSE, SETTINGS, KEYS, HELP,
+        TITLE_SCREEN, HOME, COURSES, CIRCUIT, CHALLENGE_LIST, PLAY, PRACTICE, PAUSE, SETTINGS, KEYS, HELP,
         RESULTS, REPLAY, END_CIRCUIT, QUIT;
         public boolean controlsRunner(){return this==PLAY || this==PRACTICE;}
     }
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
-    public static final int WATCH=107, MARATHON=108, DEMO=109, TRAIN_LEG=110;
+    public static final int WATCH=107, MARATHON=108, DEMO=109, TRAIN_LEG=110, TO_TITLE=111;
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
     public final CircuitBook circuits;
     public Circuit circuit;
     public Session game;
-    public Page page=Page.HOME;
+    public Page page=Page.TITLE_SCREEN;
     public RecordBook.Best previous, benchmark;
     /** A guide can be the opponent without becoming a personal record. */
     public RecordBook.Best opponent(){
@@ -121,12 +121,20 @@ public class Cutline extends ApplicationAdapter {
         scores=new RecordBook(home);
         circuits=new CircuitBook(home);
         Arrays.fill(last,0);
-        choice=mode=options.newProfile?Session.BELL:options.lastMode;
-        if(!options.newProfile) last[mode]=options.lastCourse;
+        mode=Session.DEPTHS;
+        if(!options.newProfile) last[options.lastMode]=min(options.lastCourse,Catalog.COUNTS[options.lastMode]-1);
         for (int m=0;m<Catalog.MODES;m++){
             if(!options.newProfile && options.lastMode==m) continue;
             while (last[m]+1<Catalog.COUNTS[m] && scores.time(m*100+last[m])>0) last[m]++;
         }
+    }
+
+    /** Starting at the first uncleared floor never alters the remembered
+     * selection for the city, snow or rail campaigns. */
+    public int nextFloor() {
+        int n=Catalog.COUNTS[Session.DEPTHS];
+        for(int i=0;i<n;i++)if(scores.time(Session.DEPTHS*100+i)<=0)return i;
+        return last[Session.DEPTHS];
     }
 
     @Override public void create() {
@@ -206,7 +214,7 @@ public class Cutline extends ApplicationAdapter {
         if (pausedByFocus){
             pausedByFocus=false;
             if(page==Page.PLAY) pauseGame();
-        } else if(droppedTape!=null && (page==Page.HOME || page==Page.COURSES)) {
+        } else if(droppedTape!=null && (page==Page.HOME || page==Page.TITLE_SCREEN || page==Page.COURSES)) {
             loadSharedRace();
         } else if(focused && ignore){
             controls.blockHeld();
@@ -266,7 +274,10 @@ public class Cutline extends ApplicationAdapter {
             dashBuffer.clear();
         }
         accumulator+=used*Run.HZ;
-        while (accumulator>=1 && !run.ended()) {
+        // The kill beat spends a longer wall-clock interval on a handful of
+        // fixed steps. Mouse look is still polled at the full display rate.
+        double cost;
+        while (!run.ended() && accumulator+1e-10>=(cost=run.tickCost())) {
             dashBuffer.before(run,commands);
             controls.beforeTick(run.player,commands);
             if(capture!=null)capture.capture(run,commands);
@@ -274,10 +285,10 @@ public class Cutline extends ApplicationAdapter {
             run.step(commands);
             dashBuffer.after(run);
             controls.consumed();
-            accumulator-=1;
+            accumulator=max(0,accumulator-cost);
             if(practiceDone()){accumulator=0;break;}
         }
-        eyeOffset.sample(run.player,accumulator);
+        eyeOffset.sample(run.player,accumulator/run.tickCost());
         drainEvents();
         if(page==Page.PLAY && run.ended())finish();
     }
@@ -443,7 +454,7 @@ public class Cutline extends ApplicationAdapter {
 
     /** Defer file I/O to the render thread after the window is ready. */
     void filesDropped(String[] files){
-        if(page!=Page.HOME && page!=Page.COURSES){
+        if(page!=Page.HOME && page!=Page.TITLE_SCREEN && page!=Page.COURSES){
             notify(t("Drop a race on the home or course screen","请在主界面或选关页拖入录像"));
             return;
         }
@@ -607,7 +618,7 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void screen(Page next,int selected,boolean retry){
-        if((page==Page.RESULTS || page==Page.CIRCUIT) && (next==Page.HOME || next==Page.COURSES))
+        if((page==Page.RESULTS || page==Page.CIRCUIT) && (next==Page.HOME || next==Page.TITLE_SCREEN || next==Page.COURSES))
             sound.stopEffects();
         if(page.controlsRunner() || next.controlsRunner()) {
             boolean canRetry=page==Page.PLAY && (next==Page.PAUSE || next==Page.RESULTS);
@@ -618,7 +629,7 @@ public class Cutline extends ApplicationAdapter {
             captureMouse(next.controlsRunner());
         }
         page=next;choice=selected;hover=-1;age=0;
-        if(next==Page.COURSES || next==Page.HOME){
+        if(next==Page.COURSES || next==Page.HOME || next==Page.TITLE_SCREEN){
             benchmark=null;
             rival=null;
             resultSplits=null;
@@ -627,7 +638,7 @@ public class Cutline extends ApplicationAdapter {
         tab=false;scroll=0;draggedSlider=-1;
         lastX=Gdx.input.getX();lastY=Gdx.input.getY();
         if(menu!=null) menu.clear();
-        if(page==Page.HOME) sound.menu();
+        if(page==Page.HOME || page==Page.TITLE_SCREEN) sound.menu();
         if(page==Page.COURSES) sound.browse(mode);
     }
 
@@ -700,9 +711,19 @@ public class Cutline extends ApplicationAdapter {
         courses(last[mode]);
     }
 
+    private void titleScreen(){
+        mode=Session.DEPTHS;
+        screen(Page.TITLE_SCREEN,0);
+    }
+
+    private void campaignBack(){
+        if(mode==Session.DEPTHS)titleScreen();
+        else screen(Page.HOME,mode);
+    }
+
     private void back(){
         switch(page) {
-            case COURSES -> screen(Page.HOME,mode);
+            case COURSES -> campaignBack();
             case CIRCUIT -> courses(level);
             case PAUSE -> resumeGame();
             case KEYS -> {
@@ -717,15 +738,16 @@ public class Cutline extends ApplicationAdapter {
                 screen(parent,parentChoice);
             }
             case RESULTS -> leaveCourse();
-            case QUIT -> screen(Page.HOME,mode);
-            case HOME -> screen(Page.QUIT,0);
+            case QUIT -> campaignBack();
+            case TITLE_SCREEN -> screen(Page.QUIT,0);
+            case HOME -> titleScreen();
             default -> { }
         }
     }
 
     private int count() {
         return switch (page) {
-            case HOME -> 3;
+            case HOME, TITLE_SCREEN -> 3;
             case COURSES -> Catalog.COUNTS[mode];
             case PAUSE -> 5;
             case SETTINGS -> SETTINGS_COUNT+1;
@@ -792,6 +814,13 @@ public class Cutline extends ApplicationAdapter {
         if(pressed(M)&&page==Page.COURSES) {screen(Page.CIRCUIT,0);return;}
         if(pressed(M)&&page==Page.CIRCUIT) {startCircuit();return;}
         if(page==Page.PAUSE&&pressed(P)){resumeGame();return;}
+        if(page==Page.TITLE_SCREEN) {
+            if(pressed(O)){showChild(Page.SETTINGS);return;}
+            if(pressed(NUM_1)){selectCampaign(Session.DEPTHS);return;}
+            if(pressed(NUM_2)){selectCampaign(Session.SNOW);return;}
+            if(pressed(NUM_3)){selectCampaign(Session.PORT);return;}
+            if(pressed(TAB)){activate(2);return;}
+        }
         if(page==Page.COURSES||page==Page.HOME) {
             if(pressed(O)){showChild(Page.SETTINGS);return;}
             for(int i=0;i<count();i++) if(pressed(NUM_1+i)){
@@ -818,8 +847,8 @@ public class Cutline extends ApplicationAdapter {
                 if(choice<KeyLayout.COUNT)focusChoice((choice+KeyLayout.COUNT/2)%KeyLayout.COUNT);
                 return;
             }
-            if(page==Page.COURSES) {selectCampaign(floorMod(mode+horizontal,3));return;}
-            if(page==Page.HELP) {mode=floorMod(mode+horizontal,3);return;}
+            if(page==Page.COURSES) {selectCampaign(floorMod(mode+horizontal,Catalog.MODES));return;}
+            if(page==Page.HELP) {mode=floorMod(mode+horizontal,Catalog.MODES);return;}
             move+=horizontal;
         }
         if(move!=0){ hover=-1;focusChoice(floorMod(choice+move,count())); }
@@ -839,6 +868,7 @@ public class Cutline extends ApplicationAdapter {
     private void activate(int id){
         sound.ui("confirm");
         if(id==BACK) {back();return;}
+        if(id==TO_TITLE){titleScreen();return;}
         if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}
         if(id==TRAIN_LEG){practiceSuggestion();return;}
         if(id==MARATHON){screen(Page.CIRCUIT,0);return;}
@@ -847,11 +877,19 @@ public class Cutline extends ApplicationAdapter {
         if(id==OPTIONS) {showChild(Page.SETTINGS);return;}
         if(id==MANUAL) {showChild(Page.HELP);return;}
         if(id==PREVIOUS||id==NEXT) {
-            int m=floorMod(mode+(id==PREVIOUS?-1:1),3);
+            int m=floorMod(mode+(id==PREVIOUS?-1:1),Catalog.MODES);
             if(page==Page.HELP)mode=m; else selectCampaign(m);
             return;
         }
         switch(page) {
+            case TITLE_SCREEN -> {
+                if(id==0)start(Session.DEPTHS,nextFloor(),false);
+                else if(id==1)selectCampaign(Session.DEPTHS);
+                else{
+                    mode=options.lastMode==Session.DEPTHS?Session.BELL:options.lastMode;
+                    screen(Page.HOME,mode);
+                }
+            }
             case HOME -> selectCampaign(id);
             case COURSES -> start(mode,id,false);
             case CIRCUIT -> {
@@ -872,7 +910,7 @@ public class Cutline extends ApplicationAdapter {
                 else if(id==0) {
                     if(circuit!=null)circuit.finishLeg(game);
                     if(level+1<Catalog.COUNTS[mode]) start(mode,level+1,false,benchmark!=null&&!racingRival());
-                    else screen(Page.HOME,mode);
+                    else campaignBack();
                 } else if(id==1) retry();
                 else leaveCourse();
             }

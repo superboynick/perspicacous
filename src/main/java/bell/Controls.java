@@ -131,7 +131,7 @@ final class Controls {
      * tick for the second action instead of replacing the first one. */
     private void weapons(Session session,boolean fire,boolean secondary){
         Runner p=session.player;
-        boolean queued=session.mode==Session.SNOW && (secondary && pendingFire && !input.grapple
+        boolean queued=(session.mode==Session.SNOW || session.mode==Session.DEPTHS) && (secondary && pendingFire && !input.grapple
                 || fire && input.grapple && !pendingFire);
         if(queued){
             if(followUp==FollowUp.NONE){

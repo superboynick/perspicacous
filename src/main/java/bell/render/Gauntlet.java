@@ -1,5 +1,11 @@
 package bell.render;
 
+import bell.game.Chain;
+import bell.game.Run;
+
+import static java.lang.Math.max;
+import static java.lang.Math.min;
+
 /**
  * The courier's bell caster. Camera space looks down -Z. After placement, all the
  * parts use centimetres, with the origin at the breech and the barrel down -Z.
@@ -19,7 +25,8 @@ public final class Gauntlet {
     private int mask, edge, trim, shell, light, core, skin;
 
     public void draw(InkMesh mesh, float time, float stride, float run, float slide,
-                     float kick, float tether, float demon, float swayX, float swayY, float speed) {
+                     float kick, float tether, float demon, float swayX, float swayY, float speed,
+                     Run attempt, float motion) {
         this.m = mesh;
         this.time = time;
         this.stride = stride;
@@ -37,14 +44,54 @@ public final class Gauntlet {
         core = mix(WHITE, 0xffef8a, demon);
         skin = mix(0xf5aa75, 0x913127, demon);
 
+        Chain chain=attempt.chainMoves;
+        float swing=0, boot=0, up=0, catchBeat=0;
+        if(chain!=null) {
+            catchBeat=max(0,1-(attempt.ticks-chain.weapons.pickedAt)/17f);
+            float flight=max(0,1-(attempt.ticks-chain.weapons.thrownAt)/19f);
+            swing=sin(flight*3.141593f);
+            if(chain.kickTarget && attempt.player.pull>0) {
+                float left=attempt.player.dist(attempt.player.pullX,attempt.player.pullZ);
+                boot=max(0,1-left/10);
+            }
+            boot=max(boot,min(1,chain.kick*1.4f/Chain.KICK));
+            up=sin(chain.spring*3.141593f/.24f);
+        }
         float step = sin(stride) * run;
         float bob = sin(2 * stride - .6f) * run;
         float lift = kick * (2 - kick);
+        float punch=0,cut=0,bash=0;
+        boolean left=false;
+        if(chain!=null) {
+            float age=attempt.ticks-chain.swingAt;
+            left=chain.swing==Chain.Swing.LEFT;
+            punch=arc(age,6,23);
+            if(chain.swing==Chain.Swing.BASH)bash=punch;
+            if(chain.swing==Chain.Swing.SLASH || chain.swing==Chain.Swing.BACKHAND)cut=arc(age,10,28);
+            if(chain.swing!=Chain.Swing.LEFT && chain.swing!=Chain.Swing.RIGHT)punch=0;
+            if(!chain.weapons.pistol()){
+                boolean knife=chain.weapons.blade();
+                fist(1,knife,left?0:punch,cut,chain.swing==Chain.Swing.BACKHAND,
+                        step,bob,boot,up,swing,swayY,catchBeat,motion);
+                if(tether<.75f)fist(-1,false,left?punch:0,0,false,
+                        -step,bob,boot,up,0,swayY,0,motion);
+                if(tether>.001f)leftHand(tether);
+                if(boot>.005f || up>.005f)kickBoot(max(boot,up*.76f),up);
+                this.m=null;
+                return;
+            }
+        }
         m.push();
         glow(0);
-        m.translate(.240f + .008f * step + .007f * swayX - .018f * slide,
+        float drawBack=motion*(.075f*boot+.045f*swing+.024f*up);
+        if(chain!=null){
+            m.translate(-.158f*bash,-.129f*catchBeat+.069f*bash,-.23f*bash);
+            m.rotateZ(9*catchBeat-19*bash);
+            m.rotateX(-17*catchBeat+8*bash);
+        }
+        m.translate(.240f + .008f * step + .007f * swayX - .018f * slide + drawBack,
                     -.135f + .006f * bob + .002f * sin(2.8f * time) + .006f * swayY
-                        - .020f * slide - .009f * rush + .006f * lift,
+                        - .020f * slide - .009f * rush + .006f * lift - drawBack,
                     -.439f + .016f * lift + .008f * step + .007f * rush);
         m.rotateY(7 + 1.6f * swayX + 1.2f * step + .6f * lift - 1.1f * slide);
         m.rotateX(1.6f + 6.8f * lift + 1.8f * swayY - 1.8f * rush);
@@ -59,7 +106,8 @@ public final class Gauntlet {
         if (kick > .58f) flash();
         m.pop();
 
-        if (tether > .001f || demon > .001f) leftHand(tether);
+        if (tether>.001f || demon>.001f)leftHand(tether);
+        if (boot>.005f || up>.005f) kickBoot(max(boot,up*.76f),up);
         this.m = null;
     }
 
@@ -421,6 +469,118 @@ public final class Gauntlet {
         m.rod(.06f,4.2f,-.96f, -.29f,5.23f,-3.35f, .45f,.014f,5,SUN);
         m.tri(-.51f,.97f,.73f, .42f,1.84f,.74f, .01f,3.44f,.21f, IVORY);
         glow(0);
+    }
+
+    private static float arc(float frames,float peak,float duration) {
+        float t=frames<peak?frames/peak:(duration-frames)/(duration-peak);
+        t=max(0,min(1,t));
+        return t*t*(3-2*t);
+    }
+
+    /** Camera-space boxing guard. Each punch leads with the knuckles. The
+     * off hand remains in guard while the other extends and retracts. */
+    private void fist(int side,boolean knife,float punch,float cut,boolean backhand,
+                      float step,float bob,float boot,float drop,float toss,float vertical,
+                      float catchBeat,float motion) {
+        float angle=backhand?-1:1;
+        float cross=knife?cut:0;
+        float drive=.204f*punch+.212f*cross+.19f*toss;
+        float x=(knife?.278f:.247f)+.014f*step+.036f*rush+.047f*boot+.022f*slide-drive;
+        float y=(knife?-.197f:-.178f)+.008f*bob-.027f*rush-.021f*slide+.122f*punch+.115f*toss+.09f*cross;
+        y+=.007f*vertical-.084f*boot-.033f*drop-.065f*catchBeat;
+        float z=(knife?-.457f:-.399f)-.34f*punch-.203f*toss-.12f*cross+.014f*step;
+        m.push();
+        m.translate(side*x+.007f*sway,y+.0028f*sin(time*3.1f)*motion,z);
+        m.rotateY(side*((knife?15:29)+12*punch+14*toss-18*cross)+3*sway);
+        m.rotateX((knife?19:13)+4*step-5*vertical+10*punch+10*catchBeat);
+        m.rotateZ(side*(knife?-9+94*cross*angle+19*catchBeat:-30+3*step-42*punch+12*toss));
+        m.scale(.01f*side,.01f,.01f);
+        m.push();
+        m.translate(0,-1.42f,3.12f);
+        m.rotateY(8);
+        m.rotateX(knife?4:17);
+        m.rod(0,-.6f,17,0,-4.4f,59,7.6f,11.4f,8,CLOTH);
+        cuff();
+        m.pop();
+        if(!knife)m.scale(1.16f,1.13f,1.05f);
+        m.rod(-.35f,-1.28f,4.18f,.41f,.29f,-4.26f,4.31f,5.56f,8,BLACK);
+        m.rod(.33f,.31f,-1.9f,.12f,.53f,-5.69f,5.31f,5.46f,8,CLOTH);
+        // Lacquered backplate, chevrons and the cuff's small brass bell.
+        m.push();m.translate(0,1.97f,.31f);
+        m.quad(-3.38f,3.56f,1.49f,2.57f,3.26f,1.83f,4.1f,4.19f,-4.73f,-3.91f,4.54f,-5.8f,
+                demon>.4f?OXBLOOD:VERMILION);
+        m.tri(-3.62f,4.24f,-4.12f,3.41f,4.41f,-3.82f,.04f,4.17f,.3f,mask);
+        m.tri(-2.48f,4.45f,-3.79f,2.81f,4.51f,-3.61f,.04f,4.35f,-.5f,INK);
+        m.push();
+        m.translate(.06f,4.63f,-2.66f);m.rotateX(90);m.rotateZ(45);
+        glow(1);m.box(0,0,0,1.83f,1.83f,.38f,light);glow(0);m.pop();
+        m.pop();
+        for(int i=0;i<4;i++){
+            m.push();
+            float finger=-3.84f+i*2.54f;
+            float h=i==0?.91f:i==3?.84f:1;
+            m.translate(finger,3.32f*h,-4.97f);
+            m.rotateX(6*(1-h)+12*toss);
+            m.rotateY(-finger*1.45f);
+            m.rod(0,-.2f,.3f,0,.82f,-2.84f*h,1.69f,1.43f,6,INK);
+            m.rod(0,.17f,0,0,.98f,-2.49f*h,1.55f,1.49f,6,i%3==0?edge:mask);
+            m.rod(0,.64f,-1.91f*h,0,1,-2.57f*h,1.59f,1.54f,6,trim);
+            m.rod(0,.74f,-2.46f*h,0,-2.15f,-3.67f*h,1.57f,1.41f,6,VERMILION);
+            m.rod(0,-2.05f,-3.6f*h,0,-4.65f,-2.49f,1.42f,1.12f,6,BLACK);
+            if(demon>.01f){
+                m.push();m.translate(0,1.21f,-2.54f*h);
+                m.scale(demon,demon,demon);
+                m.rod(0,0,0,0,1.31f,-2.11f,1.09f,.7f,5,VERMILION);
+                m.rod(0,1.31f,-2.11f,.13f,1.01f,-5.73f,.75f,.03f,5,SUN);
+                m.pop();
+            }
+            m.pop();
+        }
+        m.rod(-2.42f,-1.03f,1.6f,-4.83f,-.16f,-3.31f,2.32f,2.35f,6,BLACK);
+        m.rod(-4.82f,-.09f,-3.29f,-4.07f,1.46f,-5.77f,2.29f,1.78f,7,trim);
+        m.rod(-4.14f,1.29f,-5.57f,-2.86f,1.17f,-7.38f,1.81f,1.41f,6,skin);
+        if(knife) {
+            m.translate(-.23f,1.57f,-6.61f);
+            m.rotateZ(18+6*step-29*cross*angle);
+            m.rotateX(-36+6*step-19*cross);
+            m.rotateY(-29+54*cross*angle);
+            Moonblade.draw(m);
+        }
+        m.pop();
+    }
+
+    /** Foreshortened shin, lacquered greave, cloth wrap and a split toe. */
+    private void kickBoot(float extend,float drop) {
+        m.push();
+        m.translate(.046f+.063f*(1-extend),-.494f+.316f*extend-.037f*drop,
+                    -.408f-.346f*extend);
+        m.rotateY(-10-6*drop);
+        m.rotateZ(11+20*(1-extend));
+        m.rotateX(7+21*drop);
+        m.scale(.01f,.01f,.01f);
+        m.rod(1,-16,36, 0,-9,0, 8.8f,5.9f,8,INK);
+        m.rod(1,-15,34, 0,-8,2, 8.4f,5.7f,8,CLOTH);
+        m.rod(0,-9,2,0,-9,-3, 5.9f,6.1f,8,IRON);
+        for(int i=0;i<5;i++) {
+            float y=-9.2f-i*1.16f, z=2.1f+i*5.6f;
+            m.rod(0,y,z,0,y-.9f,z+4.7f,6.3f+i*.49f,6.8f+i*.49f,7,i%2==0?BLACK:SLEEVE);
+            m.rod(0,y,z-.4f,0,y,z+.52f,6.64f+i*.49f,6.64f+i*.49f,7,i==0?GOLD:RED);
+            m.quad(-3,y+5.8f+i*.52f,z,0,y+7.1f+i*.53f,z+2.5f,3,y+5.8f+i*.52f,z,
+                    0,y+6.88f+i*.5f,z+5.6f,i%2==0?VERMILION:BRASS);
+        }
+        m.rod(0,-10,-2.3f,0,6,-3.2f, 6.4f,5.6f,7,BLACK);
+        m.rod(0,-8,-5,0,6,-5.2f, 6.5f,5.7f,7,INK);
+        m.rod(0,-8,-3.9f,0,7,-4.4f,6.42f,5.46f,7,RED);
+        for(int s=-1;s<=1;s+=2) {
+            m.rod(s*2.41f,3,-3,s*2.56f,10,-3.7f,3.46f,2.56f,6,IRON);
+            m.rod(s*2.56f,8,-3.27f,s*2.56f,10.37f,-3.69f,3.18f,2.43f,6,trim);
+            for(int i=0;i<3;i++)
+                m.rod(s*4.6f,-4+i*3,1.6f,-s*4.6f,-2+i*3,1.48f,.59f,.48f,4,i==2?BONE:CORD);
+        }
+        glow(.93f);
+        m.tri(-1.9f,-5,4.3f,1.9f,-5,4.3f,0,-.09f,4.72f,light);
+        glow(0);
+        m.pop();
     }
 
     private void flash() {

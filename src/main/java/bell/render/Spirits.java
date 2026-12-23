@@ -17,24 +17,25 @@ final class Spirits {
     private InkMesh m;
     private Runner player;
     private float time;
+    private Maze ground;
 
     void build(InkMesh mesh, Run run, float seconds) {
         m=mesh;
         player=run.player;
         time=seconds;
-        Maze map=run.maze;
+        Maze map=ground=run.maze;
         for(int i=0;i<run.taken.length;i++) if(!run.taken[i]) seal(map.seals.get(i),i);
         for(int i=0;i<run.spent.length;i++) if(!run.spent[i]) token(map.tokens.get(i),i);
         for(Maze.Point ring:map.rings) ring(ring);
         for(Maze.Point gate:map.gates) if(map.at(gate.col(),gate.row())=='%') gate(gate);
         portal(map.exit,run.open());
         for(Shade s:run.shades) if(s.alive()) {
-            footprint(s.x,s.z,s.hunter?.69f:.49f);
+            footprint(s.x,s.y,s.z,s.hunter || s.warden?.69f:.49f);
             m.push(); m.translate(s.x,0,s.z);
             m.rotateY((float)-toDegrees(s.yaw));
             apparition.draw(m,s,time);
             m.pop(); m.glow(0); m.mat(PLAIN);
-            if (!s.hunter && s.windup>0) {
+            if (!s.hunter && s.windup>0 && (!s.warden || s.weapon!=null && s.weapon.ammo()>0)) {
                 m.glow(.93f);
                 m.rod(s.x,s.eye(),s.z,s.aimX,s.aimY,s.aimZ,.012f,.017f,3,0xfe3127);
                 m.glow(0);
@@ -46,14 +47,18 @@ final class Spirits {
             m.rod(b.x,b.y-.18f,b.z,b.x,b.y+.18f,b.z,.125f,.125f,6,0xffdb4d);
             m.glow(0);
         }
-        weather(run.stage);
+        if(run.depth!=null) {
+            Underkeep.bars(m,run);
+            WeaponArt.items(m,run,time);
+        }
+        else weather(run.stage);
     }
 
     private void face(float x,float z) { m.rotateY((float)toDegrees(atan2(player.x-x,player.z-z))); }
 
-    private void footprint(float x,float z,float r) {
+    private void footprint(float x,float y,float z,float r) {
         m.mat(SHADOW);
-        m.push(); m.translate(x,.022f,z); m.rotateX(-90); m.scale(1,.78f,1);
+        m.push(); m.translate(x,y+.022f,z); m.rotateX(-90); m.scale(1,.78f,1);
         m.ring(0,0,0,r,r,10,0x3b2b40);
         m.pop(); m.mat(PLAIN);
     }
@@ -62,7 +67,7 @@ final class Spirits {
         float t=time*2.8f+i;
         float x=point.x(),z=point.z();
         m.push();
-        m.translate(x, Aim.SEAL_Y+.13f*(float)sin(t),z);
+        m.translate(x, ground.deck(point)+Aim.SEAL_Y+.13f*(float)sin(t),z);
         face(x,z);
         m.glow(.94f);
         m.ring(0,0,-.025f,.96f,.126f,24,0x052d35);
@@ -89,13 +94,13 @@ final class Spirits {
         }
         m.glow(0);
         m.pop();
-        m.push(); m.translate(x,.043f,z); m.rotateX(90);
+        m.push(); m.translate(x,ground.deck(point)+.043f,z); m.rotateX(90);
         m.glow(1); m.ring(0,0,0,1.29f,.046f,24,MINT);
         m.glow(0); m.pop();
     }
 
     private void token(Maze.Point point,int i) {
-        float y=.94f+.135f*(float)sin(time*3.4f+i);
+        float y=ground.deck(point)+.94f+.135f*(float)sin(time*3.4f+i);
         m.push(); m.translate(point.x(),y,point.z()); m.rotateY(time*98+i*43);
         m.glow(.88f);
         m.rod(0,-.38f,0,0,.063f,0,.01f,.21f,4,0xbf58ff);
@@ -104,7 +109,7 @@ final class Spirits {
     }
 
     private void ring(Maze.Point point) {
-        m.push(); m.translate(point.x(), Aim.RING_Y,point.z()); face(point.x(),point.z());
+        m.push(); m.translate(point.x(), ground.deck(point)+Aim.RING_Y,point.z()); face(point.x(),point.z());
         m.glow(.86f);
         m.ring(0,0,0,.74f,.24f,14,INK);
         m.ring(0,0,.02f,.682f,.11f,14,GOLD);
@@ -117,7 +122,7 @@ final class Spirits {
     }
 
     private void gate(Maze.Point point) {
-        m.push(); m.translate(point.x(),0,point.z());
+        m.push(); m.translate(point.x(),ground.deck(point),point.z());
         m.mat(WOOD); m.box(0,1.4f,0,3.994f,2.8f,3.994f,0x854236);
         m.mat(PLAIN);
         for(int j=0;j<4;j++) {
@@ -138,7 +143,7 @@ final class Spirits {
     private void portal(Maze.Point pt,boolean open) {
         float x=pt.x(),z=pt.z();
         float distance=player.dist(x,z);
-        m.push(); m.translate(x,1.81f,z); face(x,z);
+        m.push(); m.translate(x,ground.deck(pt)+1.81f,z); face(x,z);
         m.glow(open?1:.48f);
         m.ring(0,0,0,1.74f,.125f,36,open?GOLD:0x795043);
         m.ring(0,0,.02f,1.47f,.045f,36,open?PAPER:0x8b6949);

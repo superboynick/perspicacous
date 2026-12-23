@@ -34,6 +34,7 @@ public final class SceneRenderer implements Disposable {
     private final InkMesh.Batch actors=new InkMesh.Batch(false), hands=new InkMesh.Batch(false);
     private final Mesh screen;
     private final Texture noise;
+    private Texture vaultLight;
     private FrameBuffer sunmap, canvas;
     public final PerspectiveCamera camera=new PerspectiveCamera();
     private final PerspectiveCamera handView=new PerspectiveCamera();
@@ -108,7 +109,10 @@ public final class SceneRenderer implements Disposable {
             batchCount=0;
             staticTris=0;
             pen.clear();
-            if(session.bell!=null) new Village(session.bell.stage,session.bell.maze,pen).draw(this::flush);
+            if(vaultLight!=null){vaultLight.dispose();vaultLight=null;}
+            if(session.mode==Session.DEPTHS)
+                vaultLight=new Underkeep(session.bell,pen,session.palette).draw(this::flush);
+            else if(session.bell!=null) new Village(session.bell.stage,session.bell.maze,pen).draw(this::flush);
             else session.other.scenery(pen,this::flush);
             flush(pen);
             trimBuildings(batchCount);
@@ -196,17 +200,37 @@ public final class SceneRenderer implements Disposable {
         lean+=(p.bank-lean)*smooth;
         float peak=p.powered()?.113f:.182f;
         recoil=min(1,max(0,p.gun/peak));
+        if(session.mode==Session.DEPTHS){
+            int since=session.bell.ticks-session.bell.chainMoves.shotAt;
+            recoil=max(0,1-since/(peak*120));
+        }
         float dx=(float)IEEEremainder(p.yaw-lastYaw,PI*2), dy=p.pitch-lastPitch;
         float f=1/max(.002f,dt);
         swayX+=(max(-1,min(1,dx*f*.26f))-swayX)*smooth;
         swayY+=(max(-1,min(1,dy*f*.26f))-swayY)*smooth;
         lastYaw=p.yaw; lastPitch=p.pitch;
         rush+=(min(1,max(0,(speed-10f)*.061f))-rush)*smooth;
+        boolean well=session.mode==Session.DEPTHS;
+        float fall=well?min(1,max(0,(-p.vy-3)*.078f)):0;
         float roll=motion*(1.4f*lean+2.11f*crouch+session.roll());
         float bounce=motion*(.021f*running*(float)sin(p.stride*2)-.087f*(float)sin(p.landing*PI/.19f));
+        float impact=0;
+        if(well){
+            bell.game.Chain act=session.bell.chainMoves;
+            int since=session.bell.ticks-act.hitAt;
+            impact=since>=0 && since<16?1-since/16f:0;
+            float land=p.landing/.145f;
+            float weight=min(1,max(.2f,(p.landSpeed-4)*.095f));
+            float dip=weight*(float)sin(land*PI);
+            bounce=motion*(.017f*running*(float)sin(p.stride*2)-.073f*dip
+                    +.025f*impact*(float)sin(since*1.19f));
+            roll=motion*(lean*1.92f+crouch*2.7f+impact*1.36f*(float)cos(since*.81f));
+        }
         camera.viewportWidth=w;
         camera.viewportHeight=h;
         camera.fieldOfView=options.fov+motion*(min(4,smoothedSpeed*.36f)+rush*6.6f+demon*1.9f);
+        if(well)camera.fieldOfView=options.fov+motion*(min(3.4f,smoothedSpeed*.29f)
+                +rush*8.4f+fall*4.8f+demon*1.85f-2.4f*impact);
         camera.position.set(p.x,p.eyeY()+bounce,p.z);
         if(offset!=null)camera.position.add(offset.x,offset.y,offset.z);
         camera.direction.set(p.fx(),p.fy(),p.fz()).nor();
@@ -247,13 +271,13 @@ public final class SceneRenderer implements Disposable {
         pen.clear();
         if(s.bell!=null) spirits.build(pen,s.bell,time);
         else s.other.actors(pen,time);
-        sparks.draw(pen,dt,camera);
+        sparks.draw(pen,dt/(float)s.tickCost(),camera);
         if (options.ghost) sparks.ghost(pen,ghost,s,camera);
         actors.set(pen);
         pen.clear();
         float fx=options.cameraMotion();
         if(s.bell!=null) gun.draw(pen,time,p.stride,running*fx,crouch,recoil,tether,demon,
-                swayX*fx,swayY*fx,p.speed);
+                swayX*fx,swayY*fx,p.speed,s.bell,fx);
         else s.other.hands(pen,time,swayX*fx,swayY*fx);
         hands.set(pen);
 
@@ -268,11 +292,15 @@ public final class SceneRenderer implements Disposable {
         drawSky(s);
         Gdx.gl.glEnable(GL_DEPTH_TEST);
         Gdx.gl.glDepthFunc(GL_LEQUAL);
+        if(vaultLight!=null)vaultLight.bind(2);
         sunmap.getColorBufferTexture().bind(1);
         noise.bind(0);
         world.bind();
         world.setUniformi("u_noise",0);
         world.setUniformi("u_depth",1);
+        world.setUniformi("u_vault",vaultLight==null?0:2);
+        world.setUniformf("u_vaultScale",1f/s.width(),1f/s.depth());
+        world.setUniformf("u_clock",time);
         world.setUniformMatrix("u_camera",camera.combined);
         world.setUniformMatrix("u_light",light.combined);
         world.setUniformf("u_eye",camera.position);
@@ -281,7 +309,7 @@ public final class SceneRenderer implements Disposable {
         world.setUniformf("u_hand",0f);
         world.setUniformf("u_style",(float)s.mode);
         world.setUniformf("u_weather",s.bell!=null&&(s.bell.stage==Stage.MARKET||s.bell.stage==Stage.ECLIPSE)?1:0f);
-        world.setUniformf("u_range",s.mode==Session.PORT?117f:s.mode==Session.SNOW?78f:72f);
+        world.setUniformf("u_range",s.mode==Session.DEPTHS?40f:s.mode==Session.PORT?117f:s.mode==Session.SNOW?78f:72f);
         world.setUniformf("u_flash",max(0,recoil*3.5f-2.5f)*fx);
         world.setUniformf("u_shadowStep",1f/shadowSize);
         visibleTris=0;
@@ -310,7 +338,13 @@ public final class SceneRenderer implements Disposable {
         ink.setUniformf("u_style",(float)s.mode);
         ink.setUniformf("u_time",time);
         ink.setUniformf("u_motion",fx);
-        ink.setUniformf("u_rush",rush);
+        float lines=s.mode!=Session.DEPTHS ? rush :
+                max(rush,min(1,max(.0f,(-p.vy-3)*.093f)+min(.18f,p.speed*.015f)));
+        ink.setUniformf("u_rush",lines);
+        float cut=0;
+        if(s.mode==Session.DEPTHS && s.bell.chainMoves.last!=null)
+            cut=max(0,1-(s.bell.ticks-s.bell.chainMoves.last.tick())/13f);
+        ink.setUniformf("u_cut",cut);
         ink.setUniformf("u_pain",min(1,p.hurt*2.1f));
         ink.setUniformf("u_demon",demon);
         screen.render(ink,GL_TRIANGLES);
@@ -324,7 +358,7 @@ public final class SceneRenderer implements Disposable {
         sky.setUniformf("u_forward",camera.direction);
         sky.setUniformf("u_right",temp.set(camera.direction).crs(camera.up).nor().scl(tan*camera.viewportWidth/camera.viewportHeight));
         sky.setUniformf("u_up",temp.set(camera.up).scl(tan));
-        float[] lamp=LIGHTS[s.mode][s.index];
+        float[] lamp=LIGHTS[s.mode==Session.DEPTHS?0:s.mode][s.index];
         sky.setUniformf("u_sun",temp.set(lamp[0],lamp[1],-1).nor());
         sky.setUniformf("u_radius",lamp[2]);
         rgb(sky,"u_top",s.palette.sky());
@@ -342,6 +376,7 @@ public final class SceneRenderer implements Disposable {
 
     @Override public void dispose(){
         trimBuildings(0);
+        if(vaultLight!=null)vaultLight.dispose();
         world.dispose(); sky.dispose(); ink.dispose(); depth.dispose();
         actors.dispose(); hands.dispose(); screen.dispose(); noise.dispose();
         if(sunmap!=null) sunmap.dispose();

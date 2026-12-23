@@ -214,7 +214,7 @@ public final class ReplayViewer {
         }
         if(!seeked && !paused && seconds>0) {
             double before=time();
-            player.advance(min(.20,seconds)*rate(),s->offset.beforeTick(s.player),events);
+            player.watch(min(.20,seconds)*rate(),s->offset.beforeTick(s.player),events);
             offset.sample(session().player,(time()-session().time())*Run.HZ);
             visualSeconds=(float)max(0,time()-before);
         }

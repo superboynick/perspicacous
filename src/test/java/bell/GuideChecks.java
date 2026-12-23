@@ -12,7 +12,7 @@ import java.util.Locale;
 
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
-/** The default check is read-only. To deliberately rebuild the 18 resources,
+/** The default check is read-only. To deliberately rebuild the guide resources,
  * run bell.GuideChecks --generate from the project root on the test classpath. */
 public final class GuideChecks {
     private GuideChecks() {}
@@ -99,14 +99,14 @@ public final class GuideChecks {
                 Catalog.TOTAL, totalTicks, totalBytes, loadTime / 1e6, slowest / 1e6);
     }
 
-    private static void generate() throws IOException {
+    private static void generate(int first) throws IOException {
         Path resources = Path.of("src/main/resources");
         if (!Files.isDirectory(resources.resolve("maps"))) throw new IOException("Run at the project root");
         Path staging = Files.createTempDirectory("cutline-guide-builder-");
         try {
             // Use the normal recorder and loader in an empty staging folder.
             // Only publish the routes after every one passes a full replay.
-            for (int m = 0; m < Catalog.MODES; m++) for (int i = 0; i < Catalog.COUNTS[m]; i++) {
+            for (int m = first; m < Catalog.MODES; m++) for (int i = 0; i < Catalog.COUNTS[m]; i++) {
                 Tape tape = TapeChecks.record(m, i);
                 check(tape != null && tape.save(staging), "Could not serialize guide");
                 Tape read = Tape.load(staging, tape.key());
@@ -114,11 +114,11 @@ public final class GuideChecks {
                 verifyRoute(read);
             }
             Path output = Files.createDirectories(resources.resolve("guides"));
-            for (int m = 0; m < Catalog.MODES; m++) for (int i = 0; i < Catalog.COUNTS[m]; i++) {
+            for (int m = first; m < Catalog.MODES; m++) for (int i = 0; i < Catalog.COUNTS[m]; i++) {
                 Path take = Tape.path(staging, m * 100 + i);
-                Files.copy(take, output.resolve(take.getFileName()), REPLACE_EXISTING);
+                Files.copy(take, output.resolve(Path.of(GuideRuns.resource(m * 100 + i)).getFileName()), REPLACE_EXISTING);
             }
-            System.out.println("Wrote " + Catalog.TOTAL + " checked recordings to " + output);
+            System.out.println("Wrote checked recordings to " + output);
         } finally {
             for (int m = 0; m < Catalog.MODES; m++) for (int i = 0; i < Catalog.COUNTS[m]; i++)
                 Files.deleteIfExists(Tape.path(staging, m * 100 + i));
@@ -129,7 +129,8 @@ public final class GuideChecks {
 
     public static void main(String[] args) throws IOException {
         if (args.length == 0) run();
-        else if (args.length == 1 && args[0].equals("--generate")) generate();
-        else throw new IllegalArgumentException("Usage: bell.GuideChecks [--generate]");
+        else if (args.length == 1 && args[0].equals("--generate")) generate(0);
+        else if (args.length==1 && args[0].equals("--depths"))generate(Session.DEPTHS);
+        else throw new IllegalArgumentException("Usage: bell.GuideChecks [--generate|--depths]");
     }
 }

@@ -8,19 +8,22 @@ final class Pursuit {
     private final Run run;
     private final Maze maze;
     private final Runner p;
+    private final Navigation chase;
 
     Pursuit(Run run) {
         this.run = run;
         maze = run.maze;
         p = run.player;
+        chase=maze.terrain==null?run.nav:new Navigation(maze,true);
     }
 
     void step(float dt) {
+        if(chase!=run.nav)chase.update(p.x,p.y,p.z);
         for (Shade s : run.shades) {
             s.age += dt;
             if (!s.alive()) {
                 s.sleep -= dt;
-                if (s.hunter && s.sleep <= 0 && p.dist(s.spawnX, s.spawnZ) > 10) {
+                if (run.chainMoves==null && s.hunter && s.sleep <= 0 && p.dist(s.spawnX, s.spawnZ) > 10) {
                     s.x = s.spawnX;
                     s.z = s.spawnZ;
                     s.health = 3;
@@ -34,26 +37,34 @@ final class Pursuit {
             s.flash = max(0, s.flash - dt);
             s.alert = max(0, s.alert - dt);
             float dist = p.dist(s.x, s.z);
+            if (run.chainMoves!=null && run.chainMoves.attack(s,dist)) continue;
             if ((p.powered() || p.dash > 0) && dist < (p.powered() ? 3.1f : 1.64f)
-                    && p.y < 2.3f && clearSight(s)) {
-                run.strike(s, 4);
+                    && abs(p.y-s.y) < 2.3f && clearSight(s)) {
+                if(run.chainMoves==null)run.strike(s,4);
+                else run.chainMoves.harm(s,4,p.powered()?Chain.Finish.DEMON:Chain.Finish.DASH);
                 run.cue(PARRY, s.x, s.eye(), s.z);
                 continue;
             }
             if (s.stun > 0) continue;
-            if (s.hunter) hunt(s, dist, dt);
+            if (s.hunter || run.chainMoves!=null && (s.weapon==null || s.weapon.ammo()==0))
+                hunt(s, dist, dt);
             else watch(s, dist, dt);
         }
         for (int i = run.bolts.size() - 1; i >= 0; i--) {
             Shade.Bolt b = run.bolts.get(i);
             b.ttl -= dt;
+            float ox=b.x,oy=b.y,oz=b.z;
             b.x += b.dx * dt; b.y += b.dy * dt; b.z += b.dz * dt;
             char cell = maze.at(b.x, b.z);
-            if (b.ttl <= 0 || b.y <= top(cell) || cell == 'c' && b.y >= CEILING) {
+            boolean blocked=maze.terrain!=null ? !maze.visible(ox,oy,oz,b.x,b.y,b.z)
+                    : b.y<=top(cell) || cell=='c' && b.y>=CEILING;
+            if (b.ttl<=0 || blocked) {
                 run.bolts.remove(i);
             } else if (abs(p.y + p.height() * .5f - b.y) < p.height() * .5f + .2f
                     && p.dist(b.x, b.z) < .62f) {
-                run.damage(b.x - b.dx, b.z - b.dz);
+                if(run.chainMoves!=null && run.chainMoves.intercept(b.source)) {
+                    run.cue(PARRY,b.x,b.y,b.z);
+                }else run.damage(b.x-b.dx,b.z-b.dz);
                 run.bolts.remove(i);
             }
         }
@@ -68,20 +79,25 @@ final class Pursuit {
         if (s.windup > 0) {
             s.windup -= dt;
             if (s.windup <= 0) {
+                if(run.chainMoves!=null){
+                    if(s.weapon==null || !s.weapon.fire())return;
+                    run.chainMoves.weapons.enemyShots++;
+                }
                 Shade.Bolt b = new Shade.Bolt();
+                b.source=s;
                 b.x = s.x; b.y = s.eye(); b.z = s.z;
                 float dx = s.aimX - b.x, dy = s.aimY - b.y, dz = s.aimZ - b.z;
                 float v = (14 + run.stage.ordinal()) / max(.01f, (float)sqrt(dx*dx + dy*dy + dz*dz));
                 b.dx = dx * v; b.dy = dy * v; b.dz = dz * v;
                 run.bolts.add(b);
-                run.cue(STRIKE, s.x, s.eye(), s.z);
+                run.cue(run.chainMoves==null?STRIKE:GUARD_FIRE,s.x,s.eye(),s.z);
                 s.cooldown = 1.22f;
             }
         } else if (s.cooldown <= 0 && distance < 32 && clearSight(s)) {
             s.aimX = p.x + p.vx * .24f;
             s.aimY = p.eyeY() - .12f;
             s.aimZ = p.z + p.vz * .24f;
-            s.windup = .53f;
+            s.windup = run.chainMoves==null?.53f:.42f;
         }
     }
 
@@ -89,7 +105,7 @@ final class Pursuit {
         if (s.windup > 0) {
             s.windup -= dt;
             if (s.windup <= 0) {
-                if (distance < 2.75f && p.y < 1.8f && clearSight(s)) run.damage(s.x, s.z);
+                if (distance < 2.75f && abs(p.y-s.y) < 1.8f && clearSight(s)) run.damage(s.x, s.z);
                 s.cooldown = 1.18f;
                 run.cue(STRIKE, s.x, s.eye(), s.z);
             }
@@ -101,22 +117,22 @@ final class Pursuit {
             s.alert = 6;
             run.cue(HUNT, s.x, s.eye(), s.z);
         }
-        if (sees && distance < 2.2f && s.cooldown <= 0 && p.y < 1.8f) {
+        if (sees && distance < 2.2f && s.cooldown <= 0 && abs(p.y-s.y) < 1.8f) {
             s.windup = .32f;
             return;
         }
         if (distance < 1.05f && sees) return;
         float tx = p.x, tz = p.z;
-        int here = run.nav.index(s.x, s.z);
+        int here=chase.index(s.x,s.y,s.z);
         // Move to cell centres around blind corners. A thicker line test keeps
         // the shoulders clear when the player is visible through a narrow gap.
-        if (!sees || !corridor(s.x, s.z, p.x, p.z)) {
-            int next = run.nav.next(here);
+        if (!sees || !corridor(s,p.x,p.z) || maze.terrain!=null && abs(s.y-p.y)>1.6f) {
+            int next=chase.next(here);
             if (next < 0) return;
-            tx = center(next % maze.width); tz = center(next / maze.width);
-            if (!corridor(s.x, s.z, tx, tz)) {
+            tx = center(next % maze.width); tz = center(chase.row(next));
+            if (!corridor(s,tx,tz)) {
                 tx = center(here % maze.width);
-                tz = center(here / maze.width);
+                tz = center(chase.row(here));
             }
             s.routeCell = next;
         }
@@ -127,8 +143,9 @@ final class Pursuit {
         float distanceLimit = dt * (5.95f + .36f * run.stage.ordinal() + (run.open() ? 1.18f : 0));
         float v = min(1, distanceLimit / length);
         s.yaw = (float)atan2(dx, -dz);
-        if (clear(s.x + dx * v, s.z)) s.x += dx * v;
-        if (clear(s.x, s.z + dz * v)) s.z += dz * v;
+        if (clear(s.x+dx*v,s.z,s.y))s.x+=dx*v;
+        if (clear(s.x,s.z+dz*v,s.y))s.z+=dz*v;
+        if(maze.terrain!=null)s.y=maze.floorAt(s.x,s.z,.36f,s.y);
         if (maze.hunters.size() > 1) separate(s, startX, startZ, distanceLimit);
     }
 
@@ -138,7 +155,7 @@ final class Pursuit {
     private void separate(Shade s, float startX, float startZ, float stride) {
         final float space = .78f;
         for (Shade lead : run.shades) {
-            if (lead == s || !lead.hunter || !lead.alive()) continue;
+            if (lead == s || !lead.hunter || !lead.alive() || abs(lead.y-s.y)>1.4f) continue;
             float dx = s.x - lead.x, dz = s.z - lead.z;
             float d2 = dx * dx + dz * dz;
             if (d2 >= space * space || p.dist(startX, startZ) < p.dist(lead.x, lead.z)) continue;
@@ -152,19 +169,28 @@ final class Pursuit {
             float vz = s.z + dz * (push / d) - startZ;
             float k = stride / max(stride, (float)hypot(vx, vz));
             float x = startX + vx * k, z = startZ + vz * k;
-            if (clear(x, z) && p.dist(x, z) >= p.dist(s.x, s.z)) {
+            if (clear(x,z,s.y) && p.dist(x, z) >= p.dist(s.x, s.z)) {
                 s.x = x; s.z = z;
+                if(maze.terrain!=null)s.y=maze.floorAt(s.x,s.z,.36f,s.y);
             }
         }
     }
 
-    private boolean corridor(float x, float z, float tx, float tz) {
-        for (float f = .125f; f <= 1; f += .125f)
-            if (!clear(x + f * (tx - x), z + f * (tz - z))) return false;
+    private boolean corridor(Shade s,float tx,float tz) {
+        float y=s.y;
+        int slices=maze.terrain==null?8:max(8,(int)ceil(hypot(tx-s.x,tz-s.z)/.35));
+        for(int i=1;i<=slices;i++) {
+            float f=i/(float)slices;
+            float x=s.x+f*(tx-s.x),z=s.z+f*(tz-s.z);
+            if(!clear(x,z,y))return false;
+            if(maze.terrain!=null)y=maze.floorAt(x,z,.36f,y);
+        }
         return true;
     }
 
-    private boolean clear(float x, float z) {
-        return maze.floorAt(x, z, .36f) < .1f && !maze.lowRoof(x, z, .36f);
+    private boolean clear(float x,float z,float y) {
+        if(maze.terrain==null)return maze.floorAt(x,z,.36f)<.1f && !maze.lowRoof(x,z,.36f);
+        return maze.floorAt(x,z,.36f,y)<=y+Terrain.STEP_UP && !maze.lowRoof(x,z,.36f)
+                && maze.terrain.roof(x,z,.36f,y)>=y+1.9f;
     }
 }

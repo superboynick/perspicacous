@@ -60,7 +60,7 @@ public final class Options {
             fullscreen = get(p, "fullscreen", false);
             showFps = get(p, "showFps", false);
             invert = get(p, "invert", false);
-            lastMode = get(p, "mode", Session.BELL, 0, 2);
+            lastMode = get(p, "mode", Session.BELL, 0, Catalog.MODES-1);
             lastCourse = get(p, "course", 0, 0, 5);
             keys.load(p);
             newProfile = false;

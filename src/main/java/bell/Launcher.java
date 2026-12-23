@@ -36,7 +36,7 @@ public final class Launcher {
 
     public static Lwjgl3ApplicationConfiguration configuration(Cutline app,boolean hidden,boolean silent) {
         Lwjgl3ApplicationConfiguration config=new Lwjgl3ApplicationConfiguration();
-        config.setTitle("CUTLINE  /  Three races against time");
+        config.setTitle("CUTLINE  /  Last Bell");
         config.setWindowIcon("icons/mark16.png","icons/mark32.png","icons/mark48.png",
                 "icons/mark64.png","icons/mark128.png","icons/mark256.png");
         config.setWindowSizeLimits(720,405,-1,-1);

@@ -38,7 +38,7 @@ public final class VisualChecks extends Cutline {
             if(!test.complete) throw new AssertionError("Premature exit");
         } finally {
             for(int mode=0;mode<Catalog.MODES;mode++) for(int i=0;i<Catalog.COUNTS[mode];i++)
-                Files.deleteIfExists(home.resolve("times/race-"+(mode*100+i)+".bin"));
+                Files.deleteIfExists(home.resolve("times/"+Catalog.recordName(mode*100+i)+".bin"));
             Files.deleteIfExists(home.resolve("times"));
             Files.deleteIfExists(home.resolve("settings.properties"));
             Files.deleteIfExists(home.resolve(ScoreLock.FILE));
@@ -63,12 +63,16 @@ public final class VisualChecks extends Cutline {
         for(int locale=0;locale<2;locale++){
             options.zh=locale==0;
             String prefix=(options.zh?"zh-":"en-");
+            mode=Session.DEPTHS;
+            screen(Page.TITLE_SCREEN,0);
+            shot(prefix+"title");
+            if(menu.hit(210,594)!=0)throw new AssertionError("Dungeon unavailable");
             mode=1;
             screen(Page.HOME,1);
             age=1;
             shot(prefix+"home");
             if(menu.hit(800,450)!=1)throw new AssertionError("Home target missing");
-            for(int i=0;i<3;i++){
+            for(int i=0;i<Catalog.MODES;i++){
                 selectCampaign(i);
                 age=1;
                 shot(prefix+"courses-"+i);
@@ -219,12 +223,12 @@ public final class VisualChecks extends Cutline {
         smallReticles();
         guideDirections();
         screens();
-        for(int m=0;m<3;m++) for(int i=0;i<(all?Catalog.COUNTS[m]:1);i++) course(m,i);
+        for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<(all?Catalog.COUNTS[m]:1);i++) course(m,i);
         options.zh=true;
         mode=1;
         screen(Page.HOME,1);
         shot("completed");
-        if(scores.finished()!=(all?Catalog.TOTAL:3)) throw new AssertionError("Missing results");
+        if(scores.finished()!=(all?Catalog.TOTAL:Catalog.MODES)) throw new AssertionError("Missing results");
         System.out.println("Verified "+count+" views at "+Gdx.graphics.getWidth()+"x"+Gdx.graphics.getHeight());
         complete=true;
         Gdx.app.exit();

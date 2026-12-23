@@ -9,7 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 
-/** Real six-course runs and replayed ties, with an isolated circuit scoreboard. */
+/** Real course runs and replayed ties, with an isolated circuit scoreboard. */
 public final class CircuitChecks {
     private CircuitChecks() {}
 
@@ -29,7 +29,7 @@ public final class CircuitChecks {
         } catch(IllegalStateException expected) { }
     }
 
-    /** In both combat worlds a stationary player can lose. The port lets
+    /** In combat worlds a stationary player can lose. The port lets
      * players recover at a checkpoint without ending the attempt. */
     private static Session setback(int mode,int index) {
         Session game=Catalog.start(mode,index);
@@ -54,7 +54,7 @@ public final class CircuitChecks {
         check(race.previous==null && race.result()==null && !race.record,"New circuit state");
         Session other=Catalog.start((mode+1)%Catalog.MODES,0);
         rejected(()->race.retry(other));
-        rejected(()->race.retry(Catalog.start(mode,1)));
+        if(wins.length>1)rejected(()->race.retry(Catalog.start(mode,1)));
         double total=0;
         double[] legs=new double[wins.length];
         int[] attempts=new int[wins.length];
@@ -178,7 +178,7 @@ public final class CircuitChecks {
     }
 
     private static Path file(Path home,int mode) {
-        return home.resolve("circuits/circuit-"+mode+".bin");
+        return home.resolve("circuits/"+Catalog.circuitName(mode)+".bin");
     }
 
     private static void invalid(Path home,byte[] bytes) throws IOException {

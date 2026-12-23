@@ -20,6 +20,12 @@ public final class Maze {
     public final List<Point> seals = new ArrayList<>(), rings = new ArrayList<>();
     public final List<Point> hunters = new ArrayList<>(), watchers = new ArrayList<>();
     public final List<Point> tokens = new ArrayList<>(), gates = new ArrayList<>(), pads = new ArrayList<>();
+    /** A numeral in a prison map marks a portcullis and its seal cost. */
+    public record Lock(Point cell,int cost) {}
+    public final List<Lock> locks = new ArrayList<>();
+    public final boolean underground;
+    public final Terrain terrain;
+    public final List<Point> knives=new ArrayList<>(), pistols=new ArrayList<>();
     public int revision;
 
     public record Point(int col, int row) {
@@ -28,9 +34,15 @@ public final class Maze {
         public float dist2(float x, float z) { return sq(x() - x) + sq(z() - z); }
     }
 
-    public Maze(String source) {
-        layout = source;
-        String[] rows = source.stripTrailing().split("\\R");
+    public Maze(String source) { this(source, false); }
+
+    Maze(String source, boolean underground) {
+        this.underground=underground;
+        String[] grids=underground?source.stripTrailing().split("\\R---\\R",-1):new String[]{source};
+        if(grids.length>2)throw new IllegalArgumentException("Extra grid");
+        layout = grids[0];
+        String[] rows = layout.stripTrailing().split("\\R");
+        terrain=grids.length==1?null:new Terrain(rows,grids[1].split("\\R"));
         depth = rows.length;
         width = rows[0].length();
         if (width < 3 || depth < 3) throw new IllegalArgumentException("Empty maze");
@@ -42,6 +54,14 @@ public final class Maze {
                 char c = rows[z].charAt(x);
                 if ((x == 0 || x == width - 1 || z == 0 || z == depth - 1) && c != '#')
                     throw new IllegalArgumentException("Open boundary at " + x + ", " + z);
+                if (underground && c >= '1' && c <= '9') {
+                    locks.add(new Lock(new Point(x,z),c-'0'));
+                    c='#';
+                }
+                if(underground && (c=='K' || c=='P')) {
+                    (c=='K'?knives:pistols).add(new Point(x,z));
+                    c='.';
+                }
                 cells[z][x] = c;
                 Point point = new Point(x, z);
                 switch (c) {
@@ -66,6 +86,8 @@ public final class Maze {
             }
         }
         if (spawn == null || end == null || seals.isEmpty()) throw new IllegalArgumentException("Missing objective");
+        for(Lock lock:locks) if(lock.cost()>seals.size())
+            throw new IllegalArgumentException("Impossible seal gate "+lock.cell());
         start = spawn;
         exit = end;
     }
@@ -79,6 +101,17 @@ public final class Maze {
     }
 
     public char at(float x, float z) { return at(tile(x), tile(z)); }
+
+    void open(Lock lock) {
+        int x=lock.cell.col, z=lock.cell.row;
+        if(cells[z][x]!='#')return;
+        cells[z][x]='.';
+        revision++;
+    }
+
+    private float height(char cell) {
+        return underground && cell=='#' ? 12 : top(cell);
+    }
 
     public boolean breakGate(int x, int z) {
         if (at(x, z) != '%') return false;
@@ -108,12 +141,23 @@ public final class Maze {
         return dx * dx + dz * dz < r * r;
     }
 
+    public float deck(Point cell) {return deck(cell.col,cell.row);}
+    public float deck(int col,int row) {
+        return terrain==null?0:terrain.topAt(col,row,center(col),center(row));
+    }
+
     public float floorAt(float x, float z, float r) {
+        return floorAt(x,z,r,Float.POSITIVE_INFINITY);
+    }
+
+    public float floorAt(float x,float z,float r,float feet) {
+        if(r==0)return height(at(x,z))+(terrain==null?0:terrain.support(tile(x),tile(z),x,z,feet));
         float highest = 0;
         for (int row = tile(z - r); row <= tile(z + r); row++)
             for (int col = tile(x - r); col <= tile(x + r); col++)
                 if (overlaps(x, z, r, col, row))
-                    highest = max(highest, top(at(col, row)));
+                    highest = max(highest,height(at(col,row))+
+                            (terrain==null?0:terrain.support(col,row,x,z,r,feet)));
         return highest;
     }
 
@@ -142,11 +186,17 @@ public final class Maze {
         while (enter < limit) {
             float leave = min(limit, min(tx, tz));
             char c = at(col, row);
-            float h = top(c);
-            float here = y + enter * dy;
-            if (here <= h || (c == 'c' && here >= CEILING)) return enter;
-            if (dy < 0 && y + leave * dy <= h) return (h - y) / dy;
-            if (c == 'c' && dy > 0 && y + leave * dy >= CEILING) return (CEILING - y) / dy;
+            if(terrain!=null){
+                if(c=='#')return enter;
+                float hit=terrain.ray(col,row,x,y,z,dx,dy,dz,enter,leave,c);
+                if(hit<=leave)return hit;
+            }else{
+                float h = height(c);
+                float here = y + enter * dy;
+                if (here <= h || (c == 'c' && here >= CEILING)) return enter;
+                if (dy < 0 && y + leave * dy <= h) return (h - y) / dy;
+                if (c == 'c' && dy > 0 && y + leave * dy >= CEILING) return (CEILING - y) / dy;
+            }
             if (col < 0 || row < 0 || col >= width || row >= depth) return enter;
             enter = leave;
             if (tx <= tz) { col += sx; tx += stepX; }

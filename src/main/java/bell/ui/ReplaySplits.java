@@ -68,7 +68,7 @@ final class ReplaySplits {
     }
 
     static String title(Cutline a,Session s,Row row){
-        String label=s.mode==Session.BELL?a.t("SEAL","封印"):
+        String label=s.bell!=null?a.t("SEAL","封印"):
                 s.mode==Session.SNOW?a.t("DRONE","无人机"):a.t("GATE","计时门");
         return switch(row.event()) {
             case OBJECTIVE -> label+"  "+(row.first()!=row.number()?Catalog.number(row.first())+"-":"")
