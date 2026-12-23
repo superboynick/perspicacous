@@ -3,6 +3,7 @@ package bell.render;
 import bell.Options;
 import bell.Session;
 import bell.game.Cue;
+import bell.game.Run;
 import bell.game.Runner;
 import bell.game.Stage;
 import bell.game.Trace;
@@ -203,8 +204,9 @@ public final class SceneRenderer implements Disposable {
         float peak=p.powered()?.113f:.182f;
         recoil=min(1,max(0,p.gun/peak));
         if(session.mode==Session.DEPTHS){
-            float since=session.bell.ticks-session.bell.chainMoves.shotAt+(offset==null?0:offset.fraction);
-            recoil=max(0,1-since/(peak*120));
+            var chain=session.bell.chainMoves;
+            float since=session.bell.ticks-chain.shotAt+(offset==null?0:offset.fraction);
+            recoil=chain.firedInHand()?max(0,1-since/(peak*Run.HZ)):0;
         }
         float dx=(float)IEEEremainder(p.yaw-lastYaw,PI*2), dy=p.pitch-lastPitch;
         float f=1/max(.002f,dt);

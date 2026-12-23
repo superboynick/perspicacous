@@ -16,6 +16,8 @@ public final class Weapon {
     private Shade guard;
     private int ammo;
     public float x,y,z,vx,vy,vz,age;
+    public float facing,spin;
+    public int landedAt=-100;
     int pickupAt;
     float gravity;
 
@@ -49,7 +51,18 @@ public final class Weapon {
         age=0;
     }
 
+    void rotate(float dt){
+        float speed=place==Place.THROWN?(pistol()?810:1190):(pistol()?387:545);
+        spin=(spin+dt*speed)%360;
+    }
+
     void launch(Place to,float x,float y,float z,float vx,float vy,float vz,float gravity,int pickupAt) {
+        // A bounce changes velocity, but cannot rotate the item instantly.
+        if(place!=Place.THROWN && place!=Place.FALLING){
+            int sign=to==Place.THROWN?-1:1;
+            if(vx!=0 || vz!=0)facing=(float)Math.atan2(sign*vx,sign*vz);
+            spin=0;
+        }
         move(to);
         this.x=x;this.y=y;this.z=z;
         this.vx=vx;this.vy=vy;this.vz=vz;

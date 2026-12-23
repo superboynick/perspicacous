@@ -34,6 +34,7 @@ public final class Chain {
     private Shade stomped;
     public float kick,spring,vault,opened;
     public float shotX,shotY,shotZ;
+    public float muzzleX,muzzleY,muzzleZ;
     public int shotAt=-100,swingAt=-100,hitAt=-100,dryAt=-100;
     public Swing swing=Swing.NONE;
 
@@ -179,8 +180,16 @@ public final class Chain {
                 knife?Finish.CUT:bash?Finish.BASH:Finish.PUNCH);
     }
 
+    public boolean firedInHand(){return weapons.pistol() && shotAt>weapons.pickedAt;}
+
     void muzzle(float fx,float fy,float fz,Aim.Target target) {
         shotAt=run.ticks;
+        // Snapshot the original point of discharge, including buffered aim.
+        // A later flick or hand-off must not drag an old trace across the room.
+        float inv=1/max(.001f,(float)hypot(fx,fz));
+        muzzleX=p.x+.88f*fx-.21f*fz*inv;
+        muzzleY=p.eyeY()+.88f*fy-.135f;
+        muzzleZ=p.z+.88f*fz+.21f*fx*inv;
         if(target==null) {
             float d=run.maze.cast(p.x,p.eyeY(),p.z,fx,fy,fz,57);
             shotX=p.x+d*fx;shotY=p.eyeY()+d*fy;shotZ=p.z+d*fz;

@@ -6,7 +6,7 @@
 
 ![锁魂井实机，左侧月刃、右侧手枪，正下方是第一名守卫](docs/images/well.png)
 
-完整解压，双击 `CUTLINE.exe`，按 **回车**。直按 **W** 从高台踩下去，可以接到守卫手中那把枪。他开过一枪，你拿到的就是五发。也可以先往左拿刀，或往右拿枪。
+完整解压，双击 `CUTLINE.exe`，按 **回车**。直按 **W** 从高台踩下去，可以接到守卫手中那把枪。他开过一枪，你拿到的就是五发。站在起点朝守卫按右键，飞踢能赶在他开枪前夺到六发。也可以先往左拿刀，或往右拿枪。
 
 | 手上 | 左键 / F | 右键 / G |
 | --- | --- | --- |
@@ -140,6 +140,7 @@ Use JDK 17 or 21 and a desktop with an OpenGL driver. The Gradle wrapper downloa
 .\gradlew.bat run
 .\gradlew.bat check
 .\gradlew.bat verifyGraphics
+.\gradlew.bat verifyEndurance -PenduranceWell
 .\gradlew.bat workshop
 .\gradlew.bat checkWorkshop verifyWorkshop
 .\gradlew.bat classroomZip
@@ -200,4 +201,4 @@ To race a friend on another computer, send them the exported `.ctape`. Drop a si
 
 This CSA project was made with AI assistance. The course logic runs in Java independently of the desktop renderer. [Design and sources](docs/DESIGN.md), [movement measurements](docs/FEEL.md), [original artwork and generation notes](docs/ART.md), [soundtrack and audio tools](docs/AUDIO.md), [gameplay capture](docs/REEL.md).
 
-`check` runs the headless simulation, timing, movement and save tests. `verifyGraphics` uses a hidden OpenGL window to run all the courses and render the menus. A graphics driver is required for that second command. The desktop game uses libGDX, LWJGL and FreeType. The bundled fonts carry their [OFL licenses](src/main/resources/fonts).
+`check` runs the headless simulation, timing, movement and save tests. `verifyGraphics` uses a hidden OpenGL window to run all the courses and render the menus. `verifyEndurance -PenduranceWell` runs all six Well routes, replays, practice takeovers and retries in a silent, hidden window. Both rendering checks need a graphics driver. Add `"-PenduranceCsv=build/well.csv"` to the endurance command to save the measurements. Choose a new filename for each run. The desktop game uses libGDX, LWJGL and FreeType. The bundled fonts carry their [OFL licenses](src/main/resources/fonts).

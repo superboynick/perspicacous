@@ -67,12 +67,15 @@ public final class PracticeChecks {
         check(x!=y && x.weapons!=y.weapons && x.weapons.items.size()==y.weapons.items.size()
                 && x.tickCost()==y.tickCost() && x.swingAt==y.swingAt && x.swing==y.swing
                 && x.hitAt==y.hitAt && x.shotAt==y.shotAt && Objects.equals(x.last,y.last)
+                && x.muzzleX==y.muzzleX && x.muzzleY==y.muzzleY && x.muzzleZ==y.muzzleZ
+                && x.swingHitAt==y.swingHitAt
                 && Arrays.equals(x.defeats,y.defeats) && Arrays.equals(x.unlocked,y.unlocked)
                 && x.weapons.thrownAt==y.weapons.thrownAt && x.weapons.pickedAt==y.weapons.pickedAt
                 && x.weapons.enemyShots==y.weapons.enemyShots,"Lost weapon or impact timing");
         for(int i=0;i<x.weapons.items.size();i++){
             Weapon p=x.weapons.items.get(i),q=y.weapons.items.get(i);
             check(p!=q && p.kind==q.kind && p.ammo()==q.ammo() && p.place()==q.place() && p.age==q.age
+                    && p.spin==q.spin && p.facing==q.facing && p.landedAt==q.landedAt
                     && p.x==q.x && p.y==q.y && p.z==q.z && p.vx==q.vx && p.vy==q.vy && p.vz==q.vz,
                     "Changed item "+i+" on tick "+a.ticks);
             for(int k=0;k<a.shades.size();k++)
@@ -85,6 +88,18 @@ public final class PracticeChecks {
     private static int combatTakeovers(Tape tape){
         Tape.Player walk=tape.player();
         Commands input=new Commands();
+        // A selected final leg must keep its own starting point even with
+        // the playhead inside the normal quarter-second finish rewind.
+        var rows=new RaceSplits(tape,null,RaceSplits.Reference.NONE).rows;
+        var end=rows.get(rows.size()-1);
+        Practice last=new Practice(tape,tape.duration()-.1,end);
+        Tape.Player player=tape.player();
+        player.seek(end.from());
+        Session attempt=last.restart();
+        same(player.session(),attempt);
+        player.seek(end.until());
+        check(last.leg()==end && !last.reached(attempt) && last.reached(player.session()),
+                "Selected finish leg was rewound or marked complete");
         int attempts=0;
         while(walk.step() && walk.time()<tape.duration()-.3){
             Run r=walk.session().bell;

@@ -53,14 +53,17 @@ final class WeaponArt {
             // Join the departing object to the releasing hand over the
             // first two metres. Collision and aim stay in simulation space.
             float release=flying?max(0,1-w.age*17f):0;
+            float settled=ground?min(1,(run.ticks-w.landedAt)/18f):0;
+            settled=settled*settled*(3-2*settled);
             if(release>0) {
                 float right=.23f*release;
-                m.translate(right*(float)cos(p.yaw),-.028f*release,right*(float)sin(p.yaw));
+                m.translate(right*(float)cos(w.facing),-.028f*release,right*(float)sin(w.facing));
             }
             if(ground){
                 m.push();
                 m.translate(0,-.21f,0);
                 m.rotateX(-90);
+                m.scale(.52f+.48f*settled,.52f+.48f*settled,1);
                 m.glow(.87f);
                 m.ring(0,0,0,.56f,.043f,12,high);
                 m.rotateZ(time*63);
@@ -69,11 +72,12 @@ final class WeaponArt {
                     m.tri(-.07f,.68f,0,.07f,.68f,0,0,.81f,0,high);
                 }
                 m.pop();
-                m.translate(0,.47f+.045f*(float)sin(4*time+w.id),0);
-                m.rotateY((float)toDegrees(atan2(p.x-w.x,p.z-w.z)));
-                m.rotateZ(11);
-                if(w.pistol()){m.translate(-.19f,0,0);m.rotateY(-86);}
-                else m.rotateZ(-63);
+                float direction=(float)atan2(p.x-w.x,p.z-w.z);
+                float rest=w.pistol()?11:-52;
+                m.translate(0,settled*(.47f+.045f*(float)sin(4*time+w.id))-.13f*(1-settled),0);
+                m.rotateY((float)toDegrees(w.facing+settled*IEEEremainder(direction-w.facing,PI*2)));
+                m.rotateZ(w.spin+settled*(float)IEEEremainder(rest-w.spin,360));
+                if(w.pistol()){m.translate(-.19f*settled,0,0);m.rotateY(-81-5*settled);}
             }else {
                 float d=max(.2f,(float)sqrt(w.vx*w.vx+w.vy*w.vy+w.vz*w.vz));
                 // An eye-level trail may never extend back through the near plane.
@@ -85,12 +89,12 @@ final class WeaponArt {
                     m.tri(-.034f,h,.017f,.034f,h+.025f,-.017f,-w.vx*s,-w.vy*s+h,-w.vz*s,
                             i==0?0xfff6e1:high);
                 }
-                m.rotateY((float)toDegrees(atan2(p.x-w.x,p.z-w.z)));
-                m.rotateZ(w.age*(flying?1190:545)-release*17);
+                m.rotateY((float)toDegrees(w.facing));
+                m.rotateZ(w.spin-release*17);
                 if(w.pistol())m.rotateY(-81);
             }
-            m.glow(ground?.76f:.49f);
-            float scale=ground?.024f:flying?.016f-.0066f*release:.014f;
+            m.glow(.49f+.27f*settled);
+            float scale=flying?.016f-.0066f*release:.014f+.010f*settled;
             m.scale(scale,scale,scale);
             if(w.pistol())pistol(m,w);
             else {
@@ -102,10 +106,10 @@ final class WeaponArt {
         }
         int age=run.ticks-chain.shotAt;
         if(age>=0 && age<6){
-            float vx=(float)cos(p.yaw),vz=(float)sin(p.yaw);
-            float x=p.x+.88f*p.fx()+vx*.21f,y=p.eyeY()+.88f*p.fy()-.135f,z=p.z+.88f*p.fz()+vz*.21f;
             float a=age/6f,b=1-a;
-            float startX=x*b+chain.shotX*a,startY=y*b+chain.shotY*a,startZ=z*b+chain.shotZ*a;
+            float startX=chain.muzzleX*b+chain.shotX*a;
+            float startY=chain.muzzleY*b+chain.shotY*a;
+            float startZ=chain.muzzleZ*b+chain.shotZ*a;
             m.glow(1);
             m.rod(startX,startY,startZ,chain.shotX,chain.shotY,chain.shotZ,.013f*b,.008f,3,0xffde70);
             m.glow(0);
