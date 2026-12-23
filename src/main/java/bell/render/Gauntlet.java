@@ -55,7 +55,8 @@ public final class Gauntlet {
                 boot=max(0,1-left/10);
             }
             boot=max(boot,min(1,chain.kick*1.4f/Chain.KICK));
-            up=sin(chain.spring*3.141593f/.24f);
+            up=arc(.24f-chain.spring+.044f,.062f,.276f);
+            if(chain.spring==0)up=0;
         }
         float step = sin(stride) * run;
         float bob = sin(2 * stride - .6f) * run;
@@ -65,12 +66,17 @@ public final class Gauntlet {
         if(chain!=null) {
             float age=attempt.ticks-chain.swingAt;
             left=chain.swing==Chain.Swing.LEFT;
-            punch=arc(age,6,23);
+            punch=arc(age+3,6,23);
             if(chain.swing==Chain.Swing.BASH)bash=punch;
-            if(chain.swing==Chain.Swing.SLASH || chain.swing==Chain.Swing.BACKHAND)cut=arc(age,10,28);
+            if(chain.swing==Chain.Swing.SLASH || chain.swing==Chain.Swing.BACKHAND)cut=arc(age+4,9,27);
             if(chain.swing!=Chain.Swing.LEFT && chain.swing!=Chain.Swing.RIGHT)punch=0;
-            if(!chain.weapons.pistol()){
-                boolean knife=chain.weapons.blade();
+            // Keep the contact pose for a few ticks when a punch frees a
+            // weapon. A follow-up shot or throw takes priority immediately.
+            boolean striking=punch>0 && age<8 && chain.swingAt==chain.weapons.pickedAt
+                    && chain.shotAt<chain.swingAt && chain.weapons.thrownAt<chain.swingAt;
+            if(!chain.weapons.pistol() || striking){
+                boolean knife=chain.weapons.blade() && !striking;
+                if(striking)catchBeat=0;
                 fist(1,knife,left?0:punch,cut,chain.swing==Chain.Swing.BACKHAND,
                         step,bob,boot,up,swing,swayY,catchBeat,motion);
                 if(tether<.75f)fist(-1,false,left?punch:0,0,false,
@@ -485,15 +491,16 @@ public final class Gauntlet {
         float angle=backhand?-1:1;
         float cross=knife?cut:0;
         float drive=.204f*punch+.212f*cross+.19f*toss;
-        float x=(knife?.278f:.247f)+.014f*step+.036f*rush+.047f*boot+.022f*slide-drive;
+        float lead=side<0?1-punch:0;
+        float x=(knife?.278f:.252f)+.019f*lead+.014f*step+.036f*rush+.047f*boot+.022f*slide-drive;
         float y=(knife?-.197f:-.178f)+.008f*bob-.027f*rush-.021f*slide+.122f*punch+.115f*toss+.09f*cross;
-        y+=.007f*vertical-.084f*boot-.033f*drop-.065f*catchBeat;
-        float z=(knife?-.457f:-.399f)-.34f*punch-.203f*toss-.12f*cross+.014f*step;
+        y+=.007f*vertical-.084f*boot-.033f*drop-.065f*catchBeat+.014f*lead;
+        float z=(knife?-.457f:-.395f)-.038f*lead-.31f*punch-.203f*toss-.12f*cross+.014f*step;
         m.push();
         m.translate(side*x+.007f*sway,y+.0028f*sin(time*3.1f)*motion,z);
         m.rotateY(side*((knife?15:29)+12*punch+14*toss-18*cross)+3*sway);
         m.rotateX((knife?19:13)+4*step-5*vertical+10*punch+10*catchBeat);
-        m.rotateZ(side*(knife?-9+94*cross*angle+19*catchBeat:-30+3*step-42*punch+12*toss));
+        m.rotateZ(side*(knife?-9+94*cross*angle+19*catchBeat:19+13*lead+3*step+31*punch+9*toss));
         m.scale(.01f*side,.01f,.01f);
         m.push();
         m.translate(0,-1.42f,3.12f);
@@ -502,49 +509,75 @@ public final class Gauntlet {
         m.rod(0,-.6f,17,0,-4.4f,59,7.6f,11.4f,8,CLOTH);
         cuff();
         m.pop();
-        if(!knife)m.scale(1.16f,1.13f,1.05f);
-        m.rod(-.35f,-1.28f,4.18f,.41f,.29f,-4.26f,4.31f,5.56f,8,BLACK);
-        m.rod(.33f,.31f,-1.9f,.12f,.53f,-5.69f,5.31f,5.46f,8,CLOTH);
-        // Lacquered backplate, chevrons and the cuff's small brass bell.
-        m.push();m.translate(0,1.97f,.31f);
-        m.quad(-3.38f,3.56f,1.49f,2.57f,3.26f,1.83f,4.1f,4.19f,-4.73f,-3.91f,4.54f,-5.8f,
-                demon>.4f?OXBLOOD:VERMILION);
-        m.tri(-3.62f,4.24f,-4.12f,3.41f,4.41f,-3.82f,.04f,4.17f,.3f,mask);
-        m.tri(-2.48f,4.45f,-3.79f,2.81f,4.51f,-3.61f,.04f,4.35f,-.5f,INK);
-        m.push();
-        m.translate(.06f,4.63f,-2.66f);m.rotateX(90);m.rotateZ(45);
-        glow(1);m.box(0,0,0,1.83f,1.83f,.38f,light);glow(0);m.pop();
-        m.pop();
-        for(int i=0;i<4;i++){
-            m.push();
-            float finger=-3.84f+i*2.54f;
-            float h=i==0?.91f:i==3?.84f:1;
-            m.translate(finger,3.32f*h,-4.97f);
-            m.rotateX(6*(1-h)+12*toss);
-            m.rotateY(-finger*1.45f);
-            m.rod(0,-.2f,.3f,0,.82f,-2.84f*h,1.69f,1.43f,6,INK);
-            m.rod(0,.17f,0,0,.98f,-2.49f*h,1.55f,1.49f,6,i%3==0?edge:mask);
-            m.rod(0,.64f,-1.91f*h,0,1,-2.57f*h,1.59f,1.54f,6,trim);
-            m.rod(0,.74f,-2.46f*h,0,-2.15f,-3.67f*h,1.57f,1.41f,6,VERMILION);
-            m.rod(0,-2.05f,-3.6f*h,0,-4.65f,-2.49f,1.42f,1.12f,6,BLACK);
-            if(demon>.01f){
-                m.push();m.translate(0,1.21f,-2.54f*h);
-                m.scale(demon,demon,demon);
-                m.rod(0,0,0,0,1.31f,-2.11f,1.09f,.7f,5,VERMILION);
-                m.rod(0,1.31f,-2.11f,.13f,1.01f,-5.73f,.75f,.03f,5,SUN);
-                m.pop();
-            }
-            m.pop();
-        }
-        m.rod(-2.42f,-1.03f,1.6f,-4.83f,-.16f,-3.31f,2.32f,2.35f,6,BLACK);
-        m.rod(-4.82f,-.09f,-3.29f,-4.07f,1.46f,-5.77f,2.29f,1.78f,7,trim);
-        m.rod(-4.14f,1.29f,-5.57f,-2.86f,1.17f,-7.38f,1.81f,1.41f,6,skin);
+        if(!knife)m.scale(1.16f,1.13f,1.08f);
+        wrappedHand(toss);
         if(knife) {
             m.translate(-.23f,1.57f,-6.61f);
             m.rotateZ(18+6*step-29*cross*angle);
             m.rotateX(-36+6*step-19*cross);
             m.rotateY(-29+54*cross*angle);
             Moonblade.draw(m);
+        }
+        m.pop();
+    }
+
+    /** The fingers wrap below a row of four articulated brass guards.
+     * The lacquer crest is seated in a black leather pad over the metacarpals. */
+    private void wrappedHand(float toss) {
+        m.rod(0,-1.16f,5.05f,0,-.39f,-3.2f,4.23f,5.04f,8,BLACK);
+        oct(0,.12f,-6.28f,.36f,5.24f,4.05f,1.66f,CLOTH);
+        for(int i=0;i<4;i++)finger(i,toss);
+
+        // Thumb settles diagonally across the first curled joint.
+        m.rod(-2.56f,-.7f,1.44f,-5.18f,-.64f,-3.88f,2.22f,2.14f,7,INK);
+        m.rod(-4.31f,-.35f,-1.84f,-5.24f,-.64f,-3.73f,2.24f,2.23f,7,RED);
+        m.rod(-5.13f,-.61f,-3.29f,-5.64f,.12f,-6.45f,2.17f,1.73f,7,BLACK);
+        m.rod(-5.33f,-.19f,-4.63f,-5.62f,.17f,-6.03f,2.17f,1.94f,7,edge);
+        m.rod(-5.62f,.18f,-6.12f,-4.17f,-.27f,-8.02f,1.92f,1.55f,7,INK);
+        m.rod(-5.42f,.09f,-6.63f,-4.26f,-.25f,-8.17f,1.84f,1.48f,7,skin);
+
+        m.push();
+        m.translate(0,3.7f,-.91f);
+        m.rotateX(10);
+        oct(0,0,-3.16f,3.29f,4.82f,1.01f,.76f,INK);
+        oct(0,.51f,-3.11f,3.09f,4.51f,.79f,.60f,shell);
+        // Enamel edges frame a narrow cyan eye. No floating decals.
+        for(int s=-1;s<=1;s+=2) {
+            m.tri(4.44f*s,1.32f,-3.07f,4.45f*s,1.32f,2.98f,.7f*s,1.32f,3,RED);
+            m.tri(4.24f*s,1.34f,-2.84f,4.07f*s,1.34f,-.91f,1.2f*s,1.34f,.92f,mask);
+            m.tri(4.03f*s,1.34f,1.08f,4.11f*s,1.34f,1.53f,2.12f*s,1.34f,2.83f,trim);
+            m.rod(3.62f*s,1.31f,2.36f,3.62f*s,1.49f,2.36f,.32f,.22f,5,SUN);
+        }
+        m.push();m.rotateY(45);
+        m.box(0,1.38f,0,3.78f,.28f,3.78f,BRASS);
+        m.box(0,1.55f,0,3.14f,.19f,3.14f,INK);
+        glow(.94f);m.box(0,1.73f,0,1.88f,.28f,1.88f,light);
+        m.tri(-.92f,1.88f,-.92f,.92f,1.88f,-.92f,-.92f,1.88f,.92f,core);
+        glow(0);m.pop();
+        m.pop();
+    }
+
+    private void finger(int i,float toss) {
+        float lateral=(i-1.5f)*2.67f;
+        float rise=i==0?.31f:i==1?.50f:i==2?.20f:-.47f;
+        float depth=i==0?-.17f:i==1?-.62f:i==2?-.15f:.64f;
+        m.push();
+        m.translate(lateral,3.31f+rise,-5.73f+depth);
+        m.rotateY(-lateral*1.06f);
+        m.rotateX(4+9*toss);
+        oct(0,.05f,-2.64f,2.1f,1.37f,1.37f,.52f,INK);
+        oct(0,.50f,-2.24f,1.66f,1.20f,1.15f,.38f,mask);
+        oct(0,.50f,-1.72f,-.85f,1.26f,1.24f,.46f,trim);
+        m.rod(0,.14f,-1.91f,0,-2.89f,-3.21f,1.48f,1.42f,7,INK);
+        m.rod(0,.09f,-1.95f,0,-2.42f,-3.11f,1.58f,1.43f,7,shell);
+        m.rod(0,-2.83f,-3.09f,0,-4.97f,-1.32f,1.49f,1.31f,7,BLACK);
+        m.rod(0,-4.96f,-1.42f,0,-4.45f,.62f,1.33f,1.06f,7,edge);
+        if(demon>.01f){
+            m.push();m.translate(0,1.23f,-2.04f);
+            m.scale(demon,demon,demon);
+            m.rod(0,0,0,0,1.55f,-2.43f,1.2f,.76f,5,VERMILION);
+            m.rod(0,1.55f,-2.43f,.13f,1.08f,-5.92f,.84f,.03f,5,SUN);
+            m.pop();
         }
         m.pop();
     }

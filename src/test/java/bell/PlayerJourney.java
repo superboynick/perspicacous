@@ -116,6 +116,7 @@ public final class PlayerJourney extends Cutline {
         key(O); page(Page.SETTINGS); key(ESCAPE); page(Page.TITLE_SCREEN);
         key(NUM_1); page(Page.COURSES);
         check(mode==Session.DEPTHS && choice==0,"Prison course list");
+        key(M);page(Page.COURSES);
         key(V);page(Page.REPLAY);
         check(viewer.guide && viewer.session().key()==300,"Prison guide");
         key(ESCAPE);key(ESCAPE);page(Page.TITLE_SCREEN);

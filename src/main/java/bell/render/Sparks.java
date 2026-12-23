@@ -26,6 +26,8 @@ final class Sparks {
         int color,amount;
         switch(event.kind()){
             case IMPACT -> { color=GOLD; amount=7; }
+            case SLAY -> { color=0xffdc82; amount=13; }
+            case GUARD_FIRE -> { color=0xff511e; amount=6; }
             case BREAK -> { color=style==1?0xff6726:0xff391c; amount=32; }
             case SEAL -> { color=style==2?GOLD:MINT; amount=33; }
             case HIT, STRIKE -> { color=0xffb334; amount=12; }

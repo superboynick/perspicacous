@@ -95,7 +95,13 @@ final class Underkeep {
         float level=map.deck(x,z);
         char tier=map.terrain==null?'.':map.terrain.at(x,z);
         if(level==0 || tier=='B')m.quad(-2,0,-2,-2,0,2,2,0,2,2,0,-2,road);
-        if(level>0)terrace(x,z,tier,road);
+        if(level>0){
+            // Tread markings rotate into the direction of ascent. Walls and
+            // lamps following them must stay in the cell's world axes.
+            m.push();
+            terrace(x,z,tier,road);
+            m.pop();
+        }
         m.mat(STONE);
         m.quad(-2,9.8f,-2,2,9.8f,-2,2,9.8f,2,-2,9.8f,2,IRON);
         if((z&1)==0) {
@@ -139,10 +145,15 @@ final class Underkeep {
             }
             boolean lintel=(face==0 && x==map.exit.col() && z<map.exit.row()) ||
                 (tier=='X' && x!=map.start.col() && id%12==0);
+            boolean backlit=map.at(x,z)=='W' && map.terrain!=null
+                    && Terrain.ramp(map.terrain.at(x-X[face],z-Z[face]));
             boolean torch=entry && z==map.start.row()-3;
             boolean grille=entry && !torch && z>=map.start.row()-1 || !entry && id%5==1;
-            wall(id,grille&&!lintel);
-            if(lintel){
+            wall(id,backlit || grille&&!lintel);
+            if(backlit){
+                moonWindow();
+                light(wx,wz,5.89f,1.12f,1);
+            }else if(lintel){
                 mask();
                 light(wx,wz,6f,1.16f,0);
             } else if(entry && !torch && !grille){
@@ -362,6 +373,33 @@ final class Underkeep {
         m.pop();m.mat(PLAIN);
     }
 
+    /** A luminous disc behind the upper guard separates its horns and
+     * sidearm from the masonry when aiming from the very bottom of a ramp. */
+    private void moonWindow() {
+        m.push();m.translate(.08f,2.16f,.071f);
+        m.mat(METAL);
+        m.rod(0,0,-.03f,0,0,.01f,1.68f,1.52f,16,SOOT);
+        m.glow(.88f);
+        m.rod(0,0,.02f,0,0,.03f,1.48f,1.48f,16,0x5dceff);
+        for(int i=0;i<12;i++){
+            m.rotateZ(30);
+            m.tri(0,1.41f,.05f,-.32f,1.37f,.05f,0,.71f,.05f,0x2475c4);
+        }
+        m.ring(0,0,.06f,1.47f,.05f,16,0xdefbff);
+        m.glow(0);
+        m.ring(0,0,.085f,1.56f,.075f,16,BRASS);
+        for(int s=-1;s<=1;s+=2){
+            for(int i=0;i<2;i++){
+                float x=(.98f+i*.25f)*s;
+                float h=(float)sqrt(1.49f*1.49f-x*x);
+                m.box(x,0,.14f,.073f,h*2,.14f,SOOT);
+            }
+            m.box(1.59f*s,0,.17f,.23f,3.28f,.19f,IRON);
+            m.box(1.59f*s,0,.18f,.29f,.19f,.213f,BRASS);
+        }
+        m.pop();m.mat(PLAIN);
+    }
+
     /** The grilled alcoves are inset in the wall. The backing is opaque to shots. */
     private void window(boolean warm) {
         m.mat(PLAIN);
@@ -542,13 +580,14 @@ final class Underkeep {
 
     /** Seal count and collision update on the same tick. The gate then folds
      * up above head height, leaving the two banks of bronze teeth overhead. */
-    static void bars(InkMesh m,Run r) {
-        Maze map=r.maze;
+    static void bars(InkMesh m,Run run) {
+        Maze map=run.maze;
         for(int i=0;i<map.locks.size();i++) {
             Maze.Lock lock=map.locks.get(i);
             Point p=lock.cell();
-            int tick=r.chainMoves.unlocked[i];
-            float rise=tick==0?0:2.32f+min(1,(r.ticks-tick)/28f)*3.04f;
+            int tick=run.chainMoves.unlocked[i];
+            float t=tick==0?0:min(1,(run.ticks-tick)/29f);
+            float rise=tick==0?0:2.32f+(2-t)*t*3.15f;
             m.push();m.translate(p.x(),map.deck(p),p.z());
             if(map.at(p.col()-1,p.row())!='#')m.rotateY(90);
             m.mat(STONE);
@@ -557,22 +596,82 @@ final class Underkeep {
                 m.box(side*1.91f,2.76f,0,.183f,5.52f,4,IRON);
                 m.box(side*1.88f,.42f,0,.26f,.84f,3.89f,SLATE);
             }
-            m.translate(0,rise,0);
+            // A locked tile blocks its entire four-metre depth. Both faces
+            // get a grate so the player meets the visible lock from either side.
             m.mat(METAL);
-            for(int k=-4;k<=4;k++) {
-                m.box(k*.414f,3.06f,0,.135f,5.18f,.156f,SOOT);
-                m.rod(k*.414f,.01f,0,k*.414f,.56f,0,.001f,.175f,4,BRASS);
-            }
-            for(int k=0;k<3;k++)m.box(0,.64f+k*2.19f,0,3.86f,.203f,.24f,IRON);
-            m.box(0,1.85f,0,3.86f,.56f,.215f,SOOT);
-            for(int k=0;k<lock.cost();k++) {
-                float x=(k-(lock.cost()-1)*.5f)*.41f;
-                m.push();m.translate(x,1.85f,0);m.rotateZ(45);
-                m.box(0,0,0,.26f,.26f,.25f,BRASS);
-                m.glow(.94f);m.box(0,0,0,.162f,.162f,.28f,k<r.count?MINT:FIRE);m.glow(0);
+            for(int side=-1;side<=1;side+=2) {
+                m.push();
+                if(side<0)m.rotateY(180);
+                m.translate(0,0,1.865f);
+                m.box(0,.016f,0,3.95f,.029f,.28f,BRASS);
+                m.box(0,5.52f,0,3.95f,.58f,.28f,SOOT);
+                m.box(0,5.39f,.05f,3.96f,.069f,.27f,BRASS);
+                m.translate(0,rise,0);
+                for(int k=-4;k<=4;k++) {
+                    m.box(k*.414f,3.06f,0,.122f,5.18f,.128f,SOOT);
+                    m.rod(k*.414f,.01f,0,k*.414f,.56f,0,.001f,.168f,4,BRASS);
+                    m.box(k*.414f,.65f,0,.182f,.137f,.19f,SLATE);
+                }
+                for(int k=0;k<3;k++)m.box(0,.64f+k*2.19f,0,3.86f,.172f,.17f,IRON);
+                m.box(0,1.69f,0,3.86f,.38f,.175f,SOOT);
+                m.box(0,1.69f,.045f,.78f+lock.cost()*.43f,.68f,.171f,BRASS);
+                m.box(0,1.69f,.054f,.67f+lock.cost()*.43f,.58f,.18f,SOOT);
+                for(int k=0;k<lock.cost();k++) {
+                    float x=(k-(lock.cost()-1)*.5f)*.45f;
+                    m.push();m.translate(x,1.69f,.142f);m.rotateZ(45);
+                    m.box(0,0,0,.297f,.297f,.048f,BRASS);
+                    m.glow(.94f);m.box(0,0,0,.226f,.226f,.062f,k<run.count?MINT:FIRE);m.glow(0);
+                    m.pop();
+                }
                 m.pop();
             }
             m.pop();m.mat(PLAIN);
         }
+    }
+
+    /** Loosely bound planks are destructible. Iron portcullises use solid
+     * vertical teeth and a seal count. Their silhouettes remain distinct. */
+    static void barricade(InkMesh m,Maze map,Point p) {
+        m.push();m.translate(p.x(),map.deck(p)+1.4f,p.z());
+        m.mat(WOOD);
+        m.box(0,0,0,3.98f,2.78f,3.98f,SOOT);
+        for(int face=0;face<4;face++){
+            m.rotateY(90);
+            m.push();m.translate(0,0,1.966f);
+            m.mat(WOOD);
+            for(int i=-4;i<=4;i++){
+                m.push();
+                m.translate(i*.435f,0,0);
+                m.rotateZ(i%2==0?1.4f:-.8f);
+                m.box(0,0,0,.408f,2.74f,.12f,i%2==0?0x9e4625:0x63334a);
+                m.tri(-.13f,-1.35f,.062f,-.056f,-1.35f,.062f,-.09f,.49f,.062f,SOOT);
+                m.pop();
+            }
+            m.mat(METAL);
+            for(int side=-1;side<=1;side+=2){
+                m.box(0,1.156f*side,.041f,3.965f,.251f,.156f,IRON);
+                m.box(0,1.06f*side,.119f,3.964f,.049f,.022f,BRASS);
+                for(int j=-2;j<=2;j++)m.box(.85f*j,1.17f*side,.12f,.088f,.088f,.049f,GOLD);
+                m.push();m.rotateZ(31*side);
+                m.box(0,0,.139f,3.91f,.39f,.163f,SOOT);
+                m.glow(.74f);
+                m.box(0,0,.18f,3.86f,.292f,.119f,0xff902b);
+                m.glow(0);
+                for(int i=-3;i<=3;i++){
+                    m.push();m.translate(i*.51f,0,.245f);m.rotateZ(-27);
+                    m.box(0,0,0,.134f,.348f,.02f,SOOT);
+                    m.pop();
+                }
+                m.pop();
+            }
+            m.rod(0,0,.201f,0,0,.287f,.594f,.532f,8,BRASS);
+            m.rod(0,0,.286f,0,0,.31f,.491f,.491f,8,SOOT);
+            m.glow(1);
+            m.tri(-.22f,-.04f,.325f,.094f,.412f,.325f,.054f,-.066f,.325f,0xffe478);
+            m.tri(.235f,.062f,.328f,-.14f,-.435f,.328f,-.06f,.117f,.328f,0xffe478);
+            m.glow(0);
+            m.pop();
+        }
+        m.mat(PLAIN);m.pop();
     }
 }

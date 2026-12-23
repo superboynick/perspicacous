@@ -6,7 +6,13 @@ CUTLINE     /     WINDOWS x64
 免安装版附带 Java。课堂包在安装了 JDK 17 或 21 的电脑上用 Lab.cmd 启动。
 游戏离线运行。免安装版存档在用户目录的 .cutline，课堂包存档在解压目录的 classroom-data\.cutline。
 
-主菜单按 1、2 或 3 选世界，再按 1 到 6 选关。也可以用鼠标或方向键和回车。
+按回车直接进「锁魂井」。开始时空手，行动才计时。直按 W 踩下方守卫，或斜向前走，左边捡刀、右边捡枪。
+空手靠近武器自动接取。左键 / F 出拳、挥刀或开枪。右键 / G 空手时钩向目标，手里有武器就投出。
+每把手枪最多 6 发，守卫开过的枪只剩余弹。打空可用枪柄近战。投枪缴械，飞刀命中后能从落点捡回。
+从高处落在敌人身上可踩杀，按住空格还能弹起。冲刺撞碎黄黑木障。破三枚青印，穿过铁闸到金色钟门。
+标题页按 1 选地牢，再按 V 看通关路线。按 Tab 进入其他关卡，以下数字按键从这个菜单开始。
+
+其他关卡按 1、2 或 3 选世界，再按 1 到 6 选关。也可以用鼠标或方向键和回车。
 第一次按 1 再按 1，保持开局朝向按住 F 和 G，打到 1/3 再松开。先观察地形，行动才开始计时。
 进入雪盲按 2 再按 1。想试一次夺械，保持开局朝向，等计时出现后按住 W 和 G，投枪、接枪、越过横木。
 翻上横木就松开 W 和 G。向左瞄准第二架无人机，看到金色双箭头，再点一次 G。
@@ -28,7 +34,7 @@ CUTLINE     /     WINDOWS x64
 在设置页按 K 或点击键盘布局，选中动作后按新键。已占用的键位会自动交换。按 Esc 取消。
 左右 Shift 和 Ctrl 通用。鼠标按钮、菜单和回放的快捷键保持原样。
 
-三个世界都能按住 Tab 查看地图，查看时计时继续。选关时按 M 进入六关联跑，再按回车开始。
+在关卡中按住 Tab 查看地图，查看时计时继续。原有三个世界选关时按 M 进入六关联跑，再按回车开始。
 连跑中重试，之前的用时会累计。暂停和菜单不计时。中途退出保留单关纪录。
 选关时按 V 看 S 级示范，再按 V 可从起点和示范幽灵竞速。示范不会替你写入个人纪录。
 表格的 S 目标是评级要求。V 按钮上的是示范实际用时。
@@ -70,7 +76,17 @@ runtime beside the executable. Java is included. For the source lab, start Lab.c
 with JDK 17 or 21 installed. The player saves in %USERPROFILE%\.cutline. The classroom
 edition keeps its own profile under classroom-data\.cutline in the extracted folder.
 
-Choose a world with 1, 2 or 3. Then press 1 through 6 to launch a course.
+Press Enter to start The Well unarmed. Run straight with W to stomp the first guard.
+Hold Space as you land for a high rebound. Run diagonally left for the blade or right
+for the pistol. Empty hands catch the nearest loose weapon as you run past.
+LMB / F punches, cuts or shoots. RMB / G kicks or grapples with empty hands,
+or throws a held item. Retrieve a blade where it lands. A pistol holds six rounds
+at most. Each shot a guard fires leaves one fewer for you. Bash with an empty gun
+or throw it to disarm a guard. Dash through striped boards, break all three seals
+and cross the last gate to the bell. From the title, 1 then V shows the S route.
+
+Press Tab at the title for the three original worlds. Choose a world with 1, 2 or 3.
+Then press 1 through 6 to launch a course.
 Try 1 then 1 and hold F + G until the first seal breaks. Look around before moving. Your first action starts the clock.
 For Lift Pass (2 then 1), keep your starting aim and hold W + G when the timer appears.
 Release both as you vault the log. Aim left and tap G again when the gold arrows appear.
@@ -96,7 +112,7 @@ Press K in Settings, select an action and press a new key. Existing assignments
 swap. Esc cancels. Both sides of Shift and Ctrl work. Mouse buttons remain
 active. Menu and replay shortcuts are separate.
 
-Hold Tab for a map in any world. The clock keeps running. At course select press
+Hold Tab for a map. The clock keeps running. In the three original worlds, press
 M then Enter to race all six courses. Retries add time. Pauses and menus are free.
 Leaving a circuit early keeps your individual course records.
 

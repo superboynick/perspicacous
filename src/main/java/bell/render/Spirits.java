@@ -49,6 +49,7 @@ final class Spirits {
         }
         if(run.depth!=null) {
             Underkeep.bars(m,run);
+            Fracture.draw(m,run,apparition);
             WeaponArt.items(m,run,time);
         }
         else weather(run.stage);
@@ -122,6 +123,7 @@ final class Spirits {
     }
 
     private void gate(Maze.Point point) {
+        if(ground.terrain!=null){Underkeep.barricade(m,ground,point);return;}
         m.push(); m.translate(point.x(),ground.deck(point),point.z());
         m.mat(WOOD); m.box(0,1.4f,0,3.994f,2.8f,3.994f,0x854236);
         m.mat(PLAIN);

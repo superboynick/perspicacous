@@ -1,20 +1,28 @@
 # CUTLINE
 
-《终钟》是一款第一人称迷宫竞速游戏。另附雪盲和断层两组独立关卡。共 18 关。
+《终钟》是一款第一人称迷宫竞速游戏。新的单人试玩关「锁魂井」从高台空手开场。另有三个世界、18 张原版地图和迷宫工坊。
 
-**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[离线实机对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[操作说明 / Controls](docs/PLAY.txt)
+**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[课堂源码包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)　·　[首关设计](docs/WELL.md)　·　[操作说明 / Controls](docs/PLAY.txt)
 
-完整解压 Windows 版，双击 `CUTLINE.exe`。游戏已附带 Java，可以离线运行。**按 1 → 1 进《终钟》**，保持初始朝向，按住 **F + G**。钩索会把你拉向第一枚青印，打到 1/3 再松开。左右两边都能走，记住返回金色钟门的路。按住 **Tab** 看图，按 **R** 从头重来。
+![锁魂井实机，左侧月刃、右侧手枪，正下方是第一名守卫](docs/images/well.png)
 
-**想直接试化魔反追，选 1 → 2「雪竹回廊」。** 拿两枚青色封印，按 **E** 化魔。接下来的 **5.5 秒**内可以顶着攻击冲过去，把追猎者撞碎。按住 **Tab** 看迷宫，收齐剩下的封印，冲进金色钟门。
+完整解压，双击 `CUTLINE.exe`，按 **回车**。直按 **W** 从高台踩下去，可以接到守卫手中那把枪。他开过一枪，你拿到的就是五发。也可以先往左拿刀，或往右拿枪。
 
-Extract the Windows archive and open `CUTLINE.exe`. The unsigned portable build includes Java. Press **1 → 1**. Keep your opening aim and hold **F + G** until the first seal breaks. Pick a side, get the other two seals and run to the gold bell. Use **Tab** for the map and **R** to retry. **F1** shows controls.
+| 手上 | 左键 / F | 右键 / G |
+| --- | --- | --- |
+| 徒手 | 出拳，冲上去能打出重拳 | 钩向守卫飞踢，或拉向青印和金环 |
+| 月刃 | 挥砍 | 扔出飞刀，跑到落点捡回 |
+| 手枪 | 开火，空枪近身砸击 | 投枪缴械 |
+
+**破三枚青印，穿过铁闸冲进金色钟门。** 按住 **Tab** 看图，按 **R** 重来。标题页按 **1 → V** 看示范，按 **Tab** 选原版关卡。
+
+Extract the entire Windows ZIP and launch `CUTLINE.exe`. The unsigned build includes Java. Press **Enter** for The Well, then run straight to stomp the first guard. A captured pistol keeps its remaining rounds. **LMB** punches, slashes or fires. **RMB** kicks or grapples while unarmed and throws your current weapon when armed. Break the three cyan seals and reach the gold bell. Press **Tab** on the title screen to access the original courses.
 
 **调鼠标**　在主菜单按 **O**，用左右键微调。新刻度 0 到 100 线性对应旧刻度 0 到 15，默认 100，等于旧版的 15。0 只关鼠标转向，方向键仍可用。按 **Q** 能立刻转身。
 
 **Mouse**　Use **O** and the arrow keys. The new 0–100 scale covers the old 0–15. The default of 100 matches the old 15. Zero disables mouse look. Use **Q** to turn around.
 
-[中英文按键卡 / Printable controls](docs/CUTLINE-Desk.pdf) · [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md) · [打印单人和双人速查卡 / Desk guide](docs/CUTLINE-Desk.pdf)
+[中英文按键卡 / Printable controls](docs/CUTLINE-Desk.pdf) · [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md)
 
 [100 秒键盘首通 / Keys Only](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4) · [下载 11 条纯键盘路线 / Keyboard ghosts](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip) · [4 张工坊隐藏路线 / Hidden routes](https://github.com/superboynick/perspicacous/tree/lessons/Workshop)
 
@@ -22,7 +30,7 @@ Extract the Windows archive and open `CUTLINE.exe`. The unsigned portable build 
 
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
 
-## 选一个世界
+## 按 Tab 选择原版世界
 
 [打开十八关实机图册，按物理步查找示范动作](docs/COURSES.md)
 
@@ -115,7 +123,7 @@ Launch **Workshop.exe** to draw, test and share your own maze. **J** opens three
 | 并排看破障前后的最短路 | `.\Lab.cmd maze` | `sh lab.sh maze` |
 | 测量四条路线和两组射击时机 | `.\Lab.cmd paths` | `sh lab.sh paths` |
 | 从源码启动迷宫工坊 | `.\Lab.cmd workshop` | `sh lab.sh workshop` |
-| 编译并检查 18 关的逻辑 | `.\Lab.cmd test` | `sh lab.sh test` |
+| 编译并检查 19 关的逻辑 | `.\Lab.cmd test` | `sh lab.sh test` |
 | 从改过的源码启动游戏 | `.\Lab.cmd` | `sh lab.sh` |
 
 课堂包的草稿和成绩单独存在解压目录的 `classroom-data` 里。可以随意改物理参数做实验，保留正式版的个人最佳。
@@ -144,12 +152,12 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | WASD · mouse | Run and aim. Arrow keys can also steer. |
 | Space · C or Ctrl | Jump and slide. Hold Space for edge jumps in Breakline. |
 | Shift · Q | Dash and turn 180 degrees. |
-| Left click or F | Fire. An empty Whiteout glove has a short-range pulse. |
-| Right click or G | Tether in Last Bell. Throw your weapon in Whiteout. |
-| E | Transform in Last Bell, retrieve a tool in Whiteout, recover at the last gate in Breakline. |
+| Left click or F | Punch, cut or fire in The Well. An empty Whiteout glove has a short-range pulse. |
+| Right click or G | Kick, grapple or throw in The Well. Tether in Last Bell. Throw your weapon in Whiteout. |
+| E | Transform in The Well or Last Bell, retrieve a tool in Whiteout, recover at the last gate in Breakline. |
 | Tab | Hold for the course map. The clock keeps running. |
 | R · Esc | Retry or pause. |
-| M | Start a six-course circuit from course select. Confirm with Enter. |
+| M | In an original world, start a six-course circuit from course select. Confirm with Enter. |
 | V | Watch an S-rank route from course select. Press V again to race its ghost. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
@@ -165,7 +173,7 @@ Press **K** in Settings to edit the keyboard layout. Select an action, then pres
 
 ![雪盲第五关的 S 级示范，可以逐段查看后按 V 挑战](docs/images/review.jpg)
 
-Circuit times include the time spent on retries and failed attempts. Pauses and menus stop the clock. Each world keeps its own circuit record alongside the six individual course records.
+Circuit times include the time spent on retries and failed attempts. Pauses and menus stop the clock. Each original world keeps its own circuit record alongside the six individual course records.
 
 Each course comes with a demonstration recorded from a test pilot using normal game inputs. Review it at quarter speed, hold Tab to see the map or race it with **V**. Guide times and personal records are separate. In the two combat worlds, a split compares the number of objectives completed so you can try different routes.
 

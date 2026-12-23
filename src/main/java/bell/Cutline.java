@@ -811,7 +811,7 @@ public class Cutline extends ApplicationAdapter {
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
         if(page==Page.RESULTS && pressed(legKey()) && suggestedLeg()!=null){practiceSuggestion();return;}
         if(page==Page.SETTINGS && pressed(K)){showKeys();return;}
-        if(pressed(M)&&page==Page.COURSES) {screen(Page.CIRCUIT,0);return;}
+        if(pressed(M)&&page==Page.COURSES && Catalog.COUNTS[mode]>1) {screen(Page.CIRCUIT,0);return;}
         if(pressed(M)&&page==Page.CIRCUIT) {startCircuit();return;}
         if(page==Page.PAUSE&&pressed(P)){resumeGame();return;}
         if(page==Page.TITLE_SCREEN) {
@@ -871,7 +871,7 @@ public class Cutline extends ApplicationAdapter {
         if(id==TO_TITLE){titleScreen();return;}
         if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}
         if(id==TRAIN_LEG){practiceSuggestion();return;}
-        if(id==MARATHON){screen(Page.CIRCUIT,0);return;}
+        if(id==MARATHON){if(Catalog.COUNTS[mode]>1)screen(Page.CIRCUIT,0);return;}
         if(id==LANGUAGE) {language();return;}
         if(id==LEAVE) {screen(Page.QUIT,0);return;}
         if(id==OPTIONS) {showChild(Page.SETTINGS);return;}

@@ -201,17 +201,25 @@ public final class Menu {
             else if(best>0)c.text(TITLE,s.grade(best),x+589,y+28,22,best<=s.target()?GOLD:WHITE,MID,0);
             target(i,x-11,y,632,59);
         }
+        if(dungeon)loadout();
         c.slash(55,789,378,60,10,BLACK,.98f);
         String course=number(a.level+1);
         c.text(LABEL,t("ENTER   RUN  ","回车   开跑  ")+course,76,819,22,accent,LEFT,147);
-        c.text(LABEL,t("1-6  /  QUICK START","数字键 1-6   开始"),414,819,17,WHITE,RIGHT,179);
+        c.text(LABEL,dungeon?t("UNARMED","徒手开场"):t("1-6  /  QUICK START","数字键 1-6   开始"),414,819,17,WHITE,RIGHT,179);
         target(a.choice,55,789,388,60);
-        boolean over=a.hover==MARATHON;
-        c.slash(453,789,425,60,10,over?accent:BLACK,.98f);
-        c.text(LABEL,t("M   SIX-COURSE RUN","M   六关联跑"),477,819,20,over?BLACK:accent,LEFT,212);
-        CircuitBook.Result full=a.circuits.best(a.mode);
-        c.text(MONO,full==null?"--:--.---":time(full.total()),858,819,16,over?BLACK:WHITE,RIGHT,149);
-        target(MARATHON,453,789,435,60);
+        if(dungeon){
+            boolean hot=a.hover==MANUAL;
+            c.slash(453,789,425,60,10,hot?WHITE:BLACK,.98f);
+            c.text(LABEL,t("F1    MOVEMENT  /  COMBAT","F1    移动与战斗操作"),668,819,21,hot?BLACK:WHITE,MID,385);
+            target(MANUAL,453,789,435,60);
+        }else{
+            boolean over=a.hover==MARATHON;
+            c.slash(453,789,425,60,10,over?accent:BLACK,.98f);
+            c.text(LABEL,t("M   SIX-COURSE RUN","M   六关联跑"),477,819,20,over?BLACK:accent,LEFT,212);
+            CircuitBook.Result full=a.circuits.best(a.mode);
+            c.text(MONO,full==null?"--:--.---":time(full.total()),858,819,16,over?BLACK:WHITE,RIGHT,149);
+            target(MARATHON,453,789,435,60);
+        }
         boolean guide=a.hover==DEMO;
         c.slash(899,789,297,60,10,guide?WHITE:accent,1);
         c.tri(924,809,924,829,939,819,BLACK,1);
@@ -227,6 +235,27 @@ public final class Menu {
                     t("SET A TIME TO UNLOCK REPLAY","通关后可回放个人最佳");
             c.text(LABEL,hint,1380,819,17,MUTED,MID,292);
         }
+    }
+
+    private void loadout() {
+        c.text(LABEL,t("WEAPON","武器"),129,478,17,MUTED,LEFT,144);
+        c.text(LABEL,t("LMB","左键")+"   /   "+a.options.keys.label(PRIMARY),319,478,17,MUTED,LEFT,143);
+        c.text(LABEL,t("RMB","右键")+"   /   "+a.options.keys.label(SECONDARY),491,478,17,MUTED,LEFT,185);
+        gear(526,WHITE,t("FISTS","徒手"),t("Punch","出拳"),t("Kick or grapple","飞踢或钩索"));
+        gear(579,ICE,t("MOONBLADE","月刃"),t("Slash","挥砍"),t("Throw blade","投刀"));
+        gear(632,GOLD,t("PISTOL","手枪"),t("Fire or bash","开火或砸击"),t("Disarm by throw","投枪缴械"));
+        c.line(117,667,672,667,1,MUTED,.54f);
+        c.text(LABEL,t("Run over a weapon with empty hands to catch it.","空手靠近就能接武器。枪里还剩几发，接到手里就有几发。"),
+                116,694,zh?17:19,WHITE,LEFT,539);
+        c.text(LABEL,t("A dropped pistol keeps its remaining rounds.","从高处踩中敌人，按住跳跃可借力弹起。"),
+                113,725,zh?17:19,MUTED,LEFT,536);
+    }
+
+    private void gear(float y,int color,String name,String attack,String alt) {
+        c.diamond(119,y,6,color,1);
+        c.text(LABEL,name,142,y,zh?21:20,color,LEFT,157);
+        c.text(LABEL,attack,319,y,zh?20:21,WHITE,LEFT,159);
+        c.text(LABEL,alt,491,y,zh?20:21,WHITE,LEFT,194);
     }
 
     private void watchButton(float x,float y,float width,String label){
@@ -337,7 +366,9 @@ public final class Menu {
         }
         c.text(LABEL,t("Move or act to start the clock. Looking around is free.",
                 "移动或使用技能才会起表，可以先观察路线。"),78,815,zh?18:21,MUTED,LEFT,744);
-        c.text(LABEL,t("COURSE SELECT     M   Circuit     /     V   S route     /     T   Your best",
+        if(a.mode==Session.DEPTHS)c.text(LABEL,t("COURSE SELECT     V   S route     /     T   Your best",
+                "选关时按 V 观看示范，T 回放个人最佳。"),78,852,zh?18:21,accent,LEFT,744);
+        else c.text(LABEL,t("COURSE SELECT     M   Circuit     /     V   S route     /     T   Your best",
                 "选关时按 M 六关联跑，V 观看示范，T 回放个人最佳。"),78,852,zh?18:21,accent,LEFT,744);
     }
 
@@ -504,7 +535,7 @@ public final class Menu {
         }
         String exit=a.circuit==null?t("COURSE SELECT","选择关卡"):t("END CIRCUIT","结束连跑，返回选关");
         if(won) {
-            option(0,last?t("WORLDS","返回世界"):t("NEXT COURSE","下一关"),91,620,490,a.choice==0);
+            option(0,last?(a.mode==Session.DEPTHS?t("TITLE SCREEN","返回标题"):t("WORLDS","返回世界")):t("NEXT COURSE","下一关"),91,620,490,a.choice==0);
             String retry=t("RETRY   ","重跑   ")+a.options.keys.retryLabel();
             option(1,a.circuit==null?retry:retry+t("    ADD TIME","    用时累计"),80,696,490,a.choice==1);
             option(2,exit,69,772,490,a.choice==2);

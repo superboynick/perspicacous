@@ -1,6 +1,6 @@
 # Key art and production notes
 
-The three background illustrations below were generated with the built-in imagegen tool. They are used on the selection screens. The in-game environments, hands, weapons and actors use original 3D geometry drawn at runtime. No footage from the reference games is bundled.
+The original three background illustrations and the new title image in `src/main/resources/art/depths.png` were generated with the built-in imagegen tool. The Well pairs a masked courier with red chains and an iron bell. Its landing, dagger, pistols, gauntlets, shattered masks and branching stone passages are drawn as 3D meshes in the game. They are used on the selection screens. The in-game environments, hands, weapons and actors use original 3D geometry drawn at runtime. No footage from the reference games is bundled.
 
 ## Last Bell
 

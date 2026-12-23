@@ -1,6 +1,10 @@
 # CUTLINE · Java classroom edition
 
-Build the game from source, change a maze and test what happened. This CSA project was made with AI assistance. The offline kit includes all 18 courses, the maze editor, the code and the libraries. Extract it to a writable folder and open a terminal there. Use JDK 17 or 21. The [Windows player](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip) includes Java for anyone who just wants to play.
+Build the game from source, change a maze and test what happened. This CSA project was made with AI assistance. The offline kit includes The Well, 18 original courses, the maze editor, the code and the libraries. Extract it to a writable folder and open a terminal there. Use JDK 17 or 21. The [Windows player](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip) includes Java for anyone who just wants to play.
+
+按回车进入[锁魂井](docs/WELL.md)，按 W 踩下方守卫、接枪。左侧是月刃，右侧是手枪。标题页按 Tab 进入原有的 18 关。
+
+Press Enter to play [The Well](docs/WELL.md). Run straight ahead to stomp the first guard and catch the pistol. Choose Tab at the title for the other courses.
 
 完整解压到可写文件夹后，在该文件夹打开终端。需要已安装 JDK 17 或 21，能运行 `java` 和 `javac`。每条命令都会重新编译所需的 Java 源码，各自输出到 `out` 下的独立目录。首次运行也无需联网。
 
