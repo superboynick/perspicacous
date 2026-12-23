@@ -5,6 +5,7 @@ import bell.Cutline;
 import bell.RaceSplits;
 import bell.Session;
 import bell.Tape;
+import bell.WellRoute;
 import bell.game.Run;
 import bell.game.Runner;
 import bell.game.Trace;
@@ -251,7 +252,10 @@ public final class ReplayViewer {
         String type=shared?a.t("RIVAL","对手录像"):guide?a.t("S ROUTE","S 级示范"):
                 best?a.t("PERSONAL BEST","最佳回放"):a.t("REPLAY","本局回放");
         c.text(LABEL,type,x+257,y+23,20,BLACK,MID,167);
-        c.text(LABEL,Catalog.number(s.index+1)+"   /   "+s.title(a.options.zh),x+373,y+23,21,WHITE,Canvas.LEFT,375);
+        String label=guide && WellRoute.available(s.mode,s.index)?
+                s.title(a.options.zh)+"    /    "+a.wellRoute().title(a.options.zh):
+                Catalog.number(s.index+1)+"   /   "+s.title(a.options.zh);
+        c.text(LABEL,label,x+373,y+23,21,WHITE,Canvas.LEFT,375);
         c.slash(c.right-784,y,200,46,8,hover==PRACTICE?accent:WHITE,1);
         String practice=selected!=null?a.t("B   PRACTICE LEG","B   计时练这段"):
                 time()>=tape.duration()-.25?a.t("B   PRACTICE END","B   练最后一段"):

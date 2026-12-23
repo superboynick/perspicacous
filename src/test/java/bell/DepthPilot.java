@@ -9,7 +9,6 @@ import static java.lang.Math.*;
 /** Routes for the prison. These pilots only steer and press keys. They cannot
  * set positions, speed, collisions, countdowns, enemy state or score. */
 public final class DepthPilot {
-    public enum Route { DROP, STEEL, FLANK, KICK, FISTS, DISARM }
     private enum Act { RUN, KICK, SLIDE, TOSS, DASH }
     private record Mark(int col,int row,Act action) {
         float x(){return Maze.center(col);}
@@ -23,11 +22,11 @@ public final class DepthPilot {
     private static Mark toss(int x,int z){return new Mark(x,z,Act.TOSS);}
     private static Mark kick(int x,int z){return new Mark(x,z,Act.KICK);}
     private static Mark slide(int x,int z){return new Mark(x,z,Act.SLIDE);}
-    private static Mark[] line(Route route) {
+    private static Mark[] line(WellRoute route) {
         return switch(route){
             case DROP, KICK, DISARM -> new Mark[]{
-                route==Route.DROP?go(8,11):kick(8,11),go(8,8),
-                route==Route.DISARM?toss(4,8):go(4,8),go(4,9),dash(8,9),go(12,9),
+                route==WellRoute.DROP?go(8,11):kick(8,11),go(8,8),
+                route==WellRoute.DISARM?toss(4,8):go(4,8),go(4,9),dash(8,9),go(12,9),
                 go(12,8),go(8,8),dash(8,5),go(8,2)
             };
             case STEEL -> new Mark[]{
@@ -45,7 +44,7 @@ public final class DepthPilot {
         };
     }
 
-    private final Route route;
+    private final WellRoute route;
     private final Session game;
     private final Runner p;
     private final Run run;
@@ -55,7 +54,7 @@ public final class DepthPilot {
     private boolean used;
     private float rate;
 
-    private DepthPilot(int n,Route route) {
+    private DepthPilot(int n,WellRoute route) {
         game=Catalog.start(Session.DEPTHS,n);
         p=game.player;
         run=game.bell;
@@ -64,10 +63,10 @@ public final class DepthPilot {
     }
 
     public static Session play(int index,BiConsumer<Session,Commands> before,Consumer<Session> frame) {
-        return play(index,Route.DROP,before,frame);
+        return play(index,WellRoute.DROP,before,frame);
     }
 
-    public static Session play(int index,Route route,BiConsumer<Session,Commands> before,Consumer<Session> frame) {
+    public static Session play(int index,WellRoute route,BiConsumer<Session,Commands> before,Consumer<Session> frame) {
         DepthPilot pilot=new DepthPilot(index,route);
         while(!pilot.game.ended()) {
             pilot.next();
@@ -79,7 +78,7 @@ public final class DepthPilot {
     }
 
     /** Record a fresh run and make sure the intended combat line still works. */
-    public static Tape record(Route route) {
+    public static Tape record(WellRoute route) {
         Tape.Recorder recorder=new Tape.Recorder();
         var methods=EnumSet.noneOf(Chain.Finish.class);
         Session game=play(0,route,recorder::capture,s->{
@@ -107,7 +106,7 @@ public final class DepthPilot {
     }
 
     static void verify() {
-        for(Route route:Route.values()){
+        for(WellRoute route:WellRoute.values()){
             Tape.Player replay=record(route).player();
             while(!replay.finished())replay.watch(1./60,null,null);
             if(!replay.valid() || replay.session().state()!=Run.State.CLEARED)
@@ -158,7 +157,7 @@ public final class DepthPilot {
         double relative=forward-p.yaw;
         c.forward=round((float)cos(relative));
         c.strafe=round((float)sin(relative));
-        c.transform=p.charge>=1 && !p.powered() && (route==Route.DROP || run.open());
+        c.transform=p.charge>=1 && !p.powered() && (route==WellRoute.DROP || run.open());
         Armory hand=run.chainMoves.weapons;
         if(mark.action==Act.KICK && !used){
             Aim.Target hook=run.aim(true);
@@ -173,7 +172,7 @@ public final class DepthPilot {
             used=true;
         }else if(target!=null && target.type()==Aim.Type.SHADE && !aim && p.pull<=0 && hand.loaded())c.fire=true;
         if(!hand.loaded() && run.chainMoves.closeTarget(p.fx(),p.fy(),p.fz())!=null
-                && p.grounded && route!=Route.DROP)c.fire=true;
+                && p.grounded && route!=WellRoute.DROP)c.fire=true;
         if(mark.action==Act.DASH && p.pull<=0 && p.dashCooldown<=0 && !used &&
                 distance>7 && abs(wrap(forward-p.yaw))<.13f){
             c.dash=true;
@@ -184,7 +183,7 @@ public final class DepthPilot {
 
     public static void main(String[] args) {
         for(int n=0;n<Catalog.COUNTS[Session.DEPTHS];n++){
-            Session s=play(n,args.length==0?Route.DROP:Route.valueOf(args[0]),null,f->f.events.clear());
+            Session s=play(n,args.length==0?WellRoute.DROP:WellRoute.valueOf(args[0]),null,f->f.events.clear());
             Run r=s.bell;
             Chain b=r.chainMoves;
             System.out.printf("%s %s %.3f %s | dmg %d KOs %d zip %d dash %d slide %d vault %d kick %d stomp %d throws %d catches %d%n",

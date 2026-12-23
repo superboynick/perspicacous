@@ -138,6 +138,27 @@ public final class ArmoryChecks {
         require(drive.kills==1 && drive.chainMoves.punches==1,"Running punch");
     }
 
+    /** A spent gun is still an object, not a delayed reload. Empty it
+     * into the side wall, bash out of cover and close on the guard. */
+    private static void pistolGrip(){
+        Run r=lane("#SP.@%W.E#");
+        Weapon w=DepthChecks.equip(r,PISTOL);
+        r.player.look((float)-PI/2,0);
+        Commands c=new Commands();
+        c.fire=true;
+        advance(r,156,c);
+        Chain chain=r.chainMoves;
+        require(w.ammo()==0 && chain.dryAt>0 && r.shots==6,"Magazine did not run dry");
+        c.clear();advance(r,32,c);
+        r.player.look((float)PI/2,0);
+        c.fire=true;advance(r,1,c);
+        require(chain.bashes==1 && r.maze.at(5,1)=='.',"Pistol grip did not break cover");
+        c.forward=1;
+        for(int i=0;i<94 && r.kills==0;i++)advance(r,1,c);
+        require(r.kills==1 && chain.last.by()==Chain.Finish.BASH,"Dry gun failed in melee");
+        require(r.shots==6 && chain.weapons.hand()==w && w.ammo()==0,"Bashing refilled the gun");
+    }
+
     private static void dive(){
         Run r=new Run(Depth.WELL);
         Armory a=r.chainMoves.weapons;
@@ -225,6 +246,7 @@ public final class ArmoryChecks {
         knife();
         unarmedAndMelee();
         disarm();
+        pistolGrip();
         dive();
         brokenSupport();
         faceRounding();

@@ -207,11 +207,10 @@ public final class Menu {
         c.text(LABEL,t("ENTER   RUN  ","回车   开跑  ")+course,76,819,22,accent,LEFT,147);
         c.text(LABEL,dungeon?t("UNARMED","徒手开场"):t("1-6  /  QUICK START","数字键 1-6   开始"),414,819,17,WHITE,RIGHT,179);
         target(a.choice,55,789,388,60);
-        if(dungeon){
-            boolean hot=a.hover==MANUAL;
-            c.slash(453,789,425,60,10,hot?WHITE:BLACK,.98f);
-            c.text(LABEL,t("F1    MOVEMENT  /  COMBAT","F1    移动与战斗操作"),668,819,21,hot?BLACK:WHITE,MID,385);
-            target(MANUAL,453,789,435,60);
+        boolean routes=WellRoute.available(a.mode,a.level);
+        if(routes)routePicker();
+        else if(dungeon){
+            nav(MANUAL,t("F1    MOVEMENT  /  COMBAT","F1    移动与战斗操作"),453,797,425,true);
         }else{
             boolean over=a.hover==MARATHON;
             c.slash(453,789,425,60,10,over?accent:BLACK,.98f);
@@ -223,9 +222,10 @@ public final class Menu {
         boolean guide=a.hover==DEMO;
         c.slash(899,789,297,60,10,guide?WHITE:accent,1);
         c.tri(924,809,924,829,939,819,BLACK,1);
-        c.text(LABEL,t("V  S ROUTE ","V  S 示范 ")+course,942,819,17,BLACK,LEFT,105);
+        String action=routes?t("V   WATCH","V  看示范"):t("V  S ROUTE ","V  S 示范 ")+course;
+        c.text(LABEL,action,947,819,18,BLACK,LEFT,100);
         c.slash(1057,799,128,40,6,BLACK,.96f);
-        c.text(MONO,GuideRuns.clock(a.mode,a.level),1124,819,15,guide?WHITE:accent,MID,117);
+        c.text(MONO,GuideRuns.clock(a.mode,a.level,a.wellRoute()),1124,819,15,guide?WHITE:accent,MID,117);
         target(DEMO,899,789,307,60);
         if(a.canReplay())watchButton(1222,795,310,t("T   PERSONAL BEST  /  ","T   最佳回放  /  ")+course);
         else {
@@ -235,6 +235,17 @@ public final class Menu {
                     t("SET A TIME TO UNLOCK REPLAY","通关后可回放个人最佳");
             c.text(LABEL,hint,1380,819,17,MUTED,MID,292);
         }
+    }
+
+    private void routePicker(){
+        WellRoute selection=a.wellRoute();
+        c.slash(453,789,425,60,10,BLACK,.98f);
+        nav(PREV_ROUTE,"<  Q",459,797,68,true);
+        nav(NEXT_ROUTE,"E  >",805,797,68,true);
+        String index=number(selection.ordinal()+1)+" / "+number(WellRoute.COUNT);
+        c.text(MONO,index,592,819,14,accent,MID,93);
+        c.text(LABEL,caps(selection.title(zh)),719,819,zh?20:19,WHITE,MID,155);
+        target(DEMO,536,789,266,60);
     }
 
     private void loadout() {
@@ -366,8 +377,8 @@ public final class Menu {
         }
         c.text(LABEL,t("Move or act to start the clock. Looking around is free.",
                 "移动或使用技能才会起表，可以先观察路线。"),78,815,zh?18:21,MUTED,LEFT,744);
-        if(a.mode==Session.DEPTHS)c.text(LABEL,t("COURSE SELECT     V   S route     /     T   Your best",
-                "选关时按 V 观看示范，T 回放个人最佳。"),78,852,zh?18:21,accent,LEFT,744);
+        if(a.mode==Session.DEPTHS)c.text(LABEL,t("COURSE SELECT     Q / E   Route     V   Watch     T   Your best",
+                "选关按 Q / E 切换路线，V 看示范，T 回放个人最佳。"),78,852,zh?18:21,accent,LEFT,744);
         else c.text(LABEL,t("COURSE SELECT     M   Circuit     /     V   S route     /     T   Your best",
                 "选关时按 M 六关联跑，V 观看示范，T 回放个人最佳。"),78,852,zh?18:21,accent,LEFT,744);
     }

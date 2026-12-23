@@ -21,6 +21,8 @@ public final class Gauntlet {
     private static final int TEAL = 0x31ffeb, WHITE = 0xe2fffe;
 
     private InkMesh m;
+    private final BladeStroke bladeStroke=new BladeStroke();
+    private final float[] sleeve=new float[3];
     private float time, stride, run, slide, kick, demon, rush, sway;
     private int mask, edge, trim, shell, light, core, skin;
 
@@ -48,8 +50,9 @@ public final class Gauntlet {
         float swing=0, boot=0, up=0, catchBeat=0;
         if(chain!=null) {
             catchBeat=max(0,1-(attempt.ticks-chain.weapons.pickedAt)/17f);
-            float flight=max(0,1-(attempt.ticks-chain.weapons.thrownAt)/19f);
-            swing=sin(flight*3.141593f);
+            int release=attempt.ticks-chain.weapons.thrownAt;
+            if(chain.weapons.empty() && chain.weapons.thrownAt>=chain.swingAt)
+                swing=arc(release+3,6,23);
             if(chain.kickTarget && attempt.player.pull>0) {
                 float left=attempt.player.dist(attempt.player.pullX,attempt.player.pullZ);
                 boot=max(0,1-left/10);
@@ -61,14 +64,15 @@ public final class Gauntlet {
         float step = sin(stride) * run;
         float bob = sin(2 * stride - .6f) * run;
         float lift = kick * (2 - kick);
-        float punch=0,cut=0,bash=0;
+        float punch=0,cutAge=BladeStroke.REST,bash=0;
         boolean left=false;
         if(chain!=null) {
             float age=attempt.ticks-chain.swingAt;
             left=chain.swing==Chain.Swing.LEFT;
             punch=arc(age+3,6,23);
             if(chain.swing==Chain.Swing.BASH)bash=punch;
-            if(chain.swing==Chain.Swing.SLASH || chain.swing==Chain.Swing.BACKHAND)cut=arc(age+4,9,27);
+            if((chain.swing==Chain.Swing.SLASH || chain.swing==Chain.Swing.BACKHAND)
+                    && chain.swingAt>=chain.weapons.pickedAt)cutAge=age;
             if(chain.swing!=Chain.Swing.LEFT && chain.swing!=Chain.Swing.RIGHT)punch=0;
             // Keep the contact pose for a few ticks when a punch frees a
             // weapon. A follow-up shot or throw takes priority immediately.
@@ -77,7 +81,7 @@ public final class Gauntlet {
             if(!chain.weapons.pistol() || striking){
                 boolean knife=chain.weapons.blade() && !striking;
                 if(striking)catchBeat=0;
-                fist(1,knife,left?0:punch,cut,chain.swing==Chain.Swing.BACKHAND,
+                fist(1,knife,left?0:punch,cutAge,chain.swing==Chain.Swing.BACKHAND,
                         step,bob,boot,up,swing,swayY,catchBeat,motion);
                 if(tether<.75f)fist(-1,false,left?punch:0,0,false,
                         -step,bob,boot,up,0,swayY,0,motion);
@@ -485,40 +489,43 @@ public final class Gauntlet {
 
     /** Camera-space boxing guard. Each punch leads with the knuckles. The
      * off hand remains in guard while the other extends and retracts. */
-    private void fist(int side,boolean knife,float punch,float cut,boolean backhand,
+    private void fist(int side,boolean knife,float punch,float cutAge,boolean backhand,
                       float step,float bob,float boot,float drop,float toss,float vertical,
                       float catchBeat,float motion) {
-        float angle=backhand?-1:1;
-        float cross=knife?cut:0;
-        float drive=.204f*punch+.212f*cross+.19f*toss;
+        float drive=.204f*punch+.19f*toss;
         float lead=side<0?1-punch:0;
         float x=(knife?.278f:.252f)+.019f*lead+.014f*step+.036f*rush+.047f*boot+.022f*slide-drive;
-        float y=(knife?-.197f:-.178f)+.008f*bob-.027f*rush-.021f*slide+.122f*punch+.115f*toss+.09f*cross;
+        float y=(knife?-.197f:-.178f)+.008f*bob-.027f*rush-.021f*slide+.122f*punch+.115f*toss;
         y+=.007f*vertical-.084f*boot-.033f*drop-.065f*catchBeat+.014f*lead;
-        float z=(knife?-.457f:-.395f)-.038f*lead-.31f*punch-.203f*toss-.12f*cross+.014f*step;
+        float z=(knife?-.457f:-.395f)-.038f*lead-.31f*punch-.203f*toss+.014f*step;
+        x=side*x+.007f*sway;
+        y+=.0028f*sin(time*3.1f)*motion;
         m.push();
-        m.translate(side*x+.007f*sway,y+.0028f*sin(time*3.1f)*motion,z);
-        m.rotateY(side*((knife?15:29)+12*punch+14*toss-18*cross)+3*sway);
-        m.rotateX((knife?19:13)+4*step-5*vertical+10*punch+10*catchBeat);
-        m.rotateZ(side*(knife?-9+94*cross*angle+19*catchBeat:19+13*lead+3*step+31*punch+9*toss));
-        m.scale(.01f*side,.01f,.01f);
+        if(knife)bladeStroke.place(m,cutAge,backhand,x,y,z,step,sway,vertical,catchBeat,motion);
+        else{
+            m.translate(x,y,z);
+            m.rotateY(side*(29+12*punch+14*toss)+3*sway);
+            m.rotateX(13+4*step-5*vertical+10*punch+10*catchBeat);
+            m.rotateZ(side*(19+13*lead+3*step+31*punch+9*toss));
+            m.scale(.01f*side,.01f,.01f);
+        }
         m.push();
         m.translate(0,-1.42f,3.12f);
         m.rotateY(8);
         m.rotateX(knife?4:17);
-        m.rod(0,-.6f,17,0,-4.4f,59,7.6f,11.4f,8,CLOTH);
+        m.point(0,0,21,sleeve,0);
         cuff();
         m.pop();
         if(!knife)m.scale(1.16f,1.13f,1.08f);
         wrappedHand(toss);
         if(knife) {
-            m.translate(-.23f,1.57f,-6.61f);
-            m.rotateZ(18+6*step-29*cross*angle);
-            m.rotateX(-36+6*step-19*cross);
-            m.rotateY(-29+54*cross*angle);
+            bladeStroke.grip(m);
             Moonblade.draw(m);
         }
         m.pop();
+        // Leave the upper arm attached below the shoulder when a turn of
+        // the wrist sends the cuff sideways across the player's view.
+        m.rod(sleeve[0],sleeve[1],sleeve[2],.29f*side,-.31f,-.12f,.078f,.115f,9,CLOTH);
     }
 
     /** The fingers wrap below a row of four articulated brass guards.
@@ -529,12 +536,18 @@ public final class Gauntlet {
         for(int i=0;i<4;i++)finger(i,toss);
 
         // Thumb settles diagonally across the first curled joint.
+        m.push();
+        m.translate(-2.56f,-.7f,1.44f);
+        m.rotateY(29*toss);
+        m.rotateX(14*toss);
+        m.translate(2.56f,.7f,-1.44f);
         m.rod(-2.56f,-.7f,1.44f,-5.18f,-.64f,-3.88f,2.22f,2.14f,7,INK);
         m.rod(-4.31f,-.35f,-1.84f,-5.24f,-.64f,-3.73f,2.24f,2.23f,7,RED);
         m.rod(-5.13f,-.61f,-3.29f,-5.64f,.12f,-6.45f,2.17f,1.73f,7,BLACK);
         m.rod(-5.33f,-.19f,-4.63f,-5.62f,.17f,-6.03f,2.17f,1.94f,7,edge);
         m.rod(-5.62f,.18f,-6.12f,-4.17f,-.27f,-8.02f,1.92f,1.55f,7,INK);
         m.rod(-5.42f,.09f,-6.63f,-4.26f,-.25f,-8.17f,1.84f,1.48f,7,skin);
+        m.pop();
 
         m.push();
         m.translate(0,3.7f,-.91f);
@@ -557,21 +570,36 @@ public final class Gauntlet {
         m.pop();
     }
 
+    private void hinge(float y,float z,float degrees){
+        if(degrees==0)return;
+        m.translate(0,y,z);
+        m.rotateX(degrees);
+        m.translate(0,-y,-z);
+    }
+
     private void finger(int i,float toss) {
         float lateral=(i-1.5f)*2.67f;
         float rise=i==0?.31f:i==1?.50f:i==2?.20f:-.47f;
         float depth=i==0?-.17f:i==1?-.62f:i==2?-.15f:.64f;
         m.push();
         m.translate(lateral,3.31f+rise,-5.73f+depth);
-        m.rotateY(-lateral*1.06f);
-        m.rotateX(4+9*toss);
+        m.rotateY(-lateral*(1.06f+2.61f*toss));
+        m.rotateX(4+6*toss);
         oct(0,.05f,-2.64f,2.1f,1.37f,1.37f,.52f,INK);
         oct(0,.50f,-2.24f,1.66f,1.20f,1.15f,.38f,mask);
         oct(0,.50f,-1.72f,-.85f,1.26f,1.24f,.46f,trim);
+        // Uncurl from the brass knuckle towards each fingertip on release.
+        // The ring finger and pinkie trail the index, with fixed bone lengths.
+        float open=toss*(1-.046f*i);
+        m.push();
+        hinge(.14f,-1.91f,64*open);
         m.rod(0,.14f,-1.91f,0,-2.89f,-3.21f,1.48f,1.42f,7,INK);
         m.rod(0,.09f,-1.95f,0,-2.42f,-3.11f,1.58f,1.43f,7,shell);
+        hinge(-2.83f,-3.09f,61*open);
         m.rod(0,-2.83f,-3.09f,0,-4.97f,-1.32f,1.49f,1.31f,7,BLACK);
+        hinge(-4.96f,-1.42f,49*open);
         m.rod(0,-4.96f,-1.42f,0,-4.45f,.62f,1.33f,1.06f,7,edge);
+        m.pop();
         if(demon>.01f){
             m.push();m.translate(0,1.23f,-2.04f);
             m.scale(demon,demon,demon);

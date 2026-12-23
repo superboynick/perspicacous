@@ -88,7 +88,7 @@ public final class Showreel extends Cutline {
             Tape guide;
             if(course.startsWith("well-")){
                 String name=course.substring("well-".length()).toUpperCase(java.util.Locale.ROOT);
-                guide=DepthPilot.record(DepthPilot.Route.valueOf(name));
+                guide=DepthPilot.record(WellRoute.valueOf(name));
             }else{
                 if(!course.matches("[1-3]-[1-6]|4-1"))
                     throw new IllegalArgumentException("Use world-course or well-route, e.g. 2-5 or well-fists");

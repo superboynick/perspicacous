@@ -1,7 +1,9 @@
 package bell;
 
 import bell.breakline.Breakline;
+import bell.game.ArmoryChecks;
 import bell.game.Commands;
+import bell.game.Weapon;
 import bell.game.Run;
 import bell.game.Runner;
 import bell.game.Shade;
@@ -10,6 +12,7 @@ import bell.whiteout.Whiteout;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Objects;
 
 /** Exact comparisons with independent, uninterrupted playback. */
 public final class PracticeChecks {
@@ -40,9 +43,10 @@ public final class PracticeChecks {
                     "Maze state changed");
             for (int i=0; i<left.shades.size(); i++) {
                 Shade x = left.shades.get(i), y = right.shades.get(i);
-                check(x != y && x.x == y.x && x.z == y.z && x.cooldown == y.cooldown
+                check(x != y && x.x == y.x && x.y == y.y && x.z == y.z && x.cooldown == y.cooldown
                         && x.health == y.health && x.routeCell == y.routeCell, "Pursuit changed");
             }
+            if(left.chainMoves!=null)combatState(left,right);
         } else if (expected.other instanceof Whiteout left) {
             Whiteout right = (Whiteout)actual.other;
             check(left.count() == right.count() && left.tool() == right.tool()
@@ -53,6 +57,62 @@ public final class PracticeChecks {
                     && left.grinding() == right.grinding() && left.wallRunning() == right.wallRunning(),
                     "Gate or attachment changed");
         }
+    }
+
+    private static void combatState(Run a,Run b) {
+        ArmoryChecks.conserved(a);
+        ArmoryChecks.conserved(b);
+        var x=a.chainMoves;
+        var y=b.chainMoves;
+        check(x!=y && x.weapons!=y.weapons && x.weapons.items.size()==y.weapons.items.size()
+                && x.tickCost()==y.tickCost() && x.swingAt==y.swingAt && x.swing==y.swing
+                && x.hitAt==y.hitAt && x.shotAt==y.shotAt && Objects.equals(x.last,y.last)
+                && Arrays.equals(x.defeats,y.defeats) && Arrays.equals(x.unlocked,y.unlocked)
+                && x.weapons.thrownAt==y.weapons.thrownAt && x.weapons.pickedAt==y.weapons.pickedAt
+                && x.weapons.enemyShots==y.weapons.enemyShots,"Lost weapon or impact timing");
+        for(int i=0;i<x.weapons.items.size();i++){
+            Weapon p=x.weapons.items.get(i),q=y.weapons.items.get(i);
+            check(p!=q && p.kind==q.kind && p.ammo()==q.ammo() && p.place()==q.place() && p.age==q.age
+                    && p.x==q.x && p.y==q.y && p.z==q.z && p.vx==q.vx && p.vy==q.vy && p.vz==q.vz,
+                    "Changed item "+i+" on tick "+a.ticks);
+            for(int k=0;k<a.shades.size();k++)
+                check(p.carriedBy(a.shades.get(k))==q.carriedBy(b.shades.get(k)),"Guard changed identity");
+        }
+    }
+
+    /** Take over each side of a catch, hit, throw or guard shot. Replay a
+     * further quarter second to expose latent cooldown and input errors. */
+    private static int combatTakeovers(Tape tape){
+        Tape.Player walk=tape.player();
+        Commands input=new Commands();
+        int attempts=0;
+        while(walk.step() && walk.time()<tape.duration()-.3){
+            Run r=walk.session().bell;
+            var c=r.chainMoves;
+            if(c.swingAt!=r.ticks && c.hitAt!=r.ticks && c.shotAt!=r.ticks
+                    && c.weapons.pickedAt!=r.ticks && c.weapons.thrownAt!=r.ticks
+                    && r.events.stream().noneMatch(e->e.kind()==bell.game.Cue.Kind.GUARD_FIRE))continue;
+            for(int start=r.ticks-1;start<=r.ticks;start++){
+                double at=tape.inputs().timeAt(start);
+                Tape.Player expected=tape.player();
+                expected.seek(at);
+                Session takeover=new Practice(tape,at).restart();
+                same(expected.session(),takeover);
+                check(takeover.events.isEmpty(),"Old cue on takeover");
+                for(int tick=start+1;tick<=start+30;tick++){
+                    tape.inputs().read(tick,input);
+                    check(expected.step() && !input.turn,"Expected a continuous route");
+                    takeover.player.yaw=expected.session().player.yaw;
+                    takeover.player.pitch=expected.session().player.pitch;
+                    takeover.events.clear();
+                    takeover.step(input);
+                    same(expected.session(),takeover);
+                    check(expected.session().events.equals(takeover.events),"Practice cue changed");
+                }
+                attempts++;
+            }
+        }
+        return attempts;
     }
 
     private static void guide(Tape tape) {
@@ -158,6 +218,13 @@ public final class PracticeChecks {
     public static void run() throws IOException {
         for (int m=0; m<Catalog.MODES; m++) for (int i=0; i<Catalog.COUNTS[m]; i++)
             guide(GuideRuns.get(m, i));
+        int takeovers=0;
+        for(WellRoute route:WellRoute.values()){
+            Tape tape=GuideRuns.get(Session.DEPTHS,0,route);
+            if(route!=WellRoute.DROP)guide(tape);
+            takeovers+=combatTakeovers(tape);
+        }
+        System.out.println("Verified "+takeovers+" combat takeovers around weapon and hit events.");
         stalledLoss();
         oldHarborJump();
         System.out.println("Verified " + Catalog.TOTAL + " practice routes, independent retries, stalls, losses and legacy jumps.");

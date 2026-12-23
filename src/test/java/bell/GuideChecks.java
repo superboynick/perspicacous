@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.Locale;
 
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
@@ -94,6 +96,15 @@ public final class GuideChecks {
                 }
             }
         }
+        for(WellRoute route:WellRoute.values()) {
+            int m=Session.DEPTHS;
+            Tape tape=GuideRuns.get(m,0,route);
+            check(tape!=null && tape.matches(GuideRuns.best(m,0,route)),route+" missing reference");
+            check(Arrays.equals(tape.encoded(),DepthPilot.record(route).encoded()),"Regenerate "+route+" with --depths");
+            check(GuideRuns.clock(m,0,route).equals(Catalog.time(tape.duration())),route+" clock");
+            check(GuideRuns.get(Session.BELL,0,route)==GuideRuns.get(Session.BELL,0),"Other course changed");
+        }
+        System.out.println("Verified "+WellRoute.COUNT+" combat routes in The Well.");
         System.out.printf(Locale.ROOT, "Verified %d bundled guides, %d input ticks, %d bytes. "
                         + "Lookup and validation %.1f ms total, %.1f ms max.%n",
                 Catalog.TOTAL, totalTicks, totalBytes, loadTime / 1e6, slowest / 1e6);
@@ -113,7 +124,21 @@ public final class GuideChecks {
                 check(read != null, "Cannot load serialized guide");
                 verifyRoute(read);
             }
+            var alternatives=new EnumMap<WellRoute,byte[]>(WellRoute.class);
+            for(WellRoute route:WellRoute.values())if(route!=WellRoute.DROP) {
+                Tape take=DepthPilot.record(route);
+                byte[] bytes=take.encoded();
+                Tape read=Tape.read(new ByteArrayInputStream(bytes),take.key());
+                check(read!=null,"Invalid alternate recording "+route);
+                Tape.Player player=read.player();
+                player.seek(read.duration());
+                check(player.valid() && player.finished() && player.session().state()==Run.State.CLEARED,
+                        "Unplayable alternate recording "+route);
+                alternatives.put(route,bytes);
+            }
             Path output = Files.createDirectories(resources.resolve("guides"));
+            for(var item:alternatives.entrySet())
+                Files.write(output.resolve(Path.of(item.getKey().resource()).getFileName()),item.getValue());
             for (int m = first; m < Catalog.MODES; m++) for (int i = 0; i < Catalog.COUNTS[m]; i++) {
                 Path take = Tape.path(staging, m * 100 + i);
                 Files.copy(take, output.resolve(Path.of(GuideRuns.resource(m * 100 + i)).getFileName()), REPLACE_EXISTING);

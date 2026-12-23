@@ -87,8 +87,10 @@ final class ReplayInputs {
 
     private static String label(Cutline a,int mode,int row){
         return switch(row) {
-            case 0 -> mode==Session.PORT?a.t("M1  JUMP","左键跳跃"):a.t("FIRE","开火");
-            case 1 -> Session.bellMode(mode)?a.t("HOOK","钩索"):
+            case 0 -> mode==Session.DEPTHS?a.t("ATTACK","攻击"):
+                    mode==Session.PORT?a.t("M1  JUMP","左键跳跃"):a.t("FIRE","开火");
+            case 1 -> mode==Session.DEPTHS?a.t("THROW / HOOK","投掷或钩索"):
+                    Session.bellMode(mode)?a.t("HOOK","钩索"):
                     mode==Session.SNOW?a.t("THROW","投掷"):a.t("M2  DASH","右键冲刺");
             case 2 -> a.t("JUMP","跳跃");
             case 3 -> a.t("DASH","冲刺");

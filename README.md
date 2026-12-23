@@ -14,7 +14,7 @@
 | 月刃 | 挥砍 | 扔出飞刀，跑到落点捡回 |
 | 手枪 | 开火，空枪近身砸击 | 投枪缴械 |
 
-**破三枚青印，穿过铁闸冲进金色钟门。** 按住 **Tab** 看图，按 **R** 重来。标题页按 **1 → V** 看示范，按 **Tab** 选原版关卡。
+**破三枚青印，穿过铁闸冲进金色钟门。** 按住 **Tab** 看图，按 **R** 重来。标题页按 **1**，用 **Q / E** 切换六种打法，再按 **V** 看示范。想练出拳接刀，选「出拳夺刀」，在侧坡前按 **B** 接手。按 **Tab** 可从标题页进入原版关卡。
 
 Extract the entire Windows ZIP and launch `CUTLINE.exe`. The unsigned build includes Java. Press **Enter** for The Well, then run straight to stomp the first guard. A captured pistol keeps its remaining rounds. **LMB** punches, slashes or fires. **RMB** kicks or grapples while unarmed and throws your current weapon when armed. Break the three cyan seals and reach the gold bell. Press **Tab** on the title screen to access the original courses.
 

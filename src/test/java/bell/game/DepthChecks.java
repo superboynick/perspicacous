@@ -73,6 +73,39 @@ public final class DepthChecks {
         check(r.player.yaw==0,"Dash rotated the camera");
     }
 
+    private static void landingBuffer() {
+        for(boolean hold:new boolean[]{false,true}) {
+            String wall="#".repeat(18);
+            Run r=room(wall,"#@.............SE#",wall);
+            r.player.look((float)PI/2,0);
+            Commands c=new Commands();
+            c.jump=true;
+            for(int i=0;i<224;i++){
+                c.slide=i==11 || i>11 && hold;
+                r.step(c);
+                if(!r.player.grounded)check(r.slides==0,"Slide fired in mid-air");
+            }
+            check(r.slides==(hold?1:0),"Slide repeated or ignored the held landing");
+            check(r.player.slide==0 && r.player.low==hold,"Crouch after sliding");
+        }
+    }
+
+    private static void rebound(){
+        for(boolean high:new boolean[]{false,true}){
+            Run r=new Run(Depth.WELL);
+            Commands c=new Commands();
+            c.forward=1;
+            for(int i=0;i<120 && r.chainMoves.stomps==0;i++){
+                c.heldJump=high && i>79;
+                r.step(c);
+            }
+            check(r.chainMoves.stomps==1 && r.chainMoves.deflections==1 && r.hitsTaken==0,
+                    "The opening dive must intercept exactly one guard shot");
+            check(r.player.vy==(high?11.8f:3.6f) && !r.player.grounded,"Stomp rebound");
+            check(r.jumps==0 && r.player.jumpBuffer==0,"Rebound consumed a second jump");
+        }
+    }
+
     private static void vault() {
         for(boolean hook:new boolean[]{false,true})for(int gap:new int[]{0,1,2,3}) {
             String middle="#@"+ ".".repeat(gap)+"vS.E#";
@@ -154,6 +187,8 @@ public final class DepthChecks {
     public static void verify() {
         maps();
         slideAndDash();
+        landingBuffer();
+        rebound();
         vault();
         weapon();
         ArmoryChecks.verify();

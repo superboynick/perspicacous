@@ -2,7 +2,7 @@
 
 Build the game from source, change a maze and test what happened. This CSA project was made with AI assistance. The offline kit includes The Well, 18 original courses, the maze editor, the code and the libraries. Extract it to a writable folder and open a terminal there. Use JDK 17 or 21. The [Windows player](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip) includes Java for anyone who just wants to play.
 
-按回车进入[锁魂井](docs/WELL.md)，按 W 踩下方守卫、接枪。左侧是月刃，右侧是手枪。标题页按 Tab 进入原有的 18 关。
+按回车进入[锁魂井](docs/WELL.md)，按 W 踩下方守卫、接枪。左侧是月刃，右侧是手枪。标题页按 1，用 Q / E 切换六条示范，V 观看，B 从回放接手练习。标题页按 Tab 进入原有的 18 关。
 
 Press Enter to play [The Well](docs/WELL.md). Run straight ahead to stomp the first guard and catch the pistol. Choose Tab at the title for the other courses.
 

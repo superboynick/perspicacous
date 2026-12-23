@@ -18,6 +18,37 @@ final class Moonblade {
             {-12.8f,36.74f, -12.8f,36.74f, -12.8f,36.74f}
     };
 
+    static void tip(InkMesh m,float[] points,int at,float width){
+        float[] tip=EDGES[EDGES.length-1];
+        for(int i=0;i<3;i++){
+            float f=1-(i==0?0:i==1?.055f:.17f)*width;
+            m.point(tip[0]*f,tip[1]*f,0,points,at+i*3);
+        }
+    }
+
+    /** Short tangential strokes follow the rotating tip. Leave the centre
+     * open so distant targets remain visible behind the spinning weapon. */
+    static void spin(InkMesh m,float strength) {
+        m.glow(1);
+        for(int i=0;i<2;i++){
+            m.push();
+            m.rotateZ((i==0?109:102)-strength*3);
+            float radius=i==0?39:33;
+            float width=i==0?2.5f:1.1f;
+            float turn=(i==0?10:8)*strength;
+            float x=(float)Math.cos(Math.toRadians(turn)),y=-(float)Math.sin(Math.toRadians(turn));
+            for(int j=0;j<6;j++){
+                float a=strength*(1-j/6f);
+                float b=strength*(1-(j+1)/6f);
+                m.quad(radius,0,0,radius-width*a,0,0,(radius-width*b)*x,(radius-width*b)*y,0,
+                        radius*x,radius*y,0,j==0?GLINT:i==0?MINT:TEAL);
+                m.rotateZ(-turn);
+            }
+            m.pop();
+        }
+        m.glow(0);
+    }
+
     static void draw(InkMesh m){
         m.mat(METAL);
         m.rod(0,-7.4f,0,0,7.8f,0,1.51f,1.33f,7,INK);

@@ -16,8 +16,10 @@ final class Fracture {
             if(hit==null)continue;
             int age=run.ticks-hit.tick();
             if(age<0 || age>49)continue;
-            float dist=run.player.dist(hit.x(),hit.z());
-            if(dist<.7f && age>5 || dist>49)continue;
+            float flat=run.player.dist(hit.x(),hit.z());
+            float dy=hit.y()-run.player.eyeY();
+            float dist=(float)sqrt(flat*flat+dy*dy);
+            if(dist<.64f && age>5 || dist>49)continue;
             int accent=switch(hit.by()) {
                 case KNIFE,CUT -> 0x1effe3;
                 case HEAD,SHOT -> GOLD;
@@ -30,7 +32,9 @@ final class Fracture {
             m.translate(hit.x(),hit.y(),hit.z());
             m.rotateY(-(float)toDegrees(hit.yaw()));
             float sweep=1-(1-a)*(1-a);
-            float fade=min(1,(1-a)*2.65f)*min(1,max(.23f,dist*.81f));
+            // Keep fragments readable when the player runs into the hit.
+            // Vertical separation counts for a plunge onto a guard below.
+            float fade=min(1,(1-a)*2.65f)*min(1,max(.20f,dist*.64f));
             float flash=max(0,1-age*.23f);
             for(int side=-1;side<=1;side+=2){
                 m.push();
@@ -55,7 +59,8 @@ final class Fracture {
                     m.translate(0,(i%5-4)*.26f+1.14f*f-1.44f*f*f,.1f+f*(1.14f+.24f*(i%4)));
                     m.rotateZ((i%3-1)*24+f*260);
                     m.rotateX(25+i*27+f*145);
-                    m.scale(1-f,1-f,1-f);
+                    float size=(1-f)*fade;
+                    m.scale(size,size,size);
                     m.tri(-.11f,-.45f,0,.18f,-.14f,0,-.04f,.31f,.09f,INK);
                     m.tri(-.11f,-.45f,.002f,.08f,.044f,.08f,-.04f,.31f,.09f,i%3==1?accent:0x6f1b29);
                     m.pop();
@@ -73,6 +78,8 @@ final class Fracture {
                     default -> -9;
                 };
                 m.rotateZ(offset);
+                float extent=min(1,dist*.30f);
+                m.scale(extent,extent,extent);
                 burst(m,age/17f,accent);
                 m.pop();
             }

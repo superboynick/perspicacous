@@ -45,10 +45,18 @@ final class WeaponArt {
             boolean flying=w.place()==Weapon.Place.THROWN;
             if(!ground && !flying && w.place()!=Weapon.Place.FALLING)continue;
             float distance=p.dist(w.x,w.z);
-            if(distance<.47f && abs(p.eyeY()-w.y)<.57f)continue;
+            float dy=w.y-p.eyeY(),range=(float)sqrt(distance*distance+dy*dy);
+            if(range<.55f)continue;
             int high=w.pistol()?0xffaf35:JADE;
             m.push();
             m.translate(w.x,w.y,w.z);
+            // Join the departing object to the releasing hand over the
+            // first two metres. Collision and aim stay in simulation space.
+            float release=flying?max(0,1-w.age*17f):0;
+            if(release>0) {
+                float right=.23f*release;
+                m.translate(right*(float)cos(p.yaw),-.028f*release,right*(float)sin(p.yaw));
+            }
             if(ground){
                 m.push();
                 m.translate(0,-.21f,0);
@@ -68,22 +76,27 @@ final class WeaponArt {
                 else m.rotateZ(-63);
             }else {
                 float d=max(.2f,(float)sqrt(w.vx*w.vx+w.vy*w.vy+w.vz*w.vz));
-                float stroke=flying?min(1.83f,w.age*d):.53f;
+                // An eye-level trail may never extend back through the near plane.
+                float stroke=min(range-.91f,flying?min(1.83f,w.age*d):.53f);
                 m.glow(1);
-                for(int i=-1;i<=1;i++){
-                    float h=i*.071f;
-                    m.tri(-.041f,h,.02f,.039f,h+.029f,-.02f,-w.vx*stroke/d,-w.vy*stroke/d+h,-w.vz*stroke/d,
+                if(stroke>.04f)for(int i=-1;i<=1;i++){
+                    float h=i*.072f;
+                    float s=(i==0?1:i<0?.78f:.55f)*stroke/d;
+                    m.tri(-.034f,h,.017f,.034f,h+.025f,-.017f,-w.vx*s,-w.vy*s+h,-w.vz*s,
                             i==0?0xfff6e1:high);
                 }
                 m.rotateY((float)toDegrees(atan2(p.x-w.x,p.z-w.z)));
-                m.rotateZ(w.age*(flying?1190:545));
+                m.rotateZ(w.age*(flying?1190:545)-release*17);
                 if(w.pistol())m.rotateY(-81);
             }
             m.glow(ground?.76f:.49f);
-            float scale=ground?.024f:flying?.016f:.014f;
+            float scale=ground?.024f:flying?.016f-.0066f*release:.014f;
             m.scale(scale,scale,scale);
             if(w.pistol())pistol(m,w);
-            else Moonblade.draw(m);
+            else {
+                Moonblade.draw(m);
+                if(flying)Moonblade.spin(m,min(1,w.age*8f));
+            }
             m.pop();
             m.glow(0);
         }
