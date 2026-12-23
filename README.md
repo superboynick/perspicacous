@@ -2,9 +2,17 @@
 
 **[下载 Windows 游戏 / Play on Windows x64](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[下载离线对比包 / Download all films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[看 68 秒实机剪辑 / Watch the reel](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)
 
-想自己跑一遍，完整解压游戏包，双击 `CUTLINE.exe`。**按 2 再按 1**，等计时归零，按住 **W + G** 试试雪盲的投枪和接枪。想跑放映室里的三条完整路线，选世界之后按 **6**。想画自己的地图，双击 `Workshop.exe`。
+## [锁魂井 · 出拳夺刀 / The Well](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4)
 
-Extract the game and open `CUTLINE.exe`. Press **2** and then **1**, wait for the clock and hold **W + G**. The three full runs use course **6** in each world. Open `Workshop.exe` to draw your own maze.
+打开 `index.html` 可以逐帧看这条路线。从高台空手出发，右滑过矮门，冲拳接刀，横穿井底投刀，再捡起剩五发的枪。12.32 秒的影片保留慢放和结算，游戏计时 8.017 秒。标题页按 **1 → E → V** 看同一条示范，按 **B** 接手。
+
+Open `index.html` to step through the run. The uncut capture includes the countdown, hit slowdowns and results. **Enter** starts the floor. **1 → E → V** plays this guide and **B** takes over.
+
+## 三个原有世界 / Three original worlds
+
+想自己跑一遍，完整解压游戏包，双击 `CUTLINE.exe`。**按 2 再按 1**，等计时归零，按住 **W + G** 试试雪盲的投枪和接枪。想跑放映室里的三条完整路线，先在标题页按 **Tab**，选世界之后按 **6**。想画自己的地图，双击 `Workshop.exe`。
+
+Extract the game and open `CUTLINE.exe`. Press **2** and then **1**, wait for the clock and hold **W + G**. The three full runs use course **6** in each world after **Tab** on the title screen. Open `Workshop.exe` to draw your own maze.
 
 完整解压后双击 `index.html`。第一次玩可以先看[双键开局](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4)。这条 35 秒的短片用亮起的键帽显示操作，0 秒从终钟开始，8 秒转到雪盲，18 秒进入断层。第一次进关和按 R 重试前先松手，等左上角出现零计时再按组合键。[图文说明](https://github.com/superboynick/perspicacous/blob/main/docs/START.md)里有按键时机。
 

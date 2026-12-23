@@ -134,7 +134,13 @@ footer{flex-wrap:wrap;margin-top:var(--s6);padding:var(--s5) 0 var(--s7);border-
 .launch a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent-hover);font-weight:700;text-underline-offset:4px}
 .launch a:hover{color:var(--c-50)}
 kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-200)}
+@media(max-width:699px){
+  .tools svg{display:none}
+}
 @media(max-width:519px){
+  .tools{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  .tools button{grid-column:span 2}
+  .tools button:nth-child(n+4){grid-column:span 3}
   .tools button{padding:0 var(--s1)}
   .tools svg{display:none}
   html[lang=en] .headline{gap:var(--s2)}
@@ -187,7 +193,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
   .compare .expand .sub{display:none}
   .compare .expand{padding-inline:var(--s2)}
 }
-@media(min-width:900px){
+@media(min-width:1050px){
   header{grid-template-columns:1fr auto auto;grid-template-areas:"brand tools lang"}
   .tools button{flex:auto}
 }
@@ -195,7 +201,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
   .page{padding:0 40px}
   header{padding:var(--s6) 0}
   .tools{gap:var(--s3)}
-  .tools button{padding:0 var(--s4)}
+  .tools button{padding:0 var(--s3)}
   .layout{grid-template-columns:minmax(0,2.5fr) minmax(260px,1fr);gap:var(--s6)}
   .choices{grid-template-columns:minmax(0,1fr);gap:var(--s4)}
   .choice{padding:var(--s4);min-height:clamp(120px,10.5vw,144px)}
@@ -212,6 +218,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
 </head>
 <body>
 <svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-well" viewBox="0 0 24 24"><path d="M8 21h8M4 17h16l-2.5-4V9a5.5 5.5 0 0 0-11 0v4L4 17zM12 2v1M12 8v4"/></symbol>
   <symbol id="i-reel" viewBox="0 0 24 24"><path d="M2 9h20v12H2zM2 9l-1-4 19-4 1 4zM6 4l3 3m3-4 3 3"/><path fill="currentColor" d="M10 13v4l4-2z"/></symbol>
   <symbol id="i-keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M5 12h.3m4.3 0h.3m4.3 0h.3m4.3 0h.3M8 15h8"/></symbol>
   <symbol id="i-maze" viewBox="0 0 24 24"><path d="M8 3H3v18h12M13 3h8v18M8 3v9h8V8h-3M8 17h8v4"/></symbol>
@@ -231,6 +238,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
   <header>
     <div class="stamp"><h1>CUTLINE</h1><span id="brand">实机放映室</span></div>
     <nav class="tools" aria-label="播放模式">
+      <button id="well" aria-pressed="false"><svg aria-hidden="true"><use href="#i-well"/></svg><span>锁魂井</span></button>
       <button id="reel" aria-pressed="false"><svg aria-hidden="true"><use href="#i-reel"/></svg><span>68 秒剪辑</span></button>
       <button id="moves" aria-pressed="false"><svg aria-hidden="true"><use href="#i-keys"/></svg><span>双键开局</span></button>
       <button id="workshop" aria-pressed="false"><svg aria-hidden="true"><use href="#i-maze"/></svg><span>迷宫工坊</span></button>
@@ -278,7 +286,7 @@ kbd{padding:0 var(--s1);font-family:var(--font);font-weight:600;color:var(--c-20
     <p id="caption">游戏实机录制 · 自动示范输入 · 60 fps</p>
     <div class="shortcuts"></div>
   </footer>
-  <noscript>请直接打开文件夹中的影片。Open a video from this folder. Whiteout.mp4 · Last-Bell.mp4 · Breakline.mp4 · First-Moves.mp4 · Workshop.mp4 · CUTLINE.mp4</noscript>
+  <noscript>请直接打开文件夹中的影片。Open a video from this folder. The-Well.mp4 · Whiteout.mp4 · Last-Bell.mp4 · Breakline.mp4 · First-Moves.mp4 · Workshop.mp4 · CUTLINE.mp4</noscript>
 </main>
 <script>
 'use strict';
@@ -307,10 +315,14 @@ const tracks = [
   {file:'Workshop', title:['迷宫工坊','Maze Workshop'], route:['改图与试跑','Edit & race'], frames:2400,
    note:['工坊里按 Tab 对比路线，Z 撤销改动。钥匙孔按住 Shift + F，通关后按 X 导出。复盘天际线时按四次 ] 找到第四钩，按逗号退一步。按 B 接手，用 W + G 续跑。回编辑器按 V 看高手全程。',
          'Tab compares routes. Z undoes an edit. Hold Shift + F in Keyhole and export with X. In the Skyline replay, press ] four times, then comma once. Take over with B and hold W + G. Back in the editor, V shows the full run.'],
-   jumps:[[0,'改一格','Edit a tile'],[360,'钥匙孔','Keyhole'],[1100,'找第四钩','Hook 4'],[1656,'B 接手','Take over'],[1992,'零开火','No shots']]}
+   jumps:[[0,'改一格','Edit a tile'],[360,'钥匙孔','Keyhole'],[1100,'找第四钩','Hook 4'],[1656,'B 接手','Take over'],[1992,'零开火','No shots']]},
+  {file:'The-Well', title:['锁魂井','The Well'], route:['出拳夺刀','Punch & throw'], frames:739, time:'08.017',
+   note:['向右滑过矮门，空手上坡出拳。接刀后瞄准对面的守卫，右键掷出。冲过去接枪，还剩五发。游戏内按 B 可从示范里的任意时刻接手练习。',
+         'Slide right under the gate. Punch uphill and catch the blade. Throw it across the well and take the fallen pistol with five rounds left. In the game, press B during the guide to take over.'],
+   jumps:[[0,'高台起跑','Start'],[196,'冲拳夺刀','Punch'],[324,'投刀','Throw'],[383,'接枪','Catch'],[478,'穿过钟门','Finish']]}
 ];
 const groupJumps=[[90,'同步起跑','Race start'],[420,'第一次化魔','Transform'],[1002,'雪地双击','Double hit'],[1362,'港口风跳','Wind lifts']];
-const extras=['reel','moves','workshop'];
+const extras=['reel','moves','workshop','well'];
 let english=false, notice=['',''], currentChapter=null;
 const tr=(zh,en)=>english?en:zh;
 const $ = s => document.getElementById(s);
@@ -505,11 +517,12 @@ function describe(){
   const data=tracks[selected];
   const world=selected+1;
   let tip=tr('先试 2 → 1，等计时归零再按住 W + G','Try 2 → 1. Hold W + G when the clock appears.');
-  if(group)tip=tr('按 1、2 或 3 选世界，再按 6 进入最后一关','Choose 1, 2 or 3, then 6 for the final course.');
-  else if(selected<3)tip=tr('同关 ','This run ')+world+' → 6   ·   '+tr('入门 ','First try ')+world+' → 1';
+  if(group)tip=tr('标题页按 Tab，选世界再按 6','Press Tab at the title, select a world and press 6.');
+  else if(selected===6)tip=tr('回车试玩   ·   1 → E → V 看这条路线','Enter to play   ·   1 → E → V for this run');
+  else if(selected<3)tip=tr('标题页 Tab   ·   同关 ','Tab   ·   This run ')+world+' → 6   ·   '+tr('入门 ','First try ')+world+' → 1';
   $('menuPath').textContent=selected===5 ? 'Workshop.exe · '+tr('I 看示范，B 接手','I to review, B to take over') : 'CUTLINE.exe · '+tip;
   $('compare').querySelector('span').textContent=group?tr('返回单路','One view'):tr('三路同看','Compare');
-  $('idx').textContent=group?'1–3':selected>=3?data.frames/60+'s':'0'+(1+selected);
+  $('idx').textContent=group?'1–3':selected>=3?Math.round(data.frames/6)/10+'s':'0'+(1+selected);
   $('name').textContent=group?tr('三路同步','Side by side'):sceneName(selected);
   $('rank').innerHTML=group||!data.time?'':'<small>'+tr('S 级','S rank')+'</small>00:'+data.time;
   $('details').textContent=group?tr('三条录像同时起跑，先完成的画面停在结算页。点击片名放大，继续看同一刻。',
@@ -617,6 +630,7 @@ function labels(){
   title($('lang'),tr('English (L)','中文 (L)'));
   document.querySelector('.tools').setAttribute('aria-label',tr('播放模式','Viewing mode'));
   $('reel').querySelector('span').textContent=tr('68 秒剪辑','68s reel');
+  $('well').querySelector('span').textContent=tr('锁魂井','The Well');
   $('moves').querySelector('span').textContent=tr('双键开局','Openers');
   $('workshop').querySelector('span').textContent=tr('迷宫工坊','Workshop');
   $('deck').setAttribute('aria-label',tr('比赛录像','Replay player'));
@@ -673,7 +687,7 @@ window.addEventListener('keydown',e=>{
 });
 labels();
 const entry=extras.indexOf(location.hash.slice(1));
-show(entry<0?1:entry+3);
+show(entry<0?6:entry+3);
 </script>
 </body>
 </html>
