@@ -1,7 +1,5 @@
 # Key art and production notes
 
-See the [three VERSUS illustrations and launcher icon](../versus/ART.md) for the split-screen player.
-
 The three background illustrations below were generated with the built-in imagegen tool. They are used on the selection screens. The in-game environments, hands, weapons and actors use original 3D geometry drawn at runtime. No footage from the reference games is bundled.
 
 ## Last Bell

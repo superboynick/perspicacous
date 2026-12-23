@@ -98,6 +98,11 @@ public final class RouteChecks {
         }
         // The exit is reachable but one seal is not.
         check(verify("#########\n#@.E.S#S#\n#########", false) == -1, "Missing seal");
+        // The seal is reachable but a single board blocks the exit.
+        String exitOnly = "#########\n#@S.%E..#\n#########";
+        check(verify(exitOnly, false) == -1 && verify(exitOnly, true) == 4, "Blocked exit");
+        check(RoutePlan.solve(exitOnly, false).missing().equals(List.of(new Point(5, 1))),
+                "Only the exit should be marked unreachable");
         // The runner crosses the exit before returning to it.
         check(verify("#########\n#S.E@..S#\n#########", false) == 11, "Revisit exit");
         for (Stage stage : Stage.values()) {

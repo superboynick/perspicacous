@@ -110,7 +110,6 @@ public final class Hud {
             c.mono(Catalog.time(game.target()),x+62,y+74,13,WHITE);
         } else {
             String label=a.page==Cutline.Page.PRACTICE?t("TAPE","原局"):
-                    a.duel!=null?"P"+(a.duel.first()+1):
                     a.racingRival()?t("RIVAL","对手"):a.benchmark==null?t("BEST","最佳"):t("GUIDE","示范");
             c.label(label,x+3,y+74,14,accent);
             c.mono(Catalog.time(opponent.time()),x+62,y+74,13,WHITE);
@@ -166,12 +165,6 @@ public final class Hud {
                 c.text(LABEL,label,x-267,y+129,15,GOLD,LEFT,112);
                 c.text(MONO,Catalog.time(leg.duration()),x-20,y+128,15,WHITE,RIGHT,143);
             }
-        } else if(a.duel!=null){
-            c.slash(x-250,y+78,250,34,8,BLACK,.94f);
-            c.slash(x-64,y+78,64,34,8,accent,1);
-            c.text(LABEL,t("DUEL   /   ROUND ","同机对决   /   ")+Catalog.number(a.duel.round()),
-                    x-235,y+95,16,WHITE,LEFT,165);
-            c.text(MONO,"P"+(a.duel.player()+1),x-28,y+94,17,BLACK,MID,54);
         } else if(a.circuit!=null){
             c.slash(x-301,y+78,301,34,8,BLACK,.94f);
             c.text(LABEL,t("CIRCUIT ","连跑 ")+(game.index+1)+"/"+Catalog.COUNTS[game.mode],

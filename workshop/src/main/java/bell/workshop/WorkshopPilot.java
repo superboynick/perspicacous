@@ -18,7 +18,7 @@ import static java.lang.Math.*;
  * Give each fresh Run its own driver and call drive before every Run.step.
  */
 public final class WorkshopPilot {
-    // Same angular increment as default sensitivity 100. The planner runs
+    // Fixed angular increment independent of mouse settings. The planner runs
     // independently of the user's settings and desktop input subsystem.
     private static final float SENSITIVITY = 100 * .0000205f;
     static final int MAX_TICKS = 120 * Run.HZ;

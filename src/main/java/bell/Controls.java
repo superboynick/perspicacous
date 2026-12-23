@@ -86,7 +86,7 @@ final class Controls {
         blockHeld();
     }
 
-    // A new player must not inherit movement or fire from the previous turn.
+    // Ignore keys still held when leaving a menu or starting a new attempt.
     void blockHeld() {
         if(Gdx.input!=null) for(int key=0;key<blocked.length;key++) blocked[key]=Gdx.input.isKeyPressed(key);
     }

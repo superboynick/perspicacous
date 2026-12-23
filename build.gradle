@@ -119,7 +119,7 @@ tasks.register('classroomZip', Zip) {
     preserveFileTimestamps = false
     into('CUTLINE-Classroom') {
         from('tools/classroom') {
-            include 'Lab.cmd', 'lab.sh', 'MazeLab.java', 'WorkshopLab.java', 'VersusLab.java', 'START.md'
+            include 'Lab.cmd', 'lab.sh', 'MazeLab.java', 'WorkshopLab.java', 'START.md'
             rename 'START.md', 'README.md'
         }
         from('src') {
@@ -130,14 +130,10 @@ tasks.register('classroomZip', Zip) {
             into 'workshop/src/main'
             include 'java/**/*.java', 'resources/**'
         }
-        from('versus/src/main') {
-            into 'versus/src/main'
-            include 'java/**/*.java', 'resources/**'
-        }
         from('notices') { into 'notices' }
         from('docs') {
             into 'docs'
-            include 'CLASSROOM.md', 'WORKSHOP-LAB.md', 'VERSUS.txt', 'PLAY.txt', 'DRILLS.md', 'images/inputs.jpg'
+            include 'CLASSROOM.md', 'WORKSHOP-LAB.md', 'PLAY.txt', 'DRILLS.md', 'images/inputs.jpg'
         }
         from(configurations.runtimeClasspath) { into 'lib' }
     }
@@ -145,4 +141,3 @@ tasks.register('classroomZip', Zip) {
 
 // The workshop launches separately. Its classes and fonts never enter the campaign JAR.
 apply from: 'workshop/workshop.gradle'
-apply from: 'versus/versus.gradle'

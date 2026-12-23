@@ -1,22 +1,24 @@
 # CUTLINE
 
-三套第一人称竞速玩法，共 18 关。Three first-person time trials across eighteen courses.
+《终钟》是一款第一人称迷宫竞速游戏。另附雪盲和断层两组独立关卡。共 18 关。
 
 **[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　**[看 68 秒实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4)**　·　[离线实机对比包](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)　·　[操作说明 / Controls](docs/PLAY.txt)
 
-先把压缩包完整解压，再双击 `CUTLINE.exe`。游戏已附带 Java，离线运行。主菜单按 **2 → 1**，等左上角出现零计时，保持开局朝向，按住 **W + G** 投枪、接枪。翻上横木时松开两键，向左瞄准，看到金色双箭头再点 **G**。重来时先松开两键再按 **R**。按 **L** 切换中英文。
+完整解压 Windows 版，双击 `CUTLINE.exe`。游戏已附带 Java，可以离线运行。**按 1 → 1 进《终钟》**，保持初始朝向，按住 **F + G**。钩索会把你拉向第一枚青印，打到 1/3 再松开。左右两边都能走，记住返回金色钟门的路。按住 **Tab** 看图，按 **R** 从头重来。
 
 **想直接试化魔反追，选 1 → 2「雪竹回廊」。** 拿两枚青色封印，按 **E** 化魔。接下来的 **5.5 秒**内可以顶着攻击冲过去，把追猎者撞碎。按住 **Tab** 看迷宫，收齐剩下的封印，冲进金色钟门。
 
-Extract the entire Windows archive and double-click `CUTLINE.exe`. The unsigned portable build includes Java. Press **2** then **1** for Whiteout. Wait for the clock and hold **W + G** to throw, catch and vault. Release on the log, aim left and tap **G** on the gold arrows. For a chase, choose **1 → 2**, break two seals and press **E** to turn on the hunters. **F1** shows the controls.
+Extract the Windows archive and open `CUTLINE.exe`. The unsigned portable build includes Java. Press **1 → 1**. Keep your opening aim and hold **F + G** until the first seal breaks. Pick a side, get the other two seals and run to the gold bell. Use **Tab** for the map and **R** to retry. **F1** shows controls.
 
-[看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md) · [打印单人和双人速查卡 / Desk guide](docs/CUTLINE-Desk.pdf)
+**调鼠标**　在主菜单按 **O**，用左右键微调。新刻度 0 到 100 线性对应旧刻度 0 到 15，默认 33。0 只关鼠标转向，方向键仍可用。按 **Q** 能立刻转身。
+
+**Mouse**　Use **O** and the arrow keys. The new 0–100 scale covers the old 0–15. Start at 33. Zero disables mouse look. Use **Q** to turn around.
+
+[中英文按键卡 / Printable controls](docs/CUTLINE-Desk.pdf) · [看 35 秒双键开局 / First Moves](https://github.com/superboynick/perspicacous/raw/refs/heads/media/First-Moves.mp4) · [三种开局的图解与按键时机 / Step by step](docs/START.md) · [打印单人和双人速查卡 / Desk guide](docs/CUTLINE-Desk.pdf)
 
 [100 秒键盘首通 / Keys Only](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Keys-Only.mp4) · [下载 11 条纯键盘路线 / Keyboard ghosts](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/CUTLINE-Keys.zip) · [4 张工坊隐藏路线 / Hidden routes](https://github.com/superboynick/perspicacous/tree/lessons/Workshop)
 
 [自己画一关，进 3D 里试跑 / Maze Workshop](docs/WORKSHOP.md) · [看 40 秒工坊教学 / Watch](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Workshop.mp4) · [课堂实验，拆掉一格墙能省几步？](docs/WORKSHOP-LAB.md)
-
-**[两个人同时跑 / VERSUS](versus/README.md)**　双击 `Versus.exe`，可在同一块键盘上分屏竞速。一个人时按 **2 → F6**，比较两条雪林路线的投枪顺序。[看 60 秒双人实机](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Versus.mp4)
 
 ![CUTLINE 的三套玩法](docs/images/worlds.jpg)
 
@@ -72,7 +74,7 @@ On the results screen, press **B** or click the gold bar to practice the leg whe
 
 ![断层第一关分段表高亮第 2 门，左侧地图同步显示相应路段](docs/images/splits.jpg)
 
-## 挑战同学的路线
+## 追逐幽灵路线
 
 **想先挑个对手？** [下载 24 个 S 级幽灵，约 103 KB](https://github.com/superboynick/perspicacous/raw/refs/heads/rivals/CUTLINE-Ghosts.zip)。解压后将 `2-3.ctape` 拖进主菜单，按 **V** 跟跑。文件名末尾有 `-keys` 的六条断层路线全程只用 W、空格、Shift 和左右方向键。这组自动输入与游戏内置示范各自独立。
 
@@ -82,13 +84,7 @@ On the results screen, press **B** or click the gold bar to practice the leg whe
 
 Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/refs/heads/rivals.zip) and press **L** for English. Each of the 24 simulated runs pairs real gameplay with a map, key presses, speed and a drill. [Rebuild the ghosts from the input tables in Java](https://github.com/superboynick/perspicacous/blob/rivals/REPRODUCE.md) or just [download the small pack](https://github.com/superboynick/perspicacous/raw/refs/heads/rivals/CUTLINE-Ghosts.zip) to race them.
 
-**同一台电脑**　选中一关，按 **J → 回车**，P1 先跑。过关后交给 P2 按回车，追逐 P1 刚留下的幽灵。每人第一次过关就锁定成绩，失手可以按 R 重来。两人成绩显示到毫秒，相同即平局。回车再来一轮，双方交换先后。退出对决会清除本场胜场和路线，保留原来的个人纪录。
-
-双人对决直接拿屏幕上的两项成绩相减。单人复盘先用完整时间算差值，再把结果显示到毫秒。两处显示的差值有时会相差 1 毫秒。
-
-![雪盲第四关双人对决，P2 快 3.683 秒，右侧比较两条路线](docs/images/duel.jpg)
-
-**各自用自己的电脑**　用一个小录像文件交换挑战。对方可以先看完整路线，再带着你的幽灵起跑。
+导出自己的路线，可以在另一台电脑上回放或跟跑。
 
 ![三种赛道的幽灵跑者，动作随路线记录变化](docs/images/ghosts.jpg)
 
@@ -97,20 +93,6 @@ Open the [offline viewer](https://github.com/superboynick/perspicacous/archive/r
 3. 先看对方怎么跑，再按 **V** 和对手竞速。每次刷新分段，左上角会显示时间差。按 **R** 可以反复挑战同一个人。
 
 按 **X** 导出的挑战放在 `~/.cutline/races`，个人最佳录像放在 `~/.cutline/replays`。录像仅包含游戏输入、计时和路线校验信息。游戏不会自行上传文件。打开录像时会在本机重演整局，核对分段和终点。这个检查能发现损坏或不兼容的路线，无法证明是谁操作的。导入不改个人纪录。
-
-## 一台电脑同时起跑 / VERSUS
-
-[双人实机 · 1080p60](https://github.com/superboynick/perspicacous/raw/refs/heads/lessons/Versus.mp4)　·　[每关一个动作](https://github.com/superboynick/perspicacous/blob/lessons/Versus/Practice.zh-CN.md)　·　[English practice cards](https://github.com/superboynick/perspicacous/blob/lessons/Versus/Practice.en.md)　·　[字幕与 Java 录制方法](https://github.com/superboynick/perspicacous/tree/lessons/Versus)
-
-| [选双人同跑](versus/README.md) | [看第 855 步的两种打法](docs/images/paired.jpg) |
-| --- | --- |
-| [![断层双人选关](docs/images/versus.jpg)](versus/README.md) | [![雪盲第一关，绕过 4 号机先打 5 号](docs/images/paired.jpg)](docs/images/paired.jpg) |
-
-**打开 `Versus.exe`，先按 3 和回车。** 倒计时出现时，P1 按住 **W + 空格**，P2 按住 **I + 逗号**。前五次过门后分别轻点 **E / O**。键盘有漏键时按 **F1** 一起试键。**F4** 改分屏方向。按 **F6** 可以在选关页直达这一关的教学动作，按空格半速循环。
-
-在双录像里按 **B** 或 **N** 挑一段，两人会从该段相同的位置、速度和装备起跑。也可以把两份同关 `.ctape` 一起拖入选关页，看同学在哪一次转弯超过了你。[双人键位与分段练习](versus/README.md)。
-
-Run `Versus.exe` and press **3**, then **Enter**. P1 holds **W + Space** and P2 holds **I + comma**. Tap **E / O** at each of the first five gates. **F6** on the selection screen finds a key move for any course. Watch both views, then race that segment from identical starting conditions with **B** or **N**.
 
 ## 迷宫工坊 / Maze Workshop
 
@@ -132,15 +114,11 @@ Launch **Workshop.exe** to draw, test and share your own maze. **J** opens three
 | --- | --- | --- |
 | 并排看破障前后的最短路 | `.\Lab.cmd maze` | `sh lab.sh maze` |
 | 测量四条路线和两组射击时机 | `.\Lab.cmd paths` | `sh lab.sh paths` |
-| 比较雪盲的两种投枪顺序 | `.\Lab.cmd split` | `sh lab.sh split` |
 | 从源码启动迷宫工坊 | `.\Lab.cmd workshop` | `sh lab.sh workshop` |
-| 从源码启动同屏竞速 | `.\Lab.cmd versus` | `sh lab.sh versus` |
 | 编译并检查 18 关的逻辑 | `.\Lab.cmd test` | `sh lab.sh test` |
 | 从改过的源码启动游戏 | `.\Lab.cmd` | `sh lab.sh` |
 
 课堂包的草稿和成绩单独存在解压目录的 `classroom-data` 里。可以随意改物理参数做实验，保留正式版的个人最佳。
-
-用 [VersusLab.java](tools/classroom/VersusLab.java) 读两条真实录像的命中记录。`split` 会把 **3 → 5 → 4** 和 **3 → 4 → 5** 的用时相减。试着把两个数组下标从 2 和 4 改成 0 和 2，看看在顺序分开之前，两人已经差了多少时间。
 
 The [offline lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) compiles the source with your JDK. Run the commands above inside the extracted lab folder. The lab keeps its own saves in `classroom-data`. Tested on Windows x64 with JDK 17 and 21. The macOS and Linux launch commands have not been tested on those systems.
 
@@ -154,8 +132,6 @@ Use JDK 17 or 21 and a desktop with an OpenGL driver. The Gradle wrapper downloa
 .\gradlew.bat verifyGraphics
 .\gradlew.bat workshop
 .\gradlew.bat checkWorkshop verifyWorkshop
-.\gradlew.bat versus
-.\gradlew.bat checkVersus verifyVersus
 .\gradlew.bat classroomZip
 ```
 
@@ -174,7 +150,6 @@ On Linux or macOS use `./gradlew run`. For a Chinese windowed launch use `./grad
 | Tab | Hold for the course map. The clock keeps running. |
 | R · Esc | Retry or pause. |
 | M | Start a six-course circuit from course select. Confirm with Enter. |
-| J | Set up a local two-player race from course select. Confirm with Enter. |
 | V | Watch an S-rank route from course select. Press V again to race its ghost. |
 | F1 · L · F11 · F3 | Controls, language, fullscreen and frame counter. |
 | T | Review the latest attempt from the results, or the best recording from course select. |
@@ -205,17 +180,13 @@ With **Tab** held, **up / down** also selects a split. Click or press **Enter** 
 
 For free practice, pick a point on the timeline and press **B**. Look around before acting. The simulation resumes with the recorded velocity, equipment, cooldowns and opponent positions. In the last quarter second, **B** starts three seconds before the end, or at the beginning of a shorter tape. Practice never changes records or circuit time.
 
-For two people on one computer, highlight a course, press **J** and hit Enter. Take turns on the keyboard. The second player races the first player's ghost. The first successful run counts for each player. Enter swaps the order for a rematch. The local match keeps its own scores until you leave.
-
-Duels subtract the two times shown on screen. Matching milliseconds give a tie. Solo replays calculate the gap before rounding, so their displayed gap can differ by one millisecond.
-
 To race a friend on another computer, send them the exported `.ctape`. Drop a single file on the home or course screen and press **V** to race. The game checks a full playback before it offers the challenge. Imported routes stay separate from personal records. Files never leave your computer unless you share them.
 
 ## Project notes
 
 在 [Java 课堂导览](docs/CLASSROOM.md) 里，可以沿着一次破障动作读懂一帧游戏，动手验证迷宫最短路随障碍物的变化。
 
-[只往前挪一步，会选中哪一段？](docs/VERIFICATION.md) 用雪盲的真实回放试一次，再对照 Java 数组检查两名玩家的用时。附测试方法、发行版指纹和实测范围。
+[单人计时和操作测试](docs/VERIFICATION.md)记录了如何在独立存档中验证鼠标、重跑和录像。
 
 This CSA project was made with AI assistance. The course logic runs in Java independently of the desktop renderer. [Design and sources](docs/DESIGN.md), [movement measurements](docs/FEEL.md), [original artwork and generation notes](docs/ART.md), [soundtrack and audio tools](docs/AUDIO.md), [gameplay capture](docs/REEL.md).
 

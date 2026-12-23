@@ -243,7 +243,7 @@ public final class WorkshopTour extends Workshop {
             case 192 -> moment(dragging && slot.draft.at(9,8)=='#' && slot.open.steps()==26,"Paint wall / detour 26");
             case 198 -> moment(!dragging && slot.walk.steps()==26,"Release brush");
             case 278 -> moment(slot.starter() && slot.open.steps()==16,"Z / restore shortcut 16");
-            case 360 -> moment(page==Page.DUEL,"J / challenge gallery");
+            case 360 -> moment(page==Page.CHALLENGE_LIST,"J / challenge gallery");
             case 480 -> moment(page==Page.COURSES,"1 / Keyhole confirmation");
             case 534 -> moment(page==Page.HOME && slot.source().equals(Challenges.source(0)),"Enter / import Keyhole");
             case 610 -> moment(page==Page.PLAY && race.mode==WorkshopRace.Mode.SOLO,"Enter / ready");
@@ -268,7 +268,7 @@ public final class WorkshopTour extends Workshop {
             case 984 -> moment(review.playing,"Space / play at one quarter speed");
             case 1035 -> moment(tick()==26 && !review.playing,"End of local review");
             case 1100 -> moment(page==Page.HOME,"Esc / return to editor");
-            case 1140 -> moment(page==Page.DUEL && maps.goals.complete(0),"J / first challenge marked");
+            case 1140 -> moment(page==Page.CHALLENGE_LIST && maps.goals.complete(0),"J / first challenge marked");
             case 1200 -> moment(page==Page.COURSES,"3 / Skyline confirmation");
             case 1250 -> moment(page==Page.HOME && slot.source().equals(Challenges.source(2)),"Enter / import Skyline");
             case 1350 -> moment(page==Page.REPLAY && race.source==WorkshopRace.Source.EXPERT,"I / review expert");

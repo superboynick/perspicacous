@@ -21,27 +21,25 @@ import static java.lang.Math.*;
 /** Desktop screens, clock and input. Course logic never reads wall time. */
 public class Cutline extends ApplicationAdapter {
     public enum Page {
-        HOME, COURSES, CIRCUIT, DUEL, PLAY, PRACTICE, PAUSE, SETTINGS, KEYS, HELP,
-        RESULTS, REPLAY, END_CIRCUIT, END_DUEL, QUIT;
+        HOME, COURSES, CIRCUIT, CHALLENGE_LIST, PLAY, PRACTICE, PAUSE, SETTINGS, KEYS, HELP,
+        RESULTS, REPLAY, END_CIRCUIT, QUIT;
         public boolean controlsRunner(){return this==PLAY || this==PRACTICE;}
     }
     public static final int BACK=100, LANGUAGE=101, OPTIONS=102, LEAVE=103, MANUAL=104, NEXT=105, PREVIOUS=106;
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
-    public static final int WATCH=107, MARATHON=108, DEMO=109, TWO_PLAYERS=110, TRAIN_LEG=111;
+    public static final int WATCH=107, MARATHON=108, DEMO=109, TRAIN_LEG=110;
     public final Options options;
     public final Catalog catalog=new Catalog();
     public final RecordBook scores;
     public final CircuitBook circuits;
     public Circuit circuit;
-    public Duel duel;
     public Session game;
     public Page page=Page.HOME;
     public RecordBook.Best previous, benchmark;
     /** A guide can be the opponent without becoming a personal record. */
     public RecordBook.Best opponent(){
         if(page==Page.PRACTICE)return practiceGhost;
-        if(duel!=null)return duel.opponent();
         return benchmark==null?previous:benchmark;
     }
     public boolean record, focused=true, settingsSaved=true;
@@ -123,7 +121,7 @@ public class Cutline extends ApplicationAdapter {
         scores=new RecordBook(home);
         circuits=new CircuitBook(home);
         Arrays.fill(last,0);
-        choice=mode=options.newProfile?Session.SNOW:options.lastMode;
+        choice=mode=options.newProfile?Session.BELL:options.lastMode;
         if(!options.newProfile) last[mode]=options.lastCourse;
         for (int m=0;m<Catalog.MODES;m++){
             if(!options.newProfile && options.lastMode==m) continue;
@@ -224,7 +222,7 @@ public class Cutline extends ApplicationAdapter {
             if(pressed(L)) language();
             if(page==Page.REPLAY) {
                 updateReplay(seconds);
-            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.END_DUEL && page!=Page.SETTINGS && page!=Page.KEYS) {
+            } else if(pressed(F1) && page!=Page.QUIT && page!=Page.END_CIRCUIT && page!=Page.SETTINGS && page!=Page.KEYS) {
                 if(page==Page.HELP) back();
                 else showChild(Page.HELP);
             } else if(page.controlsRunner()) {
@@ -327,7 +325,7 @@ public class Cutline extends ApplicationAdapter {
         }
         canvas.end();
         boolean soft=page==Page.PAUSE||page==Page.SETTINGS||page==Page.KEYS||page==Page.HELP||page==Page.RESULTS||
-                page==Page.END_CIRCUIT||page==Page.END_DUEL||page==Page.DUEL||
+                page==Page.END_CIRCUIT||
                 (page==Page.REPLAY&&viewer.paused()) || practiceDone();
         sound.volume(dt,soft,focused);
     }
@@ -343,27 +341,20 @@ public class Cutline extends ApplicationAdapter {
         lastTape=null;
         resultSplits=null;
         suggestedRoute=null;
-        if(duel!=null) {
-            duel.begin();
-            recorder=null;
-            previous=benchmark=null;
-            rival=null;
-        }else{
-            if(!retry && (options.newProfile || options.lastMode!=mode || options.lastCourse!=course)) {
-                options.lastMode=mode;
-                options.lastCourse=course;
-                changed();
-            }
-            last[mode]=course;
-            recorder=new Tape.Recorder();
-            previous=scores.best(game.key());
-            if(!challenge || rival!=null && rival.tape().key()!=game.key())rival=null;
-            benchmark=rival!=null?rival.best():challenge?GuideRuns.best(mode,level):null;
+        if(!retry && (options.newProfile || options.lastMode!=mode || options.lastCourse!=course)) {
+            options.lastMode=mode;
+            options.lastCourse=course;
+            changed();
         }
+        last[mode]=course;
+        recorder=new Tape.Recorder();
+        previous=scores.best(game.key());
+        if(!challenge || rival!=null && rival.tape().key()!=game.key())rival=null;
+        benchmark=rival!=null?rival.best():challenge?GuideRuns.best(mode,level):null;
         record=false;
         noticeTime=0;
         accumulator=0;
-        hud.reset(course==0 && previous==null && duel==null && circuit==null && !challenge);
+        hud.reset(course==0 && previous==null && circuit==null && !challenge);
         renderer.prepare(game,options);
         sound.stage(mode,course);
         sound.ui(retry?"restart":"ready");
@@ -378,11 +369,6 @@ public class Cutline extends ApplicationAdapter {
     }
 
     public void finish() {
-        if(duel!=null){
-            duel.finish(game);
-            screen(Page.DUEL,0);
-            return;
-        }
         lastTape=recorder==null?null:recorder.finish(game);
         recorder=null;
         RecordBook.Best before=scores.best(game.key());
@@ -418,18 +404,6 @@ public class Cutline extends ApplicationAdapter {
     private void startCircuit(){
         circuit=circuits.start(mode);
         start(mode,0,false);
-    }
-
-    private void openDuel(){
-        circuit=null;
-        duel=new Duel(mode,level);
-        game=null;
-        previous=benchmark=null;
-        rival=null;
-        lastTape=null;
-        record=false;
-        noticeTime=0;
-        screen(Page.DUEL,0);
     }
 
     private void retry(){
@@ -633,10 +607,10 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void screen(Page next,int selected,boolean retry){
-        if((page==Page.RESULTS || page==Page.CIRCUIT || duel!=null) && (next==Page.HOME || next==Page.COURSES))
+        if((page==Page.RESULTS || page==Page.CIRCUIT) && (next==Page.HOME || next==Page.COURSES))
             sound.stopEffects();
         if(page.controlsRunner() || next.controlsRunner()) {
-            boolean canRetry=page==Page.PLAY && (next==Page.PAUSE || next==Page.RESULTS || next==Page.DUEL);
+            boolean canRetry=page==Page.PLAY && (next==Page.PAUSE || next==Page.RESULTS);
             controls.resetActions(next.controlsRunner() && !page.controlsRunner(),retry||canRetry);
             if(next==Page.PRACTICE && !retry)controls.blockHeld();
             dashBuffer.clear();
@@ -649,7 +623,6 @@ public class Cutline extends ApplicationAdapter {
             rival=null;
             resultSplits=null;
             suggestedRoute=null;
-            if(duel!=null){duel=null;game=null;}
         }
         tab=false;scroll=0;draggedSlider=-1;
         lastX=Gdx.input.getX();lastY=Gdx.input.getY();
@@ -719,8 +692,6 @@ public class Cutline extends ApplicationAdapter {
 
     private void leaveCourse(){
         if(circuit!=null && !circuit.complete()) showChild(Page.END_CIRCUIT);
-        else if(duel!=null && duel.phase()!=Duel.Phase.COMPLETE && duel.phase()!=Duel.Phase.READY)
-            showChild(Page.END_DUEL);
         else courses(level);
     }
 
@@ -733,7 +704,6 @@ public class Cutline extends ApplicationAdapter {
         switch(page) {
             case COURSES -> screen(Page.HOME,mode);
             case CIRCUIT -> courses(level);
-            case DUEL -> leaveCourse();
             case PAUSE -> resumeGame();
             case KEYS -> {
                 if(confirmDefaults){cancelCapture();return;}
@@ -741,7 +711,7 @@ public class Cutline extends ApplicationAdapter {
                 noticeTime=0;
                 screen(Page.SETTINGS,settingsChoice);
             }
-            case HELP, SETTINGS, END_CIRCUIT, END_DUEL -> {
+            case HELP, SETTINGS, END_CIRCUIT -> {
                 mode=helpOrigin;
                 if(dirty)save();
                 screen(parent,parentChoice);
@@ -761,7 +731,7 @@ public class Cutline extends ApplicationAdapter {
             case SETTINGS -> SETTINGS_COUNT+1;
             case KEYS -> KeyLayout.COUNT+1;
             case RESULTS -> game.state()==Run.State.CLEARED ? 3:2;
-            case QUIT,CIRCUIT,END_CIRCUIT,DUEL,END_DUEL -> 2;
+            case QUIT,CIRCUIT,END_CIRCUIT -> 2;
             default -> 1;
         };
     }
@@ -799,9 +769,8 @@ public class Cutline extends ApplicationAdapter {
         if(settling)resultAge+=dt;
         int x=Gdx.input.getX(),y=Gdx.input.getY();
         float mx=canvas.mouseX(x),my=canvas.mouseY(y);
-        boolean handoff=page==Page.DUEL && duel.phase()!=Duel.Phase.READY;
-        boolean click=(!handoff || age>=.20f) && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
-        if(pressed(ESCAPE)||pressed(BACKSPACE)||(!settling && !handoff && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT))){
+        boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);
+        if(pressed(ESCAPE)||pressed(BACKSPACE)||(!settling && Gdx.input.isButtonJustPressed(Input.Buttons.RIGHT))){
             sound.ui("ui");back();return;
         }
         // A pointer drag belongs to the slider where the press began. Its
@@ -817,8 +786,6 @@ public class Cutline extends ApplicationAdapter {
         pointAtMenu(x,y,mx,my,click,dt);
         if(pressed(T)&&(page==Page.RESULTS||page==Page.COURSES||page==Page.CIRCUIT&&circuit!=null)) {replay(false);return;}
         if(pressed(V)&&page==Page.COURSES){replay(true);return;}
-        if(pressed(J)&&page==Page.COURSES){openDuel();return;}
-        if(page==Page.DUEL && duel.phase()==Duel.Phase.LOST && pressed(options.keys.menuRetry())){retry();return;}
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
         if(page==Page.RESULTS && pressed(legKey()) && suggestedLeg()!=null){practiceSuggestion();return;}
         if(page==Page.SETTINGS && pressed(K)){showKeys();return;}
@@ -833,7 +800,7 @@ public class Cutline extends ApplicationAdapter {
                 return;
             }
         }
-        boolean letters=!settling && (!handoff || age>=.20f);
+        boolean letters=!settling;
         int vertical=(pressed(DOWN)||letters&&pressed(S)?1:0)-(pressed(UP)||letters&&pressed(W)?1:0);
         int horizontal=(pressed(RIGHT)||letters&&pressed(D)?1:0)-(pressed(LEFT)||letters&&pressed(A)?1:0);
         if(page==Page.SETTINGS&&choice<5) {
@@ -864,7 +831,7 @@ public class Cutline extends ApplicationAdapter {
                 }
                 else adjust(hover,mx<815?-1:1);
             } else activate(hover);
-        } else if(pressed(ENTER)||(!settling&&!handoff&&pressed(SPACE))||pressed(NUMPAD_ENTER))activate(choice);
+        } else if(pressed(ENTER)||(!settling&&pressed(SPACE))||pressed(NUMPAD_ENTER))activate(choice);
     }
 
     private static boolean downMouse(){return Gdx.input.isButtonPressed(Input.Buttons.LEFT);}
@@ -875,7 +842,6 @@ public class Cutline extends ApplicationAdapter {
         if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}
         if(id==TRAIN_LEG){practiceSuggestion();return;}
         if(id==MARATHON){screen(Page.CIRCUIT,0);return;}
-        if(id==TWO_PLAYERS){openDuel();return;}
         if(id==LANGUAGE) {language();return;}
         if(id==LEAVE) {screen(Page.QUIT,0);return;}
         if(id==OPTIONS) {showChild(Page.SETTINGS);return;}
@@ -888,10 +854,6 @@ public class Cutline extends ApplicationAdapter {
         switch(page) {
             case HOME -> selectCampaign(id);
             case COURSES -> start(mode,id,false);
-            case DUEL -> {
-                if(id==0) start(mode,level,duel.phase()==Duel.Phase.LOST);
-                else leaveCourse();
-            }
             case CIRCUIT -> {
                 boolean done=circuit!=null && circuit.complete();
                 if(id==(done?1:0)) startCircuit();
@@ -914,7 +876,7 @@ public class Cutline extends ApplicationAdapter {
                 } else if(id==1) retry();
                 else leaveCourse();
             }
-            case END_CIRCUIT, END_DUEL -> { if(id==1) courses(level); else back(); }
+            case END_CIRCUIT -> { if(id==1) courses(level); else back(); }
             case SETTINGS -> { if(id==KEYBOARD)showKeys();else adjust(id,1); }
             case KEYS -> {
                 noticeTime=0;
@@ -935,7 +897,7 @@ public class Cutline extends ApplicationAdapter {
     private void setSlider(int index,float ratio) {
         float f=min(1,max(0,ratio));
         switch(index){
-            case 0 -> options.sensitivity=15+round(285*f);
+            case 0 -> options.setSensitivityPosition(f);
             case 1 -> options.fov=55+round(40*f);
             case 2 -> options.motion=round(100*f);
             case 3 -> options.music=round(100*f);
@@ -958,7 +920,7 @@ public class Cutline extends ApplicationAdapter {
             }
         } else {
             switch(id) {
-                case 0 -> options.sensitivity=max(15,min(300,options.sensitivity+5*d));
+                case 0 -> options.adjustSensitivity(d);
                 case 1 -> options.fov=max(55,min(95,options.fov+d));
                 case 2 -> options.motion=max(0,min(100,options.motion+5*d));
                 case 3 -> options.music=max(0,min(100,options.music+5*d));

@@ -433,10 +433,10 @@ public final class WorkshopJourney extends Workshop {
     }
 
     private void challenges(){
-        button(100,811,GALLERY);verify(page==Page.DUEL,"Challenge gallery");
+        button(100,811,GALLERY);verify(page==Page.CHALLENGE_LIST,"Challenge gallery");
         save("challenges");key(L);save("challenges-en");key(L);
         key(NUM_3);verify(page==Page.COURSES,"Confirm challenge");
-        key(ESCAPE);verify(page==Page.DUEL,"Back to challenges");
+        key(ESCAPE);verify(page==Page.CHALLENGE_LIST,"Back to challenges");
         point(1466,66);press(Input.Buttons.LEFT);release();
         verify(page==Page.HOME,"Exit gallery");
         for(int i=0;i<3;i++){

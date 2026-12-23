@@ -4,14 +4,9 @@ cd /d "%~dp0" || exit /b 1
 set "profile=-Duser.home=%CD%\classroom-data"
 set "worksrc=workshop/src/main/java;src/main/java"
 set "workres=workshop/src/main/resources;src/main/resources"
-set "vssrc=versus/src/main/java;src/main/java"
-set "vsres=versus/src/main/resources;src/main/resources"
 if /i "%~1"=="maze" goto maze
 if /i "%~1"=="test" goto test
 if /i "%~1"=="paths" goto paths
-if /i "%~1"=="split" goto split
-if /i "%~1"=="versus" goto versus
-if /i "%~1"=="versus-check" goto versus
 if /i "%~1"=="workshop" goto workshop
 if /i "%~1"=="workshop-check" goto workshop
 
@@ -48,22 +43,4 @@ exit /b %errorlevel%
 
 :check
 java "%profile%" -cp "%workcp%" bell.Workshop --check
-exit /b %errorlevel%
-
-:split
-javac --release 17 -encoding UTF-8 -cp . -d out/split VersusLab.java
-if errorlevel 1 exit /b 1
-java "%profile%" -cp out/split VersusLab
-exit /b %errorlevel%
-
-:versus
-javac --release 17 -encoding UTF-8 -cp "lib/*" -sourcepath "%vssrc%" -d out/versus versus/src/main/java/bell/Versus.java
-if errorlevel 1 exit /b 1
-set "vscp=out/versus;%vsres%;lib/*"
-if /i "%~1"=="versus-check" goto versuscheck
-java "%profile%" -cp "%vscp%" bell.Versus %2 %3 %4 %5 %6 %7 %8 %9
-exit /b %errorlevel%
-
-:versuscheck
-java "%profile%" -cp "%vscp%" bell.Versus --check
 exit /b %errorlevel%

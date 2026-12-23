@@ -1,6 +1,5 @@
 package bell.workshop;
 
-import bell.Options;
 import bell.game.Commands;
 import bell.game.Cue;
 import bell.game.Maze;
@@ -11,7 +10,7 @@ import java.util.Locale;
 
 /** Exercise the bundled maps at 120 Hz and independently replay the 60 Hz controls. */
 public final class PilotChecks {
-    private static final float SCALE = new Options().radiansPerPixel();
+    private static final float SCALE = 100 * .0000205f;
 
     private static void require(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);

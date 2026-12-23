@@ -108,63 +108,12 @@ public final class PlayerJourney extends Cutline {
 
     private void click(float u,float v,int id) { press(u,v,id);release(); }
 
-    private void duelBoard(Duel.Phase phase){
-        page(Page.DUEL);
-        check(duel!=null && duel.phase()==phase && circuit==null,"Wrong duel phase "+phase);
-        check(!record && !canReplay() && viewer==null && previous==null && benchmark==null,
-                "Duel exposed a solo result, replay or challenge");
-    }
-
-    /** Run every duel on a completely empty profile before any setting is changed. */
-    private void freshDuels() {
-        frame();
-        for(int world=0;world<Catalog.MODES;world++){
-            key(NUM_1+world);
-            page(Page.COURSES);
-            for(int index=0;index<Catalog.COUNTS[world];index++){
-                if(index>0)key(DOWN);
-                key(J);
-                duelBoard(Duel.Phase.READY);
-                check(duel.mode==world && duel.level==index && duel.round()==1
-                        && duel.player()==0 && opponent()==null,"Duel chose the wrong course or runner");
-                key(ENTER);
-                page(Page.PLAY);
-                game=DuelChecks.clear(world,index,.125);
-                frame();
-                duelBoard(Duel.Phase.HANDOFF);
-                RecordBook.Best route=duel.result(0);
-                check(route!=null && route.trace()==game.trace && duel.player()==1,"Lost first route");
-                key(ENTER);
-                page(Page.PLAY);
-                check(opponent()==route && game.time()==0 && game.trace!=route.trace(),"Second start");
-                game=DuelChecks.clear(world,index,0);
-                frame();
-                duelBoard(Duel.Phase.COMPLETE);
-                check(duel.winner()==1 && duel.gap()==.125 && duel.wins(1)==1,"Duel gap or winner");
-                key(ESCAPE);
-                page(Page.COURSES);
-                check(level==index && choice==index && duel==null && opponent()==null && game==null,
-                        "Leaving a duel lost the course or kept a ghost");
-                check(!canReplay() && scores.finished()==0 && circuits.best(world)==null,
-                        "Duel unlocked a solo time");
-            }
-            key(ESCAPE);
-            page(Page.HOME);
-        }
-        key(NUM_2);
-        check(level==0,"Duel replaced the remembered solo course");
-        key(ESCAPE);
-        check(options.newProfile && options.lastMode==Session.SNOW && options.lastCourse==0,
-                "Duel created settings for a new profile");
-        try(var files=Files.list(home)){
-            check(files.findAny().isEmpty(),"Duel wrote a file to a new profile");
-        }catch(IOException e){throw new AssertionError(e);}
-    }
-
     private void menuTour() {
         frame();
         page(Page.HOME);
-        check(mode==Session.SNOW && choice==mode,"New profile default");
+        check(mode==Session.BELL && choice==mode && options.sensitivity==33,"New profile default");
+        key(RIGHT);
+        check(mode==Session.SNOW && choice==mode,"Home navigation");
         click(1364,58,LANGUAGE);
         check(!options.zh,"Language click");
         key(L);
@@ -241,18 +190,18 @@ public final class PlayerJourney extends Cutline {
         press(1060,154,0);
         pointer(1300,207);
         frame();
-        check(choice==0 && options.sensitivity>=290 && options.fov==originalFov,"Slider crossed rows");
+        check(choice==0 && options.sensitivity>=95 && options.fov==originalFov,"Slider crossed rows");
         pointer(-1000,260);
         frame();
-        check(options.sensitivity==15,"Drag left of window");
+        check(options.sensitivity==0,"Drag left of window");
         pointer(2600,314);
         frame();
-        check(options.sensitivity==300,"Drag right of window");
+        check(options.sensitivity==100,"Drag right of window");
         release();
         press(930,154,0);
         pointer(2600,207);
         release();
-        check(options.sensitivity==300 && choice==0 && options.fov==originalFov,"Drag released between frames");
+        check(options.sensitivity==100 && choice==0 && options.fov==originalFov,"Drag released between frames");
         pointer(1055,207);
         frame();
         check(options.fov==originalFov,"Release left a drag active");
@@ -281,7 +230,7 @@ public final class PlayerJourney extends Cutline {
         page(Page.HOME);
         Options disk=new Options();
         disk.load(home);
-        check(!disk.newProfile && disk.fov==74 && disk.motion==50 && disk.sensitivity==300
+        check(!disk.newProfile && disk.fov==74 && disk.motion==50 && disk.sensitivity==100
                 && disk.effects==0 && disk.music==100,"Persisted sliders");
     }
 
@@ -945,181 +894,6 @@ public final class PlayerJourney extends Cutline {
     }
 
     /** Give the next player a chance to take the controls before any movement counts. */
-    private void duelHandoff(){
-        duelBoard(Duel.Phase.HANDOFF);
-        RecordBook.Best ghost=duel.result(0);
-        saveImage("duel-handoff");
-        age=0;
-        click(335,680,0);
-        duelBoard(Duel.Phase.HANDOFF);
-        age=.21f;
-        button=buttonEdge=Input.Buttons.RIGHT;
-        frame();release();
-        key(SPACE);key(R);key(T);key(V);key(M);key(B);key(X);
-        duelBoard(Duel.Phase.HANDOFF);
-        key(ESCAPE);
-        page(Page.END_DUEL);
-        saveImage("duel-exit");
-        key(ENTER);
-        duelBoard(Duel.Phase.HANDOFF);
-        check(duel.result(0)==ghost,"Cancelling exit lost the first player");
-        key(F1);key(RIGHT);key(ESCAPE);
-        duelBoard(Duel.Phase.HANDOFF);
-        check(mode==Session.SNOW && level==3,"Help lost the duel course");
-
-        options.keys.bind(KeyLayout.Action.PRIMARY,J);
-        held.add(W);held.add(J);held.add(SPACE);held.add(SHIFT_LEFT);
-        button=Input.Buttons.LEFT;
-        key(ENTER);
-        frame();frame();
-        page(Page.PLAY);
-        check(game.time()==0 && forward==0 && game.trace.splits.isEmpty()
-                && opponent()==ghost,"Inherited input started the second turn");
-        held.clear();release();
-        key(J);
-        check(game.time()>0,"Remapped fire key did not re-arm");
-        options.keys.bind(KeyLayout.Action.PRIMARY,F);
-        key(R);
-        check(game.time()==0 && opponent()==ghost && duel.player()==1,"Retry erased the opponent");
-        focus(false);frame();focus(true);frame();
-        page(Page.PAUSE);
-        key(UP);key(ENTER);
-        page(Page.END_DUEL);
-        key(ESCAPE);
-        check(page==Page.PAUSE && choice==4 && duel.result(0)==ghost,"Cancel lost paused turn");
-        key(P);
-        page(Page.PLAY);
-        key(TAB);
-        saveImage("duel-ghost-map");
-        key(L);saveImage("duel-second-en");key(L);
-        check(opponent()==ghost && game.time()==0,"Map or language switch started the clock");
-    }
-
-    /** Both runners must be able to lose and retry without retiring their opponent. */
-    private void duelLoss(){
-        page(Page.COURSES);
-        for(int i=0;i<3;i++)key(UP);
-        check(level==0 && mode==Session.SNOW,"Expected Lift Pass");
-        key(J);key(ENTER);
-        for(int player=0;player<2;player++){
-            page(Page.PLAY);
-            RecordBook.Best before=opponent();
-            waitForLoss();
-            duelBoard(Duel.Phase.LOST);
-            check(duel.player()==player && duel.result(player)==null && opponent()==before,
-                    "Loss switched runners or removed a route");
-            if(player==1){
-                options.keys.bind(KeyLayout.Action.RETRY,U);
-                key(R);duelBoard(Duel.Phase.LOST);
-                saveImage("duel-loss");
-            }
-            key(DOWN);key(ENTER);
-            page(Page.END_DUEL);
-            key(ESCAPE);
-            duelBoard(Duel.Phase.LOST);
-            check(choice==1,"Lost selection on abort");
-            key(UP);
-            key(player==0?R:U);
-            page(Page.PLAY);
-            options.keys.bind(KeyLayout.Action.RETRY,R);
-            check(game.time()==0 && opponent()==before && duel.player()==player,"Retry after loss");
-            if(player==1){
-                waitForLoss();
-                duelBoard(Duel.Phase.LOST);
-                key(ENTER);
-                page(Page.PLAY);
-                check(game.time()==0 && opponent()==before,"Enter did not retry the second turn");
-            }
-            followWhiteout();
-            frame();
-            if(player==0){
-                duelBoard(Duel.Phase.HANDOFF);
-                age=.21f;
-                press(335,680,0);
-                frame();release();
-                check(game.time()==0,"Handoff click fired in the second turn");
-            }
-        }
-        duelBoard(Duel.Phase.COMPLETE);
-        check(duel.winner()==-1 && duel.wins(0)==0 && duel.wins(1)==0,"Loss retry added a time penalty");
-        saveImage("duel-tie");
-        key(ENTER);
-        page(Page.PLAY);
-        key(P);key(UP);key(ENTER);
-        page(Page.END_DUEL);
-        key(RIGHT);key(ENTER);
-        page(Page.COURSES);
-        check(duel==null && opponent()==null,"Aborted duel retained a runner");
-        for(int i=0;i<3;i++)key(DOWN);
-    }
-
-    /** Exercise challenges on a course that already has a full personal-best tape. */
-    private void duelTour() {
-        page(Page.COURSES);
-        RecordBook.Best pb=scores.best(103);
-        int savedMode=options.lastMode,savedCourse=options.lastCourse;
-        check(level==3 && mode==Session.SNOW && pb!=null && canReplay(),"No duel test PB");
-        saveImage("duel-entry");
-        click(800,42,TWO_PLAYERS);
-        duelBoard(Duel.Phase.READY);
-        saveImage("duel-ready");
-        key(L);saveImage("duel-ready-en");key(L);
-        click(335,758,1);
-        page(Page.COURSES);
-        check(duel==null && level==3 && canReplay(),"Duel preview forgot the original PB");
-        key(J);
-        click(335,680,0);
-        page(Page.PLAY);
-        check(game.time()==0 && opponent()==null,"First player inherited a PB or a click");
-        saveImage("duel-first");
-        // Give the first player a slower, different path through the logging camp.
-        game=new Session(mode,WhiteoutPilot.play(level,(s,input)->input.dash=false,s->s.events.clear()));
-        double target=game.time();
-        frame();
-        duelHandoff();
-        followWhiteout();
-        frame();
-        duelBoard(Duel.Phase.COMPLETE);
-        double lead=(Math.round(target*1000)-Math.round(game.time()*1000))/1000.;
-        check(duel.winner()==1 && duel.gap()==lead && duel.wins(1)==1,"Completed duel");
-        saveImage("duel-complete");
-        key(L);saveImage("duel-complete-en");key(L);
-        key(SPACE);key(R);
-        duelBoard(Duel.Phase.COMPLETE);
-        key(ENTER);
-        page(Page.PLAY);
-        check(duel.round()==2 && duel.player()==1 && opponent()==null && duel.wins(1)==1,
-                "Rematch failed to rotate the runners");
-        options.ghost=false;
-        followWhiteout();
-        frame();
-        duelBoard(Duel.Phase.HANDOFF);
-        check(duel.player()==0 && duel.result(1)!=null,"Rematch handoff");
-        key(ENTER);
-        key(TAB);
-        check(!options.ghost && opponent()==duel.result(1),"Hidden ghost removed the target time");
-        saveImage("duel-no-ghost");
-        key(P);key(UP);key(ENTER);
-        page(Page.END_DUEL);
-        click(970,612,1);
-        page(Page.COURSES);
-        check(!options.ghost && duel==null && choice==3,"Duel exit changed preferences");
-        options.ghost=true;
-        duelLoss();
-        check(level==3 && options.lastMode==savedMode && options.lastCourse==savedCourse
-                && scores.best(103)==pb && scores.finished()==4 && canReplay(),"Duel overwrote a solo record");
-        check(Tape.load(home,103).matches(pb) && new RecordBook(home).time(103)==pb.time(),
-                "Duel changed the stored score or tape");
-        key(T);
-        page(Page.REPLAY);
-        check(viewer.best && viewer.recording().matches(pb),"Duel displaced the cached personal best");
-        key(ESCAPE);key(ENTER);
-        page(Page.PLAY);
-        check(duel==null && opponent()==pb && benchmark==null,"Solo run retained a duel target");
-        key(P);key(UP);key(ENTER);
-        page(Page.COURSES);
-    }
-
     private void circuitTour(){
         page(Page.COURSES);
         click(775,812,MARATHON);
@@ -1372,6 +1146,16 @@ public final class PlayerJourney extends Cutline {
 
     /** The other window sets the first score after this window opened the
      * course menu. Render both results and reopen the newly available replay. */
+    /** Charge a controlled stall on the first moving tick, without editing a result. */
+    private static Session timedClear(int mode,int level,double stall) {
+        Session run=DemoRuns.visit(mode,level,s->{
+            if(s.time()==1.0/Run.HZ)s.skipTime(stall);
+            s.events.clear();
+        });
+        if(run.state()!=Run.State.CLEARED)throw new AssertionError("Pilot did not finish "+run.key());
+        return run;
+    }
+
     private void concurrentFinishes() {
         page(Page.HOME);
         selectCampaign(Session.PORT);
@@ -1383,7 +1167,7 @@ public final class PlayerJourney extends Cutline {
         player.seek(tape.duration());
         RecordBook other=new RecordBook(home);
         check(other.record(player.session(),tape) && other.replaySaved,"Could not seed faster finish");
-        game=DuelChecks.clear(mode,0,2.5);
+        game=timedClear(mode,0,2.5);
         frame();page(Page.RESULTS);
         check(!record && scores.time(200)==tape.duration() && opponent()==null,"Wrong opponent or result");
         key(ESCAPE);page(Page.COURSES);
@@ -1393,10 +1177,10 @@ public final class PlayerJourney extends Cutline {
         key(ESCAPE);key(M);key(ENTER);page(Page.PLAY);
         CircuitBook outside=new CircuitBook(home);
         Circuit winner=outside.start(mode);
-        for(int i=0;i<Catalog.COUNTS[mode];i++)winner.finishLeg(DuelChecks.clear(mode,i,0));
+        for(int i=0;i<Catalog.COUNTS[mode];i++)winner.finishLeg(timedClear(mode,i,0));
         check(circuit.previous==null && outside.submit(winner),"Could not seed other circuit");
         for(int i=0;i<Catalog.COUNTS[mode];i++){
-            game=DuelChecks.clear(mode,i,i==0?2.5:0);
+            game=timedClear(mode,i,i==0?2.5:0);
             frame();
             if(i+1<Catalog.COUNTS[mode]){page(Page.RESULTS);key(ENTER);page(Page.PLAY);}
         }
@@ -1495,7 +1279,6 @@ public final class PlayerJourney extends Cutline {
         Input nativeInput=Gdx.input;
         Gdx.input=virtualInput(nativeInput);
         try {
-            freshDuels();
             menuTour();
             settings();
             rebindTour();
@@ -1505,7 +1288,6 @@ public final class PlayerJourney extends Cutline {
             results();
             theatre();
             guideTour();
-            duelTour();
             circuitTour();
             sharedRaces();
             inputTimeline();
