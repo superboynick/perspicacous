@@ -429,7 +429,7 @@ public class Workshop extends Cutline {
                 MapReplay tape=page==Page.RESULTS?race.completed:race.route;
                 if(tape!=null)export(tape);
             }
-            case GALLERY -> {maps.goals.refresh();switchPage(Page.DUEL);}
+            case GALLERY -> {maps.goals.refresh();switchPage(Page.CHALLENGE_LIST);}
             case INSPECT -> inspect();
             case TAKE_OVER -> {
                 race.drillStart=review.target==review.length()?Math.max(0,review.length()-360):review.target;
@@ -476,7 +476,7 @@ public class Workshop extends Cutline {
                 else {
                     boolean gallery=challenge;
                     cancelImport();
-                    switchPage(gallery?Page.DUEL:Page.HOME);
+                    switchPage(gallery?Page.CHALLENGE_LIST:Page.HOME);
                 }
             }
             case YES -> {
@@ -652,7 +652,7 @@ public class Workshop extends Cutline {
             if(page!=Page.PLAY){skip=true;return;}
         }
         if(pressed(L)){command(LANG);if(page!=Page.PLAY)return;}
-        if(page==Page.DUEL){galleryKeys();return;}
+        if(page==Page.CHALLENGE_LIST){galleryKeys();return;}
         if(page==Page.REPLAY){reviewKeys();return;}
         if(pressed(F1) && page!=Page.QUIT && page!=Page.COURSES){command(INFO);return;}
         if(page==Page.PLAY)play(seconds);
@@ -685,14 +685,14 @@ public class Workshop extends Cutline {
             renderer.draw(review.scene,previewOptions,null,0,null,preview);
             hasPicture=true;
             review.changed=false;
-        }else if(!analysis && page!=Page.DUEL && rebuilding && !dragging && (countdown-=dt)<=0)renderPreview();
+        }else if(!analysis && page!=Page.CHALLENGE_LIST && rebuilding && !dragging && (countdown-=dt)<=0)renderPreview();
         int w=Gdx.graphics.getBackBufferWidth(),h=Gdx.graphics.getBackBufferHeight();
         Gdx.gl.glViewport(0,0,w,h);
         Gdx.gl.glClearColor(.055f,.055f,.09f,1);
         Gdx.gl.glClear(GL_COLOR_BUFFER_BIT);
         Gdx.gl.glDisable(GL_DEPTH_TEST);
         canvas.begin();
-        if(page==Page.DUEL){
+        if(page==Page.CHALLENGE_LIST){
             gallery.draw();
             canvas.end();
             return;

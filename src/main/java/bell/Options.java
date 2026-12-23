@@ -11,13 +11,26 @@ import java.util.Properties;
 /** Settings use a simple text file so they can be reset without erasing race records. */
 public final class Options {
     public final KeyLayout keys = new KeyLayout();
-    public int sensitivity = 100, fov = 71, motion = 65, music = 65, effects = 85, quality = 2;
+    public static final int DEFAULT_SENSITIVITY = 33;
+    private static final int MIN_SENSITIVITY = 0, MAX_SENSITIVITY = 100;
+    public int sensitivity = DEFAULT_SENSITIVITY, fov = 71, motion = 65, music = 65, effects = 85, quality = 2;
     public boolean zh = Locale.getDefault().getLanguage().equals("zh");
     public boolean ghost = true, guide = true, vsync = false, fullscreen, showFps, invert;
-    public int lastMode=Session.SNOW, lastCourse;
+    public int lastMode=Session.BELL, lastCourse;
     public boolean newProfile = true;
 
-    public float radiansPerPixel() { return sensitivity * .0000205f; }
+    // The entire slider spans 0 to the former minimum of 15%.
+    public float radiansPerPixel() { return sensitivityPosition() * (15 * .0000205f); }
+    public float sensitivityPosition() { return sensitivity / (float)MAX_SENSITIVITY; }
+
+    void setSensitivityPosition(float position) {
+        sensitivity = Math.round(Math.min(1, Math.max(0, position)) * MAX_SENSITIVITY);
+    }
+
+    void adjustSensitivity(int direction) {
+        sensitivity = Math.max(MIN_SENSITIVITY, Math.min(MAX_SENSITIVITY, sensitivity + direction));
+    }
+
     public float cameraMotion() { return motion * .01f; }
 
     public void load(Path directory) {
@@ -27,7 +40,14 @@ public final class Options {
         if (!Files.isRegularFile(path)) return;
         try (InputStream in = Files.newInputStream(path)) {
             p.load(in);
-            sensitivity = get(p, "sensitivity", 100, 15, 300);
+            // Old profiles bottomed out at 15, which was too fast even at minimum.
+            // Preserve any finer value set by hand or in the short-lived low-speed build.
+            if ("2".equals(p.getProperty("sensitivityScale"))) {
+                sensitivity = get(p, "sensitivity", DEFAULT_SENSITIVITY, MIN_SENSITIVITY, MAX_SENSITIVITY);
+            } else {
+                int old = get(p, "sensitivity", 15, 0, 300);
+                sensitivity = old < 15 ? Math.round(old * (100f / 15)) : DEFAULT_SENSITIVITY;
+            }
             fov = get(p, "fov", 71, 55, 95);
             motion = get(p, "motion", 65, 0, 100);
             music = get(p, "music", 65, 0, 100);
@@ -40,7 +60,7 @@ public final class Options {
             fullscreen = get(p, "fullscreen", false);
             showFps = get(p, "showFps", false);
             invert = get(p, "invert", false);
-            lastMode = get(p, "mode", Session.SNOW, 0, 2);
+            lastMode = get(p, "mode", Session.BELL, 0, 2);
             lastCourse = get(p, "course", 0, 0, 5);
             keys.load(p);
             newProfile = false;
@@ -59,6 +79,7 @@ public final class Options {
 
     public boolean save(Path directory) {
         Properties p = new Properties();
+        p.setProperty("sensitivityScale", "2");
         p.setProperty("sensitivity", "" + sensitivity);
         p.setProperty("fov", "" + fov);
         p.setProperty("motion", "" + motion);

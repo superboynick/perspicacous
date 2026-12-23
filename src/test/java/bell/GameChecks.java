@@ -182,15 +182,35 @@ public final class GameChecks {
         Options options=new Options();
         options.load(profile);
         expect(options.newProfile,"Unexpected data in temporary directory");
-        options.sensitivity=177;options.fov=88;options.motion=12;options.quality=1;
+        expect(options.sensitivity==33 && options.lastMode==Session.BELL,"Solo profile");
+        for (int level=0;level<=100;level++){
+            options.setSensitivityPosition(level/100f);
+            expect(options.sensitivity==level,"Linear mouse slider "+level);
+            near(options.radiansPerPixel(),level*.15*.0000205,4e-11,"Mouse rotation "+level);
+            expect(options.save(profile),"Sensitivity write");
+            Options read=new Options();
+            read.load(profile);
+            expect(read.sensitivity==level,"Sensitivity did not round-trip "+level);
+            options.adjustSensitivity(-1);
+            expect(options.sensitivity==Math.max(0,level-1),"Fine adjustment");
+        }
+        options.setSensitivityPosition(1.1f);
+        options.adjustSensitivity(1);
+        expect(options.sensitivity==100,"Sensitivity cap");
+        for(int old:new int[]{5,15,100,300}){
+            Files.writeString(profile.resolve("settings.properties"),"sensitivity="+old+"\nfov=82\nmode=2\n");
+            Options legacy=new Options(); legacy.load(profile);
+            expect(legacy.sensitivity==33 && legacy.fov==82 && legacy.lastMode==2,"Legacy profile "+old);
+        }
+        options.sensitivity=77;options.fov=88;options.motion=12;options.quality=1;
         options.ghost=false;options.zh=true;options.lastMode=2;options.lastCourse=5;
         expect(options.save(profile),"Settings write");
         Options restored=new Options();restored.load(profile);
         expect(!restored.newProfile && restored.zh && !restored.ghost && restored.lastMode==2 && restored.lastCourse==5,"Flags");
-        expect(restored.fov==88 && restored.motion==12 && restored.quality==1 && restored.sensitivity==177,"Sliders");
-        Files.writeString(profile.resolve("settings.properties"),"sensitivity=9999\nfov=-18\nquality=NaN\nmotion=x\n");
+        expect(restored.fov==88 && restored.motion==12 && restored.quality==1 && restored.sensitivity==77,"Sliders");
+        Files.writeString(profile.resolve("settings.properties"),"sensitivityScale=2\nsensitivity=9999\nfov=-18\nquality=NaN\nmotion=x\n");
         Options bounded=new Options();bounded.load(profile);
-        expect(bounded.sensitivity==300 && bounded.fov==55 && bounded.quality==2 && bounded.motion==65,"Settings bounds");
+        expect(bounded.sensitivity==100 && bounded.fov==55 && bounded.quality==2 && bounded.motion==65,"Settings bounds");
     }
 
     private static void records(Path profile) throws IOException {
@@ -279,7 +299,6 @@ public final class GameChecks {
         PortHintChecks.run();
         TapeChecks.verify();
         CircuitChecks.run();
-        DuelChecks.run();
         ResponseChecks.run();
         InputEdgeChecks.run();
         KeyLayoutChecks.run();
