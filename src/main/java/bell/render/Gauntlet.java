@@ -47,6 +47,7 @@ public final class Gauntlet {
         skin = mix(0xf5aa75, 0x913127, demon);
 
         Chain chain=attempt.chainMoves;
+        if(chain!=null)rush*=motion;
         float swing=0, boot=0, up=0, catchBeat=0;
         if(chain!=null) {
             catchBeat=max(0,1-(attempt.ticks-chain.weapons.pickedAt)/17f);

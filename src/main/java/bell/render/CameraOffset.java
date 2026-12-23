@@ -14,6 +14,7 @@ public final class CameraOffset {
     private float lastX,lastY,lastZ;
     private boolean airborne,low;
     public float x,y,z;
+    float fraction;
 
     public void beforeTick(Runner p){
         tracked=p;
@@ -26,7 +27,7 @@ public final class CameraOffset {
 
     public void reset(){
         tracked=null;
-        x=y=z=0;
+        x=y=z=fraction=0;
     }
 
     /**
@@ -37,8 +38,9 @@ public final class CameraOffset {
      * different distances. Never predict a mouse angle or a crouch.
      */
     public void sample(Runner p,double phase){
-        x=y=z=0;
+        x=y=z=fraction=0;
         if(tracked!=p || phase<0 || phase>1)return;
+        fraction=(float)phase;
         float dx=p.x-lastX,dz=p.z-lastZ,dy=p.y-lastY;
         float distance=(float)sqrt(dx*dx+dz*dz);
         if(distance>.4f)return;

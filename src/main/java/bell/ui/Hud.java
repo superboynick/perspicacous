@@ -409,7 +409,7 @@ public final class Hud {
         Chain b=run.chainMoves;
         Armory gear=b.weapons;
         boolean gun=gear.pistol(),blade=gear.blade();
-        String title=gun?t("PISTOL","手枪"):blade?t("MOON KNIFE","月刃"):t("FISTS","徒手");
+        String title=gun?t("PISTOL","手枪"):blade?t("MOONBLADE","月刃"):t("FISTS","徒手");
         int hue=gun?(gear.loaded()?GOLD:RED):blade?MINT:WHITE;
         float pop=max(0,1-(run.ticks-gear.pickedAt)/20f);
         float left=x-246;
@@ -433,7 +433,7 @@ public final class Hud {
                 c.slash(x-91+i*13,y-65+abs(1.5f-i)*2,11,i<3?20:16,4,i<3?WHITE:GOLD,1);
             c.line(x-96,y-39,x-50,y-39,3,RED,1);
         }
-        String primary=blade?t("Cut","挥刀"):gun?(gear.loaded()?t("Fire","开枪"):t("Bash","枪托")):t("Punch","出拳");
+        String primary=blade?t("Cut","挥刀"):gun?(gear.loaded()?t("Fire","开枪"):t("Bash","砸击")):t("Punch","出拳");
         String secondary=gear.empty()?t("Kick / Hook","飞踢或钩索"):t("Throw","投掷");
         String keys=t("LMB  ","左键  ")+primary+t("    RMB  ","    右键  ")+secondary;
         c.slash(left-9,y-26,240,35,9,BLACK,.84f);
@@ -468,8 +468,12 @@ public final class Hud {
 
     private void fullMap() {
         c.fill(BLACK,.61f);
-        c.rect(460,102,680,700,BLACK,.96f);
         Trace other=a.options.ghost && a.opponent()!=null?a.opponent().trace():null;
+        if(game.mode==DEPTHS && game.bell.maze.terrain!=null){
+            prisonMap(other);
+            return;
+        }
+        c.rect(460,102,680,700,BLACK,.96f);
         map.draw(game,other,493,132,614,589,true,true);
         c.tri(549,734,540,754,558,754,WHITE,1);
         c.label(t("YOU","位置"),570,746,18,WHITE);
@@ -489,6 +493,64 @@ public final class Hud {
             c.diamond(968,746,9,RED,1);
             c.label(forest?t("DRONES","无人机"):t("ENEMIES","敌人"),990,746,18,WHITE);
         }
+        mapFooter(other);
+    }
+
+    private void prisonMap(Trace other){
+        Run run=game.bell;
+        Terrain terrain=run.maze.terrain;
+        boolean bridge=terrain.bridge(Maze.tile(p.x),Maze.tile(p.z));
+        boolean high=p.y>=Terrain.DECK-.01f;
+        String layer=bridge?(high?t("ON THE BRIDGE","桥面"):t("UNDER THE BRIDGE","桥底")):
+                !p.grounded?t("AIRBORNE","空中"):high?t("UPPER LEVEL","上层"):
+                p.y>.06f?t("RAMP","斜坡"):t("LOWER LEVEL","下层");
+        c.slash(248,78,1082,740,22,BLACK,.97f);
+        c.slash(271,78,1081,6,3,RED,1);
+        map.draw(game,other,298,113,628,628,true,true);
+        c.line(928,136,928,720,1,WellChart.STEEL,.36f);
+        c.text(LABEL,game.title(zh),963,154,zh?36:43,WHITE,LEFT,207);
+        c.text(MONO,"01",1280,154,26,RED,RIGHT,65);
+        c.slash(956,193,326,52,8,high?WellChart.HIGH:WellChart.LOW,1);
+        c.tri(987,206,976,227,998,227,WHITE,1);
+        c.text(LABEL,layer,1013,219,19,WHITE,LEFT,178);
+        c.text(MONO,(Math.round(p.y*10)/10f)+" M",1266,219,15,WHITE,RIGHT,80);
+        float x=978;
+        c.diamond(x,286,11,MINT,1);c.diamond(x,286,5,NAVY,1);
+        mapKey(t("SEALS","青色封印"),286,MINT);
+        c.text(MONO,run.count+" / "+run.taken.length,1279,286,18,MINT,RIGHT,80);
+        c.circle(x,330,12,3,GOLD,1);
+        mapKey(t("BELL GATE","钟门"),330,GOLD);
+        WellChart.lock(c,x,374,34,2,true);
+        mapKey(t("SEALS NEEDED","铁闸所需封印数"),374,WHITE);
+        WellChart.boards(c,x,418,23);
+        mapKey(t("BREAKABLE","可击碎的木障"),418,WHITE);
+        c.line(963,450,1282,450,1,WellChart.STEEL,.5f);
+        c.diamond(x,489,10,RED,1);
+        mapKey(t("ENEMY","敌人"),489,WHITE);
+        WellChart.weapon(c,x,532,23,true);
+        mapKey(t("PISTOL","手枪"),532,WHITE);
+        WellChart.weapon(c,x,575,23,false);
+        mapKey(t("MOONBLADE","月刃"),575,WHITE);
+        c.line(963,605,1282,605,1,WellChart.STEEL,.5f);
+        c.rect(x-13,622,26,23,WellChart.HIGH,1);
+        c.line(x-11,639,x,628,2.5f,WellChart.RAIL,1);
+        c.line(x+11,639,x,628,2.5f,WellChart.RAIL,1);
+        mapKey(t("UPPER LEVEL  /  UPHILL","上层与上坡方向"),634,WellChart.RAIL);
+        c.rect(x-13,660,26,23,WellChart.LOW,1);
+        mapKey(t("LOWER LEVEL","下层通道"),672,WHITE);
+        c.circle(x,711,10,3,PLUM,1);
+        c.text(LABEL,t("HOOK","吊环"),1013,711,20,PLUM,LEFT,93);
+        for(int i=-1;i<=1;i++)c.rect(1134,709+i*7,26,3,PLUM,1);
+        c.text(LABEL,t("SLIDE","滑铲"),1179,711,20,PLUM,LEFT,99);
+        c.line(301,747,1281,747,1,WellChart.STEEL,.36f);
+        mapFooter(other);
+    }
+
+    private void mapKey(String label,float y,int color) {
+        c.text(LABEL,label,1013,y,zh?20:21,color,LEFT,255);
+    }
+
+    private void mapFooter(Trace other) {
         String key=a.options.keys.label(MAP);
         String close=zh?"松开 "+key+" 关闭":"Release "+key+" to close";
         String clock=a.practiceDone()?t("Practice over","练习结束"):a.waitingForPractice()?t("Practice paused","练习暂停"):

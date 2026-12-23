@@ -1,4 +1,4 @@
-"""Mix a 60 fps CUTLINE edit from frame/kind/asset/gain/start TSV. No playback."""
+"""Mix a 60 fps CUTLINE edit from frame/kind/asset/gain/start[/pan] TSV. No playback."""
 
 import argparse
 import json
@@ -28,6 +28,7 @@ class Cue:
     asset: str
     gain: float
     start: float
+    pan: float = 0.
 
 
 def read_timeline(path):
@@ -37,7 +38,12 @@ def read_timeline(path):
         if not line.strip():
             continue
         try:
-            frame, kind, asset, gain, offset = (s.strip() for s in line.split('\t'))
+            frame, kind, asset, gain, offset, *extra = (s.strip() for s in line.split('\t'))
+            if len(extra) > 1 or extra and kind != 'fx':
+                raise ValueError('only fx accepts a sixth field for pan')
+            pan = float(extra[0]) if extra else 0.
+            if not -1 <= pan <= 1:
+                raise ValueError('pan must be in [-1, 1]')
             if not re.fullmatch('[0-9]+', frame):
                 raise ValueError('frame must be a nonnegative integer')
             if kind not in ('beat', 'cut', 'fx', 'end'):
@@ -50,7 +56,7 @@ def read_timeline(path):
             amp, seconds = float(gain), float(offset)
             if not all(math.isfinite(v) and v >= 0 for v in (amp, seconds)):
                 raise ValueError('gain and start must be finite and nonnegative')
-            events.append(Cue(int(frame), kind, asset, amp, seconds))
+            events.append(Cue(int(frame), kind, asset, amp, seconds, pan))
         except ValueError as exc:
             raise ValueError(f'{path}:{number}: {exc}') from exc
     ends = [e for e in events if e.kind == 'end']
@@ -141,6 +147,10 @@ def mix_timeline(events, directory, crossfade=9, cut_fade=5, fade=15):
         begin = event.frame * FRAME
         count = min(length - begin, len(pcm) - offset)
         layer = pcm[offset:offset + count] * event.gain
+        if event.pan:
+            # Keep the same combined energy as the centred two-channel mix.
+            balance = np.sqrt([1 - event.pan, 1 + event.pan]).astype(np.float32)
+            layer = layer * balance
         if offset:
             n = min(44, count)
             layer[:n] *= np.linspace(0, 1, n)[:, None]

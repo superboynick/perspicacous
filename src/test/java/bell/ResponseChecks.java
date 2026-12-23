@@ -209,6 +209,7 @@ public final class ResponseChecks {
         }
         bounds();
         stops();
+        bell.render.WellMotionChecks.verify();
         System.out.println("Verified dash windows, buffered replays and camera offsets at seven frame rates.");
     }
 

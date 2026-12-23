@@ -5,6 +5,7 @@ uniform sampler2D u_noise;
 uniform vec2 u_step;
 uniform float u_time;
 uniform float u_rush;
+uniform vec2 u_flow;
 uniform float u_cut;
 uniform float u_pain;
 uniform float u_demon;
@@ -52,11 +53,12 @@ void main() {
         // tapered scratches move outwards. The centre stays clear for aim.
         float speed=max(u_rush,u_cut*.86);
         if(speed>.03 && rad>.225){
-            float lane=atan(center.y,center.x)*53.;
+            vec2 path=center-u_flow*speed;
+            float lane=atan(path.y,path.x)*53.;
             float hash=texture2D(u_noise,vec2((floor(lane)+.5)/256.,.359375)).r;
             float wave=fract(u_time*(1.36+hash*1.8)+hash*23.);
             float end=.29+wave*.53-.05*speed;
-            float tail=(end-rad)/(.038+.21*hash*speed);
+            float tail=(end-length(path))/(.038+.21*hash*speed);
             float width=(.048+.15*speed)*(1.-smoothstep(.01,.96,tail));
             float stroke=(1.-smoothstep(width,width+.072,abs(fract(lane)-.5)))
                          *step(0.,tail)*step(tail,1.)*smoothstep(.23,.53,rad);

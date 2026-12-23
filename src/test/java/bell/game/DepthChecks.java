@@ -159,6 +159,9 @@ public final class DepthChecks {
             check(a.hand().ammo()==Weapon.CAPACITY-fired,"Caught weapon refilled");
             check((hook?b.kicks:b.stomps)==1 && r.kills==1 && r.hitsTaken==0,"Clean opening");
             check(b.tickCost()==4,"No kill pause");
+            Cue.Kind foot=hook?Cue.Kind.FLY_KICK:Cue.Kind.STOMP;
+            check(r.events.stream().filter(e->e.kind()==foot).count()==1 &&
+                    r.events.stream().noneMatch(e->e.kind()==Cue.Kind.PARRY),"Wrong or doubled foot impact");
             double effect=0;
             for(int i=0;i<10;i++){
                 effect+=b.tickCost()-1;

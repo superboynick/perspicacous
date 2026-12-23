@@ -49,6 +49,18 @@ class ReelTests(unittest.TestCase):
         np.testing.assert_array_equal(pcm[3 * FRAME], [16384, 16384])
         np.testing.assert_array_equal(pcm[3 * FRAME + 1], [-8192, -8192])
 
+    def test_stereo_cues_and_bad_pan(self):
+        self.timeline.write_text('0\tfx\tmarker\t1\t0\t-.75\n1\tfx\tmarker\t1\t0\t.75\n'
+                                 '2\tend\t-\t0\t0\n', encoding='utf-8')
+        mix = mix_timeline(read_timeline(self.timeline), self.assets, fade=0)
+        self.assertGreater(mix[0, 0], mix[0, 1])
+        np.testing.assert_array_equal(mix[0], mix[FRAME, ::-1])
+        self.assertAlmostEqual(float(np.sum(mix[0] ** 2)), .5)
+        for val in ('-1.1', '1.01', 'nan', '0\t0'):
+            self.timeline.write_text(f'0\tfx\tmarker\t1\t0\t{val}\n2\tend\t-\t0\t0\n')
+            with self.assertRaises(ValueError):
+                read_timeline(self.timeline)
+
     def test_crossfade_and_loop(self):
         events = [event(0, 'beat', 'left'), event(4, 'beat', 'right'), event(12, 'end')]
         mix = mix_timeline(events, self.assets, crossfade=3, fade=0)

@@ -64,8 +64,9 @@ public final class Armory {
         if(enemy.alive())disarms++;
         float dx=p.x+.18f*p.vx-enemy.x,dz=p.z+.18f*p.vz-enemy.z;
         float scale=min(2.7f,8.6f/max(.1f,(float)hypot(dx,dz)));
+        // Run collects once after movement and pursuit. Resolve all drops
+        // together, including simultaneous hits in a single dash.
         w.launch(FALLING,enemy.x,enemy.y+1.26f,enemy.z,dx*scale,3.65f,dz*scale,25,run.ticks);
-        collect();
     }
 
     /** Only a free hand catches a weapon. Pick a single nearest candidate,
@@ -122,6 +123,9 @@ public final class Armory {
     void step(){
         for(Weapon w:items) {
             if(w.place()!=THROWN && w.place()!=FALLING)continue;
+            // A guard disarmed inside fly() may appear later in this list.
+            // Start every freshly released gun's arc on the next tick.
+            if(w.place()==FALLING && w.age==0 && w.pickupAt==run.ticks)continue;
             w.age+=STEP;
             fly(w);
         }

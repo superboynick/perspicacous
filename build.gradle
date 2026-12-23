@@ -61,7 +61,7 @@ tasks.named('test') {
 
 tasks.register('verifyGraphics', JavaExec) {
     group = 'verification'
-    description = 'Render all 18 courses and review screens using an invisible OpenGL context.'
+    description = 'Render all courses and review screens using an invisible OpenGL context.'
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'bell.VisualChecks'
@@ -80,7 +80,7 @@ tasks.named('verifyGraphics') { dependsOn verifyControls }
 
 tasks.register('verifyEndurance', JavaExec) {
     group = 'verification'
-    description = 'Cycle the 18 courses, rendering presets, replays and practice in a hidden, silent window.'
+    description = 'Cycle the courses, rendering presets, replays and practice in a hidden, silent window.'
     dependsOn testClasses
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'bell.Endurance'

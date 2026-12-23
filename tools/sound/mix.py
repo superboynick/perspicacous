@@ -13,7 +13,8 @@ GAIN = {
     'confirm': .46, 'bell': .46,
     'bars': .23, 'slay': .53, 'pick_gun': .37, 'pick_knife': .37,
     'punch': .44, 'slash': .44, 'toss_gun': .44, 'toss_knife': .44,
-    'guard_fire': .42, 'dry': .38,
+    'guard_fire': .42, 'dry': .38, 'guard_aim': .29, 'whiz': .28,
+    'fly_kick': .40, 'stomp': .40, 'bash': .44,
 }
 
 
@@ -21,15 +22,15 @@ def events(track):
     """The same sequence is replayed at four different phases of the music."""
     if track == 'well':
         return [
-            (0, 'ready'), (.47, 'foot1'), (.73, 'guard_fire'), (.81, 'slay'),
-            (.81, 'parry'), (.81, 'pick_gun'), (1.25, 'fire'), (1.25, 'seal'),
+            (0, 'ready'), (.31, 'guard_aim'), (.47, 'foot1'), (.73, 'guard_fire'), (.81, 'slay'),
+            (.81, 'stomp'), (.81, 'pick_gun'), (1.25, 'fire'), (1.25, 'seal'),
             (1.25, 'bars'), (1.25, 'bars'), (1.62, 'fire'), (1.62, 'slay'),
             (1.87, 'fire'), (1.87, 'hit'), (2.11, 'fire'), (2.11, 'slay'),
-            (2.58, 'fire'), (2.58, 'shatter'), (2.78, 'dry'), (3.15, 'toss_gun'),
+            (2.58, 'fire'), (2.58, 'shatter'), (2.78, 'dry'), (3.04, 'bash'), (3.15, 'toss_gun'),
             (3.24, 'hit'), (3.32, 'pick_knife'), (3.48, 'slash'), (3.48, 'slay'),
             (3.74, 'toss_knife'), (3.92, 'seal'), (3.92, 'bars'), (4.08, 'guard_fire'),
-            (4.30, 'punch'), (4.30, 'hit'), (4.49, 'punch'), (4.49, 'slay'),
-            (4.49, 'pick_gun'), (4.49, 'charged'), (4.76, 'demon'),
+            (4.30, 'punch'), (4.30, 'hit'), (4.32, 'whiz'), (4.49, 'punch'), (4.49, 'slay'),
+            (4.49, 'pick_gun'), (4.49, 'charged'), (4.76, 'demon'), (4.88, 'fly_kick'), (4.88, 'slay'),
             (5.20, 'seal'), (5.20, 'exit'), (5.20, 'bars'), (5.68, 'win'),
         ]
     if track in ('menu', 'cutline'):

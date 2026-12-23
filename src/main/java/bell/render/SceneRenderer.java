@@ -49,6 +49,7 @@ public final class SceneRenderer implements Disposable {
     private float smoothedSpeed, tether, lean, recoil, running, crouch, demon, rush;
     private float lastYaw, lastPitch, swayX, swayY, time;
     private Session active;
+    private final WellMotion depthMotion=new WellMotion();
     // x and y are the apparent position when facing north, r is angular size.
     private static final float[][][] LIGHTS={
             {{.43f,.32f,.158f},{-.42f,.38f,.096f},{.32f,.39f,.123f},
@@ -96,6 +97,7 @@ public final class SceneRenderer implements Disposable {
             active=session;
             smoothedSpeed=tether=lean=recoil=running=crouch=demon=rush=swayX=swayY=time=0;
             lastYaw=session.player.yaw; lastPitch=session.player.pitch;
+            if(session.mode==Session.DEPTHS)depthMotion.reset(session.player);
             sparks.clear();
         }
         int size=options.quality==0?1024:options.quality==1?2048:3072;
@@ -201,7 +203,7 @@ public final class SceneRenderer implements Disposable {
         float peak=p.powered()?.113f:.182f;
         recoil=min(1,max(0,p.gun/peak));
         if(session.mode==Session.DEPTHS){
-            int since=session.bell.ticks-session.bell.chainMoves.shotAt;
+            float since=session.bell.ticks-session.bell.chainMoves.shotAt+(offset==null?0:offset.fraction);
             recoil=max(0,1-since/(peak*120));
         }
         float dx=(float)IEEEremainder(p.yaw-lastYaw,PI*2), dy=p.pitch-lastPitch;
@@ -211,26 +213,18 @@ public final class SceneRenderer implements Disposable {
         lastYaw=p.yaw; lastPitch=p.pitch;
         rush+=(min(1,max(0,(speed-10f)*.061f))-rush)*smooth;
         boolean well=session.mode==Session.DEPTHS;
-        float fall=well?min(1,max(0,(-p.vy-3)*.078f)):0;
         float roll=motion*(1.4f*lean+2.11f*crouch+session.roll());
         float bounce=motion*(.021f*running*(float)sin(p.stride*2)-.087f*(float)sin(p.landing*PI/.19f));
-        float impact=0;
         if(well){
-            bell.game.Chain act=session.bell.chainMoves;
-            int since=session.bell.ticks-act.hitAt;
-            impact=since>=0 && since<16?1-since/16f:0;
-            float land=p.landing/.145f;
-            float weight=min(1,max(.2f,(p.landSpeed-4)*.095f));
-            float dip=weight*(float)sin(land*PI);
-            bounce=motion*(.017f*running*(float)sin(p.stride*2)-.073f*dip
-                    +.025f*impact*(float)sin(since*1.19f));
-            roll=motion*(lean*1.92f+crouch*2.7f+impact*1.36f*(float)cos(since*.81f));
+            depthMotion.sample(session.bell,dt,offset==null?0:offset.fraction,motion,
+                    smoothedSpeed,rush,demon,lean,crouch,running);
+            bounce=depthMotion.bounce;
+            roll=depthMotion.roll;
         }
         camera.viewportWidth=w;
         camera.viewportHeight=h;
         camera.fieldOfView=options.fov+motion*(min(4,smoothedSpeed*.36f)+rush*6.6f+demon*1.9f);
-        if(well)camera.fieldOfView=options.fov+motion*(min(3.4f,smoothedSpeed*.29f)
-                +rush*8.4f+fall*4.8f+demon*1.85f-2.4f*impact);
+        if(well)camera.fieldOfView=options.fov+depthMotion.fov;
         camera.position.set(p.x,p.eyeY()+bounce,p.z);
         if(offset!=null)camera.position.add(offset.x,offset.y,offset.z);
         camera.direction.set(p.fx(),p.fy(),p.fz()).nor();
@@ -338,13 +332,10 @@ public final class SceneRenderer implements Disposable {
         ink.setUniformf("u_style",(float)s.mode);
         ink.setUniformf("u_time",time);
         ink.setUniformf("u_motion",fx);
-        float lines=s.mode!=Session.DEPTHS ? rush :
-                max(rush,min(1,max(.0f,(-p.vy-3)*.093f)+min(.18f,p.speed*.015f)));
-        ink.setUniformf("u_rush",lines);
-        float cut=0;
-        if(s.mode==Session.DEPTHS && s.bell.chainMoves.last!=null)
-            cut=max(0,1-(s.bell.ticks-s.bell.chainMoves.last.tick())/13f);
-        ink.setUniformf("u_cut",cut);
+        boolean well=s.mode==Session.DEPTHS;
+        ink.setUniformf("u_flow",well?depthMotion.x:0,well?depthMotion.y:0);
+        ink.setUniformf("u_rush",well?depthMotion.lines:rush);
+        ink.setUniformf("u_cut",well?depthMotion.cut:0);
         ink.setUniformf("u_pain",min(1,p.hurt*2.1f));
         ink.setUniformf("u_demon",demon);
         screen.render(ink,GL_TRIANGLES);

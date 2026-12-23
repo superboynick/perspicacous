@@ -15,7 +15,8 @@ public final class VisualChecks extends Cutline {
     private final Path output;
     private final boolean all;
     private int count;
-    private boolean complete;
+    private boolean complete,menusChecked;
+    private int world,stage;
 
     private VisualChecks(Path profile,Path output,boolean all){
         super(profile,new Options(),true);
@@ -219,15 +220,27 @@ public final class VisualChecks extends Cutline {
 
     @Override public void render() {
         if(complete)return;
-        System.out.println("OpenGL renderer: "+Gdx.gl.glGetString(GL20.GL_RENDERER));
-        smallReticles();
-        guideDirections();
-        screens();
-        for(int m=0;m<Catalog.MODES;m++) for(int i=0;i<(all?Catalog.COUNTS[m]:1);i++) course(m,i);
+        // Give the desktop backend a chance to swap and process native
+        // messages between courses instead of monopolising one update.
+        if(!menusChecked){
+            System.out.println("OpenGL renderer: "+Gdx.gl.glGetString(GL20.GL_RENDERER));
+            smallReticles();
+            guideDirections();
+            screens();
+            menusChecked=true;
+            return;
+        }
+        if(world<Catalog.MODES){
+            course(world,stage);
+            Gdx.gl.glFinish();
+            if(++stage>=(all?Catalog.COUNTS[world]:1)){stage=0;world++;}
+            return;
+        }
         options.zh=true;
         mode=1;
         screen(Page.HOME,1);
         shot("completed");
+        Gdx.gl.glFinish();
         if(scores.finished()!=(all?Catalog.TOTAL:Catalog.MODES)) throw new AssertionError("Missing results");
         System.out.println("Verified "+count+" views at "+Gdx.graphics.getWidth()+"x"+Gdx.graphics.getHeight());
         complete=true;

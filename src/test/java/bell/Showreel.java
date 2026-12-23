@@ -120,6 +120,8 @@ public final class Showreel extends Cutline {
             throw new IOException("Use a fresh output directory for each take.");
         var config=Launcher.configuration(reel,true,true);
         config.setWindowedMode(960,540);
+        int cap=Integer.getInteger("cutline.captureFps",0);
+        if(cap>0)config.setForegroundFPS(cap);
         new Lwjgl3Application(reel,config);
         if(!reel.complete)throw new IOException("Capture stopped before the last frame.");
     }
@@ -209,7 +211,11 @@ public final class Showreel extends Cutline {
                 String id=Soundtrack.effect(cue,game,feet);
                 if(cue.kind()==Cue.Kind.FOOT)feet++;
                 if(!Gdx.files.internal("audio/"+id+".wav").exists())id=Soundtrack.name(0,cue.kind());
-                sound("fx",id,Soundtrack.gain(cue.kind()),0);
+                if(mode==DEPTHS){
+                    score.append(frame).append("\tfx\t").append(id).append('\t')
+                            .append(Soundtrack.gain(cue,game.player)).append("\t0\t")
+                            .append(Soundtrack.pan(cue,game.player)).append('\n');
+                }else sound("fx",id,Soundtrack.gain(cue.kind()),0);
             }
         }
         drainEvents();

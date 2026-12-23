@@ -1,8 +1,8 @@
 # CUTLINE 声音设计与混音报告
 
-三款游戏共用入口和界面提示音。进入场地后，脚下的材料、动作节拍和成功提示都会变化。即使已经转身，玩家也能从声音分辨击中、击破和接住武器，或在高速移动时确认自己已搭上滑轨。
+锁魂井和三个原有世界共用入口和界面提示音。进入场地后，脚下的材料、动作节拍和成功提示都会变化。即使已经转身，玩家也能从声音分辨击中、击破和接住武器，或在高速移动时确认自己已搭上滑轨。
 
-全部 9 首乐曲与 72 个音效由项目乐谱和合成器生成，没有使用外部采样、现成音乐或语音。游戏直接读取 [audio 资源目录](../src/main/resources/audio/)，游玩无需声音制作工具。配乐合计 9 分 08.3 秒，音频资源共 11.46 MiB。
+全部 9 首乐曲与 87 个音效由项目乐谱和合成器生成，没有使用外部采样、现成音乐或语音。游戏直接读取 [audio 资源目录](../src/main/resources/audio/)，游玩无需声音制作工具。配乐合计 9 分 08.3 秒，音频资源共 11.97 MiB。
 
 ## 音乐
 
@@ -11,8 +11,8 @@
 | 乐曲 | 场景 | BPM | 时长（秒） | 响度（LUFS） | 真峰值（dBTP） | 接缝（dB） |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | 三扇窗 · `cutline.ogg` | CUTLINE 入口 | 108 | 53.333 | −20.7 | −8.3 | −87.5 |
-| 山门余响 · `menu.ogg` | 终钟选关 | 80 | 60 | −21.5 | −7.9 | −65.4 |
-| 踏瓦 · `chase.ogg` | 终钟 1–2 | 150 | 64 | −18.3 | −7.2 | −81.4 |
+| 山门余响 · `menu.ogg` | 终钟和锁魂井选关 | 80 | 60 | −21.5 | −7.9 | −65.4 |
+| 踏瓦 · `chase.ogg` | 终钟 1–2 与锁魂井 | 150 | 64 | −18.3 | −7.2 | −81.4 |
 | 隔岸鸣金 · `middle.ogg` | 终钟 3–4 | 160 | 60 | −18.2 | −8.2 | −80.0 |
 | 蚀日 · `fury.ogg` | 终钟 5–6 | 168 | 57.143 | −18.2 | −8.0 | −63.4 |
 | 等压线 · `snowfall.ogg` | 雪盲选关与 1–3 | 135 | 64 | −18.9 | −8.5 | −63.1 |
@@ -41,6 +41,9 @@
 | 终钟 | `fire impact hit shatter parry` | 墙面闷响、命中拨弦、碎片和格挡 |
 | 终钟 | `hunt strike hurt death` | 追猎者靠近、扑击与受伤 |
 | 终钟 | `seal charged demon locked exit win` | 双铃取印、四音蓄满、低鼓化魔与钟门提示 |
+| 锁魂井 | `pick_gun pick_knife toss_gun toss_knife dry` | 枪身锁扣、刀背轻鸣、投枪、投刀和空仓提示 |
+| 锁魂井 | `punch slash bash fly_kick stomp` | 拳风、挥刀、枪柄、飞踢和踏击 |
+| 锁魂井 | `guard_aim guard_fire whiz slay bars` | 抬枪、守卫射击、擦身、击杀和开闸 |
 | 雪盲 | `foot1–4 jump land slide dash charged` | 碎雪压实、气流、喷射与抓树弹跳 |
 | 雪盲 | `grapple boost` | 投掷或召回的下滑声，磁力接住时的两次锁扣声 |
 | 雪盲 | `fire0 fire fire2 fire3` | 依次为手套、闪锥、横切、电弧 |
@@ -50,7 +53,7 @@
 | 断层 | `parry grapple boost seal` | 蹬墙、滑轨轮组、升空和穿门 |
 | 断层 | `hunt hurt locked win` | 配速警告、跌落水声、手动复位和冲线 |
 
-[基础合成器](../tools/sound/dsp.py)负责钟体模态、双弦、鼓皮和反射。[终钟音效](../tools/sound/cues.py)与[雪盲、断层音效](../tools/sound/banks.py)按动作叠放声源，再以最响的 50 毫秒校准音量。72 个单次音效经四倍过采样，最大峰值为 −4.17 dB。
+[基础合成器](../tools/sound/dsp.py)负责钟体模态、双弦、鼓皮和反射。[锁魂井音效](../tools/sound/well.py)、[终钟音效](../tools/sound/cues.py)与[雪盲、断层音效](../tools/sound/banks.py)按动作叠放声源，再以最响的 50 毫秒校准音量。87 个单次音效经四倍过采样，最大峰值为 −3.86 dB。
 
 ## 静音混音检查
 
@@ -62,6 +65,7 @@
 | --- | ---: | ---: | ---: |
 | 入口与终钟选关 | 8 | −11.1 | −8.6 |
 | 终钟三段追逐 | 71 | −4.2 | −2.4 |
+| 锁魂井密集交手 | 44 | −6.1 | −4.0 |
 | 雪盲两段追逐 | 51 | −5.2 | −3.3 |
 | 断层两段竞速 | 30 | −7.3 | −5.4 |
 
@@ -83,7 +87,7 @@ uv run --offline --python 3.11 tools/sound/render.py --only snowfall
 uv run --offline --python 3.11 tools/sound/render.py --only effects
 ```
 
-需要重建并更新所有声音时，运行 `uv run --python 3.11 tools/sound/render.py`。[构建脚本](../tools/sound/render.py)先验证全部选定文件，再替换有变化的资源。在本机 Windows、Python 3.11 和 FFmpeg 8.1.1 环境中，81 个文件独立重建后逐字节一致。换用其他编码器版本可能改变压缩结果。
+需要重建并更新所有声音时，运行 `uv run --python 3.11 tools/sound/render.py`。[构建脚本](../tools/sound/render.py)先验证全部选定文件，再替换有变化的资源。在本机 Windows、Python 3.11 和 FFmpeg 8.1.1 环境中，96 个文件独立重建后逐字节一致。换用其他编码器版本可能改变压缩结果。
 
 使用 JDK 和游戏构建依赖还能额外验证桌面解码。以下为 Windows 命令。
 
@@ -94,11 +98,11 @@ java -cp "build/install/cutline/lib/*" tools/sound/CheckDecoder.java
 
 ## 60 fps 宣传片混音
 
-[离线合成器](../tools/sound/reel.py)需要 Python 3.12、NumPy 与 FFmpeg，检查实拍视频时另需 `ffprobe`。每帧视频对应 735 个立体声采样帧，时间从 0 起算。[示例时间线](../tools/sound/reel-example.tsv)为无表头 UTF-8 TSV，每行五列依次是视频帧号、事件、无扩展名的资源名、线性增益、资源起播秒数。
+[离线合成器](../tools/sound/reel.py)需要 Python 3.12、NumPy 与 FFmpeg，检查实拍视频时另需 `ffprobe`。每帧视频对应 735 个立体声采样帧，时间从 0 起算。[示例时间线](../tools/sound/reel-example.tsv)为无表头 UTF-8 TSV，前五列依次是视频帧号、事件、无扩展名的资源名、线性增益、资源起播秒数。
 
 - `beat` 从指定帧切换音乐，默认交叉淡变 9 帧。曲目播完后循环。
 - `cut` 从本帧起用 5 帧停止音乐，保留音效。
-- `fx` 从本帧开始叠加音效，同一帧可出现多次。
+- `fx` 从本帧开始叠加音效，同一帧可出现多次。锁魂井的 `fx` 另带第六列，表示 −1 到 1 的左右声像，0 为正中。旧版五列时间线仍可直接使用。
 - `end` 的帧号等于总帧数，最后 15 帧淡出。例如 1200 帧视频的有效帧是 0–1199。`cut` 与 `end` 末三列填 `-`、`0`、`0`。
 
 ```powershell

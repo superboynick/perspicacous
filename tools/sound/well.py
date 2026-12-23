@@ -7,7 +7,8 @@ from cues import master
 from dsp import TAU, arc, bell, clock, curve, drop, drum, noise, stack, trim
 
 
-WELL = ('pick_gun pick_knife toss_gun toss_knife punch slash dry slay bars guard_fire').split()
+WELL = ('pick_gun pick_knife toss_gun toss_knife punch slash dry slay bars guard_fire '
+        'guard_aim whiz bash fly_kick stomp').split()
 
 
 def well():
@@ -91,5 +92,26 @@ def well():
         (0, .84, drum(rng, 102, .238)), (0, .6, plate(218, .306)),
         (.014, .78, trim(grind, .043, .112)), *links,
         (.464, .64, drum(rng, 74, .24)), (.469, .57, plate(173, .233))), -18.6, .17)
+    # A double catch on the guard's mechanism precedes the projectile.
+    # Only short transients. An interrupted aim must leave no shot tail.
+    add('guard_aim', stack(.221,
+        (0, 1, catch(974)), (.052, .65, catch(723)),
+        (.054, .43, plate(2148, .124)), (.059, .42, chip(.109, 1140, 6300))), -18.2, .065)
+    t = clock(.172)
+    passing = np.sin(arc(t, 1314, 350, .044)) * curve(t, (0, 0), (.007, 1), (.031, .41), (.17, 0))
+    add('whiz', stack(.203,
+        (0, .49, passing), (0, 1, swipe(.133, .016, 740, 9800, 0)),
+        (.012, .41, swipe(.156, .037, 360, 3900, 0))), -19.3, .055)
+    add('bash', stack(.211,
+        (0, .84, chip(.047, 620, 7500)), (.001, .92, plate(436, .153)),
+        (.004, 1, drop(274, 87, .17, .019)), (.024, .41, catch(803))), -16.8)
+    add('fly_kick', stack(.245,
+        (0, .78, chip(.067, 1110, 6530)), (.003, 1, drum(rng, 132, .151, .47)),
+        (.008, .63, drop(340, 86, .124)), (.037, .72, swipe(.189, .04, 340, 5940, .57))),
+        -16.4, .072)
+    add('stomp', stack(.32,
+        (0, 1, drum(rng, 73, .276, .45)), (.002, .85, chip(.14, 170, 2670)),
+        (.014, .62, drop(169, 48, .219, .018)), (.048, .33, plate(332, .208)),
+        (.071, .32, chip(.113, 1350, 6140))), -15.5, .122)
     assert set(out) == set(WELL)
     return out

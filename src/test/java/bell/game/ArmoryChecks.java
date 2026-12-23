@@ -157,6 +157,48 @@ public final class ArmoryChecks {
         for(int i=0;i<94 && r.kills==0;i++)advance(r,1,c);
         require(r.kills==1 && chain.last.by()==Chain.Finish.BASH,"Dry gun failed in melee");
         require(r.shots==6 && chain.weapons.hand()==w && w.ammo()==0,"Bashing refilled the gun");
+        require(cues(r,Cue.Kind.BASH)==2 && cues(r,Cue.Kind.PUNCH)==0,"Wrong grip impact sound");
+    }
+
+    private static long cues(Run run,Cue.Kind kind){
+        return run.events.stream().filter(c->c.kind()==kind).count();
+    }
+
+    private static void flyby(){
+        for(int type=0;type<4;type++){
+            Run r=lane("#S.@..E#");
+            Shade.Bolt b=new Shade.Bolt();
+            b.x=r.player.x-.08f;
+            b.y=r.player.eyeY()+(type==3?.93f:-.10f);
+            b.z=r.player.z+switch(type){case 0->.3f;case 1->-1.2f;case 2->1.2f;default->1.85f;};
+            b.dx=15;
+            r.bolts.add(b);
+            Commands c=new Commands();
+            c.fire=true;
+            advance(r,1,c);
+            require((r.hitsTaken==1)==(type==0),"Near miss caused damage");
+            boolean miss=type==1 || type==2;
+            if(miss){
+                r.player.x+=.13f; // Cross the same projectile again on the next step.
+                c.clear();
+                advance(r,1,c);
+            }
+            require(cues(r,Cue.Kind.WHIZ)==(miss?1:0),"Wrong sound for fly-by "+type);
+        }
+    }
+
+    private static void interruptedAim(){
+        Run r=lane("#S.@.W.E#");
+        Commands c=new Commands();
+        Weapon gun=r.shades.get(0).weapon;
+        c.forward=1;
+        advance(r,60,c);
+        require(cues(r,Cue.Kind.GUARD_AIM)==1 && r.shades.get(0).windup>0,"No warning before firing");
+        c.fire=true;
+        advance(r,62,c);
+        require(r.chainMoves.weapons.hand()==gun && gun.ammo()==6 && r.shots==0,"Interrupted shot spent ammo");
+        require(cues(r,Cue.Kind.GUARD_FIRE)==0 && cues(r,Cue.Kind.GUARD_AIM)==1 && r.bolts.isEmpty(),
+                "The interrupted guard still fired");
     }
 
     private static void dive(){
@@ -174,6 +216,24 @@ public final class ArmoryChecks {
         c.fire=false;advance(r,1,c);
         c.fire=true;advance(r,1,c);
         require(r.shots==1 && a.hand().ammo()==4,"Dive release blocked the next shot");
+    }
+
+    private static void simultaneousDrops(){
+        // One dash crosses two overlapping guards. Regardless of iteration
+        // order, only the closest original gun may reach the free hand.
+        for(boolean nearestFirst:new boolean[]{false,true}){
+            Run r=lane("#S.@WW.E#");
+            Shade near=r.shades.get(nearestFirst?0:1),far=r.shades.get(nearestFirst?1:0);
+            near.x=r.player.x+.82f;
+            far.x=r.player.x+1.68f;
+            Weapon loot=near.weapon,other=far.weapon;
+            Commands c=new Commands();
+            c.forward=1;c.dash=true;
+            advance(r,1,c);
+            Armory gear=r.chainMoves.weapons;
+            require(r.kills==2 && gear.catches==1 && gear.hand()==loot && other.available(),
+                    "Guard list order determined which gun was caught");
+        }
     }
 
     private static void disarm() {
@@ -246,6 +306,9 @@ public final class ArmoryChecks {
         knife();
         unarmedAndMelee();
         disarm();
+        simultaneousDrops();
+        interruptedAim();
+        flyby();
         pistolGrip();
         dive();
         brokenSupport();
