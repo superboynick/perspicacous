@@ -1,5 +1,19 @@
 # 录制 CUTLINE 实机短片
 
+## 锁魂井
+
+[出拳夺刀完整录像](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4) 为 1920 × 1080、60 帧。用下列命令录制同一条路线，需要 JDK 17 或 21、FFmpeg 和带 NumPy 的 Python。使用空输出目录。
+
+```powershell
+.\gradlew.bat captureReel -PreelCourse=well-fists "-PreelDir=build/well-fists"
+python tools/sound/reel.py build/well-fists/cutline.tsv build/well-fists/well.wav --video build/well-fists/cutline.mp4
+ffmpeg -i build/well-fists/cutline.mp4 -i build/well-fists/well.wav -c:v copy -c:a aac -b:a 192k -movflags +faststart build/well-fists/The-Well.mp4
+```
+
+也可以把 `well-fists` 换为 `well-drop`、`well-kick`、`well-steel`、`well-disarm` 或 `well-flank`。画面内计时按 120 Hz 模拟步计算。影片包含开场、打击停顿和结算页。声音按游戏实际发出事件的帧、音量和声像重混，音乐连续播放。
+
+## 三个原版世界
+
 [观看实机短片](https://github.com/superboynick/perspicacous/raw/refs/heads/media/CUTLINE.mp4) · MP4 · 1280×720 · 60 帧每秒 · 约 44 MB
 
 成片长 68 秒，共 4,080 帧。60 秒为游戏实机画面，另外 8 秒为章节标题和片尾。场景、手部动作、敌人、粒子、准星和计时器都来自游戏的正常绘制流程。跑法由自动测试驾驶器输入，使用相同的碰撞和命中判定。角落显示的时间属于该段游戏。不同关卡之间有剪切。
