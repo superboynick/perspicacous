@@ -45,7 +45,6 @@ public final class DepthPilot {
     }
 
     private final WellRoute route;
-    private final Session game;
     private final Runner p;
     private final Run run;
     private final Mark[] marks;
@@ -54,8 +53,7 @@ public final class DepthPilot {
     private boolean used;
     private float rate;
 
-    private DepthPilot(int n,WellRoute route) {
-        game=Catalog.start(Session.DEPTHS,n);
+    private DepthPilot(Session game,WellRoute route) {
         p=game.player;
         run=game.bell;
         this.route=route;
@@ -67,14 +65,25 @@ public final class DepthPilot {
     }
 
     public static Session play(int index,WellRoute route,BiConsumer<Session,Commands> before,Consumer<Session> frame) {
-        DepthPilot pilot=new DepthPilot(index,route);
-        while(!pilot.game.ended()) {
+        Session game=Catalog.start(Session.DEPTHS,index);
+        drive(game,route,commands->{
+            if(before!=null)before.accept(game,commands);
+            game.step(commands);
+            frame.accept(game);
+        });
+        return game;
+    }
+
+    /** Each callback owns exactly one fixed step. Desktop checks feed it
+     * through the normal accumulator, input buffer, recorder and finish code. */
+    static void drive(Session game,WellRoute route,Consumer<Commands> step){
+        DepthPilot pilot=new DepthPilot(game,route);
+        while(!game.ended()){
+            int before=game.bell.ticks;
             pilot.next();
-            if(before!=null)before.accept(pilot.game,pilot.c);
-            pilot.game.step(pilot.c);
-            frame.accept(pilot.game);
+            step.accept(pilot.c);
+            if(game.bell.ticks!=before+1)throw new AssertionError(route+" skipped step "+before);
         }
-        return pilot.game;
     }
 
     /** Record a fresh run and make sure the intended combat line still works. */

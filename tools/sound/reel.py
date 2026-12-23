@@ -148,7 +148,7 @@ def mix_timeline(events, directory, crossfade=9, cut_fade=5, fade=15):
         count = min(length - begin, len(pcm) - offset)
         layer = pcm[offset:offset + count] * event.gain
         if event.pan:
-            # Keep the same combined energy as the centred two-channel mix.
+            # The mono one-shots retain their combined energy. Stereo FX use balance.
             balance = np.sqrt([1 - event.pan, 1 + event.pan]).astype(np.float32)
             layer = layer * balance
         if offset:

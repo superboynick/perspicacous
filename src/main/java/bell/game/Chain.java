@@ -9,7 +9,7 @@ import static java.lang.Math.*;
 public final class Chain {
     public enum Finish { PUNCH, KICK, STOMP, CUT, KNIFE, SHOT, HEAD, THROW, BASH, DASH, DEMON }
     public enum Swing { NONE, LEFT, RIGHT, SLASH, BACKHAND, BASH }
-    public record Defeat(int tick, Finish by,float x,float y,float z,float yaw,boolean hunter) {}
+    public record Defeat(int tick,double time,Finish by,float x,float y,float z,float yaw,boolean hunter) {}
     public static final float KICK=.235f;
     private static final double[] BEAT={4,3.5,3,2.5,2,1.75,1.5,1.25,1.25,1.25};
     private final Run run;
@@ -27,7 +27,7 @@ public final class Chain {
     public boolean kickTarget;
     public final Armory weapons;
     public final int[] unlocked;
-    public final Defeat[] defeats=new Defeat[4];
+    public final Defeat[] defeats=new Defeat[5];
     public Defeat last;
     public int kicks,stomps,vaults,punches,slashes,bashes,headshots,streak,deflections,dives;
     private int diveUntil=-1,stompTick=-100;
@@ -49,6 +49,8 @@ public final class Chain {
         originalTiming=true;
         activeUntil=-1;
     }
+
+    boolean continuousMotion(){return !originalTiming;}
 
     public double tickCost() {
         int age=run.ticks-slowTick;
@@ -205,6 +207,14 @@ public final class Chain {
         }
     }
 
+    public int recentCount(){return min(run.kills,defeats.length);}
+
+    /** The newest five contacts in time order, including simultaneous hits. */
+    public Defeat recent(int index){
+        if(index<0 || index>=recentCount())throw new IndexOutOfBoundsException(index);
+        return defeats[(run.kills-recentCount()+index)%defeats.length];
+    }
+
     void harm(Shade s,int amount,Finish method) {
         if(!s.alive())return;
         run.strike(s,amount);
@@ -212,7 +222,7 @@ public final class Chain {
         if(method==Finish.HEAD)headshots++;
         if(s.alive())return;
         streak=last!=null && run.ticks-last.tick()<=280 ? streak+1:1;
-        last=new Defeat(run.ticks,method,s.x,s.eye(),s.z,s.yaw,s.hunter);
+        last=new Defeat(run.ticks,run.time(),method,s.x,s.eye(),s.z,s.yaw,s.hunter);
         defeats[(run.kills-1)%defeats.length]=last;
         if(run.ticks-slowTick>30)slowTick=run.ticks;
         weapons.drop(s);

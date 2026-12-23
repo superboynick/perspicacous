@@ -2,6 +2,7 @@ package bell.ui;
 
 import bell.*;
 import bell.breakline.Breakline;
+import bell.game.Chain;
 import bell.game.Run;
 import bell.whiteout.Whiteout;
 import java.util.ArrayList;
@@ -558,6 +559,8 @@ public final class Menu {
             c.text(LABEL,t("CIRCUIT   /   TOTAL","连跑   /   累计用时"),891,709,18,MUTED,LEFT,430);
             c.text(MONO,time(a.circuit.elapsed(s)),889,773,36,accent,LEFT,527);
             c.text(LABEL,t("All retries count toward your total.","重试产生的时间也计入全程。"),891,827,17,WHITE,LEFT,536);
+        } else if(a.replayHits()>0){
+            combatReview(s.bell.chainMoves);
         } else if(won&&last) {
             c.text(TITLE,NAMES[a.mode],888,735,56,theme,LEFT,604);
             c.text(LABEL,t("COURSES CLEARED","已通关")+"    "+a.scores.completed(a.mode)+" / "+COUNTS[a.mode],
@@ -590,7 +593,38 @@ public final class Menu {
         targets.add(new Hit(TRAIN_LEG,88,549,619,53,10));
     }
 
+    private void combatReview(Chain chain){
+        int count=chain.recentCount();
+        float gap=10,w=(600-(count-1)*gap)/count;
+        c.text(LABEL,t("HIT REPLAY","动作回放"),891,711,21,WHITE,LEFT,174);
+        c.text(LABEL,t("0.5x    NUMBER TO WATCH     B  IN REPLAY","0.5x    按数字慢放    回放中 B 接手"),
+                1490,711,18,MUTED,RIGHT,400);
+        for(int i=0;i<count;i++){
+            Chain.Defeat hit=chain.recent(i);
+            int id=REPLAY_HIT+i;
+            boolean hot=a.hover==id;
+            float x=884+(w+gap)*i;
+            int mark=switch(hit.by()){
+                case CUT,KNIFE -> MINT;
+                case SHOT,HEAD,THROW,BASH -> GOLD;
+                default -> 0xff5b38;
+            };
+            c.slash(x,738,w,95,12,hot?WHITE:0x252738,1);
+            c.slash(x+9,738,29,25,3,mark,1);
+            c.text(MONO,a.hitBinding(i),x+25,751,17,BLACK,MID,22);
+            c.text(LABEL,Hud.hitName(hit.by(),zh),x+w*.5f+6,778,zh?25:20,hot?BLACK:WHITE,MID,w-16);
+            c.text(MONO,time(hit.time()),x+w*.5f+3,812,17,hot?BLACK:mark,MID,w-12);
+            targets.add(new Hit(id,x,738,w,95,12));
+        }
+    }
+
     private String stats(Session s){
+        if(s.mode==Session.DEPTHS){
+            Run r=s.bell;
+            return t("SEALS ","封印 ")+r.count+"/"+r.taken.length+
+                    t("     KILLS ","     击倒 ")+r.kills+t("     CATCHES ","     接武器 ")+r.chainMoves.weapons.catches+
+                    t("     HITS TAKEN ","     受击 ")+r.hitsTaken;
+        }
         if(s.bell!=null)return t("SEALS ","封印 ")+s.bell.count+" / "+s.bell.taken.length+
                 t("     DASHES ","     冲刺 ")+s.bell.dashes+t("     GRAPPLES ","     牵引 ")+s.bell.grapples;
         if(s.other instanceof Breakline b)return t("GATES ","计时门 ")+b.gates+"/"+b.gateCount()+

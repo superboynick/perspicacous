@@ -2,7 +2,7 @@
 
 《终钟》是一款第一人称迷宫竞速游戏。新的单人试玩关「锁魂井」从高台空手开场。另有三个世界、18 张原版地图和迷宫工坊。
 
-**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[课堂源码包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)　·　[首关设计](docs/WELL.md)　·　[操作说明 / Controls](docs/PLAY.txt)
+**[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[课堂源码包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)　·　[首关实机录像](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4)　·　[首关设计](docs/WELL.md)　·　[操作说明 / Controls](docs/PLAY.txt)
 
 ![锁魂井实机，左侧月刃、右侧手枪，正下方是第一名守卫](docs/images/well.png)
 
@@ -15,6 +15,8 @@
 | 手枪 | 开火，空枪近身砸击 | 投枪缴械 |
 
 **破三枚青印，穿过铁闸冲进金色钟门。** 按住 **Tab** 看图，按 **R** 重来。标题页按 **1**，用 **Q / E** 切换六种打法，再按 **V** 看示范。想练出拳接刀，选「出拳夺刀」，在侧坡前按 **B** 接手。按 **Tab** 可从标题页进入原版关卡。
+
+结算页右下角按数字或点击动作，可以从命中前 0.75 秒开始半速回看。回放中按 **B** 接手练习，**Esc** 退出。**T** 看整局。
 
 Extract the entire Windows ZIP and launch `CUTLINE.exe`. The unsigned build includes Java. Press **Enter** for The Well, then run straight to stomp the first guard. A captured pistol keeps its remaining rounds. **LMB** punches, slashes or fires. **RMB** kicks or grapples while unarmed and throws your current weapon when armed. Break the three cyan seals and reach the gold bell. Press **Tab** on the title screen to access the original courses.
 

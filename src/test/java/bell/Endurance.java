@@ -1,5 +1,6 @@
 package bell;
 
+import bell.game.ArmoryChecks;
 import bell.game.Commands;
 import bell.game.Run;
 import com.badlogic.gdx.Gdx;
@@ -21,6 +22,7 @@ import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +38,9 @@ import static org.lwjgl.glfw.GLFW.*;
  * --varied rotates graphics presets, camera and HUD options, then exercises
  * the replay, split sheet, practice controls and a focus change after each run.
  *
+ * --well exercises the six routes of The Well only, including replay
+ * selection, weapon hand-offs, real personal best saves and retries.
+ *
  * Draw timings include glFinish but exclude rate limiting and level preparation.
  * Memory columns are snapshots, with cumulative JVM garbage collection counters.
  * Resource counts cover libGDX-managed objects. VRAM usage is not sampled.
@@ -44,12 +49,13 @@ public final class Endurance extends Cutline {
     private static final class Settings {
         long duration;
         int fps=8;
-        boolean quick,varied;
+        boolean quick,varied,well;
         Path csv,stop;
 
         Settings(String[] args) {
             for(int i=0;i<args.length;i++) {
                 String key=args[i];
+                if(key.equals("--well")) { well=varied=true; continue; }
                 if(key.equals("--quick")) { quick=true; continue; }
                 if(key.equals("--varied")) { varied=true; continue; }
                 if(++i==args.length) throw new IllegalArgumentException("Missing value for "+key);
@@ -105,10 +111,15 @@ public final class Endurance extends Cutline {
     private boolean finished;
     private double simulated;
     private Resources initial;
+    private Tape fastest;
+    private WellRoute route;
+
+    private int lapSize(){return settings.well?WellRoute.COUNT:Catalog.TOTAL;}
 
     private Endurance(Path profile,Settings settings,PrintWriter log) {
         super(profile,new Options(),true);
         this.settings=settings;
+        if(settings.well)world=Session.DEPTHS;
         this.log=log;
         options.quality=0;
         options.fullscreen=options.vsync=false;
@@ -221,6 +232,33 @@ public final class Endurance extends Cutline {
             throw new AssertionError("Review key "+code+" on "+page+", GL "+glError);
     }
 
+    /** The current run may be slower than the saved best or a different guide.
+     * A moment on its result page must lead back into this run only. */
+    private void reviewHit(){
+        Session actual=game;
+        int count=replayHits();
+        if(count==0)throw new AssertionError("Missing combat summary");
+        int index=(lap+route.ordinal())%count;
+        for(int i=0;i<count;i++){
+            float centre=885+610f*(i+.5f)/count;
+            if(menu.hit(centre,786)!=REPLAY_HIT+i || hitKey(i)==options.keys.menuRetry())
+                throw new AssertionError("Missing replay control "+i);
+        }
+        var hit=actual.bell.chainMoves.recent(index);
+        key(hitKey(index),Page.REPLAY);
+        if(!viewer.valid() || viewer.paused() || viewer.guide || viewer.rate()!=.5f
+                || viewer.recording().ticks()!=actual.bell.ticks
+                || Math.abs(viewer.time()-Math.max(0,hit.time()-.75))>.009)
+            throw new AssertionError("Incorrect moment "+hit);
+        key(Input.Keys.B,Page.PRACTICE);
+        if(!waitingForPractice() || Math.abs(practiceStart()-viewer.time())>.009)
+            throw new AssertionError("Wrong practice from hit "+index);
+        key(Input.Keys.ESCAPE,Page.REPLAY);
+        key(Input.Keys.ESCAPE,Page.RESULTS);
+        if(game!=actual || replayHits()!=count)throw new AssertionError("Hit review changed the result");
+        verifyBest();
+    }
+
     private void review(){
         Session actual=game;
         int key=actual.key();
@@ -228,6 +266,8 @@ public final class Endurance extends Cutline {
         selectCampaign(world);
         key(Input.Keys.V,Page.REPLAY);
         if(viewer.session().key()!=key)throw new AssertionError("Wrong recording");
+        if(settings.well && viewer.recording()!=GuideRuns.get(world,course,route))
+            throw new AssertionError("Wrong guide for "+route);
         key(Input.Keys.END,Page.REPLAY);
         key(Input.Keys.TAB,Page.REPLAY);
         if(!viewer.valid() || !viewer.session().ended())throw new AssertionError("Broken guide");
@@ -265,27 +305,60 @@ public final class Endurance extends Cutline {
             throw new AssertionError("Playback mutated the active attempt");
     }
 
+    private void playWell(){
+        Tape guide=GuideRuns.get(world,course,route);
+        if(guide==null)throw new AssertionError("Missing guide for "+route);
+        DepthPilot.drive(game,route,c->{
+            advance(game.tickCost()/(double)Run.HZ,c);
+            ArmoryChecks.conserved(game.bell);
+            if(game.bell.hitsTaken!=0)throw new AssertionError("Lost health on "+route);
+            visit(game);
+        });
+        if(game.state()!=Run.State.CLEARED || game.bell.ticks!=guide.ticks())
+            throw new AssertionError("Pilot drift on "+route);
+        if(fastest==null || guide.duration()<fastest.duration())fastest=guide;
+        verifyBest();
+    }
+
+    private void verifyBest(){
+        Tape saved=Tape.load(home,game.key());
+        if(!scores.replaySaved || saved==null || !Arrays.equals(fastest.encoded(),saved.encoded()))
+            throw new AssertionError("Wrong personal best after "+route);
+    }
+
     private void runCourse(){
-        options.zh=(lap+course)%2==0;
+        if(settings.well)route=WellRoute.STEEL.next(completed%WellRoute.COUNT);
+        int variant=settings.well?route.ordinal():course;
+        options.zh=(lap+variant)%2==0;
         if(settings.varied) {
-            options.quality=(lap+world+course)%3;
-            options.fov=switch((lap+course)%3){case 0 -> 55;case 1 -> 71;default -> 95;};
-            options.motion=switch((lap+world)%3){case 0 -> 0;case 1 -> 65;default -> 100;};
+            options.quality=(lap+world+variant)%3;
+            options.fov=switch((lap+variant)%3){case 0 -> 55;case 1 -> 71;default -> 95;};
+            options.motion=switch((lap+world+(settings.well?variant/2:0))%3){case 0 -> 0;case 1 -> 65;default -> 100;};
             options.ghost=(lap+world)%4!=0;
-            options.guide=(lap+course)%3!=0;
+            options.guide=(lap+variant)%3!=0;
         }
         mode=world;
         screen(world==Session.DEPTHS?Page.TITLE_SCREEN:Page.HOME,world==Session.DEPTHS?0:world);
         frame(0);
         selectCampaign(world);
+        if(settings.well){
+            for(int n=0;wellRoute()!=route;n++){
+                if(n>=WellRoute.COUNT)throw new AssertionError("Cannot select "+route);
+                key(Input.Keys.E,Page.COURSES);
+            }
+        }
         frame(0);
         loadTime=launch(false);
         frame(0);
-        DemoRuns.visit(world,course,this::visit);
-        if(game.state()!=Run.State.CLEARED)throw new AssertionError("Pilot did not clear course");
-        finish();
+        if(settings.well)playWell();
+        else {
+            DemoRuns.visit(world,course,this::visit);
+            if(game.state()!=Run.State.CLEARED)throw new AssertionError("Pilot did not clear course");
+            finish();
+        }
         frame(0);
         if(page!=Page.RESULTS||!scores.writable)throw new AssertionError("Missing results or record");
+        if(settings.well)reviewHit();
         retryTime=launch(true);
         if(previous==null||previous.time()<=0)throw new AssertionError("Retry lost previous best");
         Commands input=new Commands();
@@ -296,6 +369,7 @@ public final class Endurance extends Cutline {
         launch(true);
         frame(0);
         if(settings.varied)review();
+        if(settings.well)verifyBest();
     }
 
     private double elapsed(){return (System.nanoTime()-begin)*1e-9;}
@@ -315,7 +389,7 @@ public final class Endurance extends Cutline {
                 pause+=Math.max(0,gc.getCollectionTime());
             }
             log.printf(Locale.ROOT,"%.3f,%d,%s,%d,%s,%.3f,%d,%.3f,%.3f,%.3f,%.3f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",
-                    elapsed(),lap,Catalog.NAMES[world],course+1,changed?"resource_change":status,simulated,
+                    elapsed(),lap,Catalog.NAMES[world]+(settings.well?" "+route:""),course+1,changed?"resource_change":status,simulated,
                     draws,drawSum*1e-6/Math.max(1,draws),drawMax*1e-6,loadTime*1e-6,retryTime*1e-6,
                     ManagementFactory.getMemoryMXBean().getHeapMemoryUsage().getUsed(),direct,
                     BufferUtils.getAllocatedBytesUnsafe(),collections,pause,r.meshes,r.textures,r.shaders,r.targets,
@@ -328,7 +402,7 @@ public final class Endurance extends Cutline {
     private void exit(String reason){
         finished=true;
         System.out.printf(Locale.ROOT,"Endurance %s. Courses cleared %d, full laps %d, elapsed %.2f s.%n",
-                reason,completed,completed/Catalog.TOTAL,elapsed());
+                reason,completed,completed/lapSize(),elapsed());
         Gdx.app.exit();
     }
 
@@ -349,11 +423,15 @@ public final class Endurance extends Cutline {
         finally {Gdx.input=nativeInput;}
         report("clear");
         completed++;
-        if(++course<Catalog.COUNTS[world])return;
-        course=0;
-        if(++world<Catalog.MODES)return;
-        world=0;
-        if(scores.finished()!=Catalog.TOTAL)throw new AssertionError("Missing records");
+        if(settings.well){
+            if(completed%lapSize()!=0)return;
+        }else{
+            if(++course<Catalog.COUNTS[world])return;
+            course=0;
+            if(++world<Catalog.MODES)return;
+            world=0;
+        }
+        if(scores.finished()!=(settings.well?1:Catalog.TOTAL))throw new AssertionError("Missing records");
         if(settings.duration==0){exit("complete");return;}
         System.out.printf(Locale.ROOT,"Lap %d complete after %.2f s. %d courses verified.%n",lap++,elapsed(),completed);
     }
@@ -378,8 +456,12 @@ public final class Endurance extends Cutline {
                 new Lwjgl3Application(test,config);
                 if(!test.finished)throw new IllegalStateException("Unexpected exit");
             } finally {
-                for(int mode=0;mode<Catalog.MODES;mode++)for(int i=0;i<Catalog.COUNTS[mode];i++)
-                    Files.deleteIfExists(home.resolve("times/"+Catalog.recordName(mode*100+i)+".bin"));
+                for(int mode=0;mode<Catalog.MODES;mode++)for(int i=0;i<Catalog.COUNTS[mode];i++){
+                    int key=mode*100+i;
+                    Files.deleteIfExists(home.resolve("times/"+Catalog.recordName(key)+".bin"));
+                    Files.deleteIfExists(Tape.path(home,key));
+                }
+                Files.deleteIfExists(home.resolve("replays"));
                 Files.deleteIfExists(home.resolve("times"));
                 Files.deleteIfExists(home.resolve("settings.properties"));
                 Files.deleteIfExists(home.resolve(ScoreLock.FILE));

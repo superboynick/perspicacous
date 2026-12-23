@@ -87,6 +87,7 @@ tasks.register('verifyEndurance', JavaExec) {
     minHeapSize = '48m'
     maxHeapSize = '256m'
     args '--varied', '--fps', providers.gradleProperty('enduranceFps').orElse('8').get()
+    if (providers.gradleProperty('enduranceWell').isPresent()) args '--well'
     if (providers.gradleProperty('enduranceMinutes').isPresent())
         args '--minutes', providers.gradleProperty('enduranceMinutes').get()
     if (providers.gradleProperty('enduranceCsv').isPresent())
