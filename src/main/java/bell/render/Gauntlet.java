@@ -24,7 +24,7 @@ public final class Gauntlet {
     private final BladeStroke bladeStroke=new BladeStroke();
     private final float[] sleeve=new float[3];
     private float time, stride, run, slide, kick, demon, rush, sway;
-    private int mask, edge, trim, shell, light, core, skin;
+    private int mask, edge, trim, shell, light, core, skin, rounds;
 
     public void draw(InkMesh mesh, float time, float stride, float run, float slide,
                      float kick, float tether, float demon, float swayX, float swayY, float speed,
@@ -47,6 +47,11 @@ public final class Gauntlet {
         skin = mix(0xf5aa75, 0x913127, demon);
 
         Chain chain=attempt.chainMoves;
+        rounds=chain!=null && chain.weapons.pistol()?chain.weapons.hand().ammo():-1;
+        if(rounds==0){
+            light=0x96272b;
+            core=0xfc4d29;
+        }
         if(chain!=null)rush*=motion;
         float swing=0, boot=0, up=0, catchBeat=0;
         if(chain!=null) {
@@ -95,6 +100,13 @@ public final class Gauntlet {
         m.push();
         glow(0);
         float drawBack=motion*(.075f*boot+.045f*swing+.024f*up);
+        if(rounds==0){
+            float age=attempt.ticks-chain.dryAt;
+            float click=motion*max(0,1-age/11)*sin(age*.6f);
+            m.translate(0,-.012f-.004f*click,.008f);
+            m.rotateZ(-5+2.6f*click);
+            m.rotateX(-3+2.2f*click);
+        }
         if(chain!=null){
             m.translate(-.158f*bash,-.129f*catchBeat+.069f*bash,-.23f*bash);
             m.rotateZ(9*catchBeat-19*bash);
@@ -139,7 +151,7 @@ public final class Gauntlet {
         }
 
         m.push();
-        m.translate(0, 0, 3.7f * kick * kick);
+        m.translate(0, 0, 3.7f * (rounds==0?1:kick*kick));
         oct(0, 0, -31.65f, -12.5f, 4.5f, 4, 1.2f, IRON);
         oct(0, 0, -31.3f, -29.2f, 4.8f, 4.45f, 1.4f, shell);
         oct(0, 0, -29.2f, -28.7f, 4.85f, 4.45f, 1.4f, GOLD);
@@ -218,6 +230,21 @@ public final class Gauntlet {
         m.rod(-6, -.27f, -3,-6.11f, -.27f,-3, .4f, .4f, 6, GOLD);
     }
 
+    /** Paired inlays consume the six rounds from the outer cheeks in. */
+    private void magazine(int side){
+        for(int i=0;i<3;i++){
+            float x=2.02f+i*1.02f,y=-2.35f+i*.39f,z=5.09f-x*.625f;
+            boolean live=2*i+(side<0?0:1)<rounds;
+            m.quad(x-.46f,y-.64f,z+.28f,x+.22f,y-.43f,z-.12f,
+                    x+.46f,y+.68f,z-.26f,x-.22f,y+.5f,z+.16f,INK);
+            if(!live)continue;
+            glow(1);
+            m.quad(x-.31f,y-.44f,z+.25f,x+.094f,y-.30f,z+.02f,
+                    x+.31f,y+.49f,z-.13f,x-.094f,y+.36f,z+.14f,rounds<3?SUN:light);
+            glow(0);
+        }
+    }
+
     /** Mirrored porcelain planes around an angular eye and a raised muzzle. */
     private void foxMask() {
         m.push();
@@ -245,6 +272,7 @@ public final class Gauntlet {
             m.quad(.68f,-1.31f,4.05f, 4.98f,.02f,1.24f, 4.28f,-2.91f,1.39f, 1.06f,-4.34f,3.45f, edge);
             m.tri(.64f,-1.09f,4.1f, 4.98f,.29f,1.25f, 1.95f,-2.17f,3.4f, mask);
             m.tri(1.42f,-2.69f,3.7f, 4.84f,-.84f,1.72f, 4.21f,-2.4f,1.72f, shell);
+            if(rounds>=0)magazine(s);
             m.tri(0,1.9f,4.29f, 1.04f,-3.5f,4.09f, 0,-5.32f,4.28f, mask);
             m.tri(0,1.9f,4.29f, .89f,-.89f,3.97f, 1.04f,-3.5f,4.09f, edge);
             m.tri(0,1.9f,4.29f, .23f,4.98f,2.94f, 1.25f,4.06f,2.97f, trim);
@@ -493,10 +521,10 @@ public final class Gauntlet {
     private void fist(int side,boolean knife,float punch,float cutAge,boolean backhand,
                       float step,float bob,float boot,float drop,float toss,float vertical,
                       float catchBeat,float motion) {
-        float drive=.204f*punch+.19f*toss;
+        float drive=.204f*punch+.137f*toss;
         float lead=side<0?1-punch:0;
         float x=(knife?.278f:.252f)+.019f*lead+.014f*step+.036f*rush+.047f*boot+.022f*slide-drive;
-        float y=(knife?-.197f:-.178f)+.008f*bob-.027f*rush-.021f*slide+.122f*punch+.115f*toss;
+        float y=(knife?-.197f:-.178f)+.008f*bob-.027f*rush-.021f*slide+.122f*punch+.059f*toss;
         y+=.007f*vertical-.084f*boot-.033f*drop-.065f*catchBeat+.014f*lead;
         float z=(knife?-.457f:-.395f)-.038f*lead-.31f*punch-.203f*toss+.014f*step;
         x=side*x+.007f*sway;
@@ -505,8 +533,8 @@ public final class Gauntlet {
         if(knife)bladeStroke.place(m,cutAge,backhand,x,y,z,step,sway,vertical,catchBeat,motion);
         else{
             m.translate(x,y,z);
-            m.rotateY(side*(29+12*punch+14*toss)+3*sway);
-            m.rotateX(13+4*step-5*vertical+10*punch+10*catchBeat);
+            m.rotateY(side*(29+12*punch+8*toss)+3*sway);
+            m.rotateX(13+4*step-5*vertical+10*punch+10*catchBeat-9*toss);
             m.rotateZ(side*(19+13*lead+3*step+31*punch+9*toss));
             m.scale(.01f*side,.01f,.01f);
         }

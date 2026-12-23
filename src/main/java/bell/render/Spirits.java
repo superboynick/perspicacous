@@ -30,7 +30,9 @@ final class Spirits {
         for(Maze.Point gate:map.gates) if(map.at(gate.col(),gate.row())=='%') gate(gate);
         portal(map.exit,run.open());
         for(Shade s:run.shades) if(s.alive()) {
-            footprint(s.x,s.y,s.z,s.hunter || s.warden?.69f:.49f);
+            float groundY=s.fallSpeed>0?map.floorAt(s.x,s.z,0,s.y):s.y;
+            float radius=s.hunter || s.warden?.69f:.49f;
+            footprint(s.x,groundY,s.z,radius/(1+.22f*max(0,s.y-groundY)));
             m.push(); m.translate(s.x,0,s.z);
             m.rotateY((float)-toDegrees(s.yaw));
             apparition.draw(m,s,time);

@@ -1327,6 +1327,36 @@ public final class PlayerJourney extends Cutline {
         check(level==1 && circuit.elapsed(game)==elapsed,"Circuit charged for practice");
     }
 
+    private void combatReview(){
+        circuit=null;
+        options.keys.reset();
+        options.keys.bind(KeyLayout.Action.RETRY,NUM_2);
+        options.zh=true;
+        start(Session.DEPTHS,0,false);
+        DepthPilot.drive(game,WellRoute.FISTS,c->super.advance(game.tickCost()/Run.HZ,c));
+        page(Page.RESULTS);
+        elapsed=.18;frame();elapsed=1./60;
+        var best=scores.best(game.key());
+        check(replayHits()==3 && hitKey(1)==NUM_6,"Retry and clip share a binding");
+        saveImage("well-actions");
+        var moves=game.bell.chainMoves;
+        click(1187,790,REPLAY_HIT+1);
+        page(Page.REPLAY);
+        check(viewer.rate()==.5f && Math.abs(viewer.time()-moves.recent(1).time()+.75)<.02,
+                "Wrong throw selected by pointer");
+        key(B);page(Page.PRACTICE);
+        check(waitingForPractice() && activeRun().bell.chainMoves.weapons.blade(),"Took over without the blade");
+        key(ESCAPE);key(ESCAPE);page(Page.RESULTS);
+        key(NUM_6);page(Page.REPLAY);
+        check(viewer.rate()==.5f && viewer.session().bell.chainMoves.weapons.blade(),"Missing keyboard clip");
+        key(ESCAPE);page(Page.RESULTS);
+        key(T);page(Page.REPLAY);
+        check(viewer.time()==0 && viewer.rate()==1,"Hit speed leaked into the entire replay");
+        key(ESCAPE);page(Page.RESULTS);
+        key(NUM_2);page(Page.PLAY);
+        check(game.time()==0 && replayHits()==0 && scores.best(game.key())==best,"Retry lost PB or retained hits");
+    }
+
     @Override public void render() {
         if(complete) return;
         Input nativeInput=Gdx.input;
@@ -1346,6 +1376,7 @@ public final class PlayerJourney extends Cutline {
             inputTimeline();
             concurrentFinishes();
             resultsTraining();
+            combatReview();
             complete=true;
             System.out.printf("Player journey passed at %dx%d in %d frames.%n",
                     Gdx.graphics.getWidth(),Gdx.graphics.getHeight(),frames);
@@ -1372,6 +1403,7 @@ public final class PlayerJourney extends Cutline {
             Files.deleteIfExists(profile.resolve("times"));
             Files.deleteIfExists(Tape.path(profile,103));
             Files.deleteIfExists(Tape.path(profile,200));
+            Files.deleteIfExists(Tape.path(profile,Session.DEPTHS*100));
             Files.deleteIfExists(profile.resolve("replays"));
             Path races=profile.resolve("races");
             if(Files.isDirectory(races)) {

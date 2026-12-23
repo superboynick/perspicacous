@@ -258,7 +258,8 @@ public final class Showreel extends Cutline {
             }else if(page==Page.PLAY){
                 if(!take.valid() || tick!=trial.end || game.state()!=Run.State.CLEARED)
                     throw new AssertionError("Guide failed before the finish");
-                finish();
+                if(mode==DEPTHS)finish(tapes.get(game.key()));
+                else finish();
             }
         }
         display(1f/60f);

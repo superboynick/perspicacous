@@ -115,6 +115,13 @@ public final class ReplayViewer {
         return 0;
     }
 
+    /** Back up by three quarters of a second on the recording's own clock.
+     * Half speed leaves time to take over the approach with B. */
+    public void reviewContact(int tick){
+        rate=1;
+        seek(tape.inputs().timeAt(tick)-.75);
+    }
+
     private void seek(double seconds) {
         selected=null;
         player.seek(max(0,min(tape.duration(),seconds)));

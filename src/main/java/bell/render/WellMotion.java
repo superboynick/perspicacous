@@ -55,7 +55,7 @@ final class WellMotion {
         float heel=cap(chain.spring/.24f);
         float foot=heel*(float)sin((1-heel)*PI*2);
         float turn=0;
-        if(chain.swingAt==chain.hitAt){
+        if(chain.swingHitAt==chain.hitAt){
             turn=switch(chain.swing){
                 case LEFT,BACKHAND -> -1;
                 case RIGHT,SLASH -> 1;

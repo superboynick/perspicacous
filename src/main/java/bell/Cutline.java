@@ -29,7 +29,7 @@ public class Cutline extends ApplicationAdapter {
     public static final int SETTINGS_COUNT=13;
     public static final int KEYBOARD=SETTINGS_COUNT;
     public static final int WATCH=107, MARATHON=108, DEMO=109, TRAIN_LEG=110, TO_TITLE=111;
-    public static final int PREV_ROUTE=112, NEXT_ROUTE=113;
+    public static final int PREV_ROUTE=112, NEXT_ROUTE=113, REPLAY_HIT=114;
     private WellRoute wellRoute=WellRoute.DROP;
     public WellRoute wellRoute(){return wellRoute;}
     public final Options options;
@@ -383,7 +383,14 @@ public class Cutline extends ApplicationAdapter {
     }
 
     public void finish() {
-        lastTape=recorder==null?null:recorder.finish(game);
+        finish(recorder==null?null:recorder.finish(game));
+    }
+
+    /** The desktop recorder and an offline recording both use this results flow. */
+    void finish(Tape recording){
+        if(recording!=null && (recording.key()!=game.key() || recording.duration()!=game.time()
+                || recording.state()!=game.state()))throw new IllegalArgumentException("Mismatched run");
+        lastTape=recording;
         recorder=null;
         RecordBook.Best before=scores.best(game.key());
         record=scores.record(game,lastTape);
@@ -446,6 +453,18 @@ public class Cutline extends ApplicationAdapter {
 
     public boolean canReplay(){return availableTape()!=null;}
 
+    public int replayHits(){
+        return page==Page.RESULTS && mode==Session.DEPTHS && circuit==null && lastTape!=null
+                ?game.bell.chainMoves.recentCount():0;
+    }
+
+    /** Respect a custom retry binding even when it occupies a number key. */
+    public String hitBinding(int index){return KeyLayout.name(hitKey(index));}
+    int hitKey(int index){
+        int number=NUM_1+index;
+        return options.keys.menuRetry()==number?NUM_6:number;
+    }
+
     private void replay(boolean guide){
         Tape tape=guide?GuideRuns.get(mode,level,wellRoute):availableTape();
         if(tape==null) {
@@ -492,6 +511,10 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void watch(Tape tape,boolean guide,boolean shared){
+        watch(tape,guide,shared,0);
+    }
+
+    private void watch(Tape tape,boolean guide,boolean shared,int contact){
         sound.stopEffects();
         replayOrigin=page;
         returnChoice=choice;
@@ -504,6 +527,7 @@ public class Cutline extends ApplicationAdapter {
             case LAST -> game.trace;
         };
         viewer=new ReplayViewer(canvas,tape,source,splitsFor(tape,guide,shared),route);
+        if(contact>0)viewer.reviewContact(contact);
         renderer.seek(viewer.session(),options);
         sound.stage(tape.mode(),tape.index());
         noticeTime=0;
@@ -816,6 +840,7 @@ public class Cutline extends ApplicationAdapter {
         }
         if(pressed(V)&&page==Page.COURSES){replay(true);return;}
         if(pressed(options.keys.menuRetry())&&(page==Page.RESULTS||page==Page.PAUSE||page==Page.CIRCUIT&&circuit!=null)) {retry();return;}
+        for(int i=0;i<replayHits();i++)if(pressed(hitKey(i))){activate(REPLAY_HIT+i);return;}
         if(page==Page.RESULTS && pressed(legKey()) && suggestedLeg()!=null){practiceSuggestion();return;}
         if(page==Page.SETTINGS && pressed(K)){showKeys();return;}
         if(pressed(M)&&page==Page.COURSES && Catalog.COUNTS[mode]>1) {screen(Page.CIRCUIT,0);return;}
@@ -879,6 +904,10 @@ public class Cutline extends ApplicationAdapter {
         if(id==PREV_ROUTE || id==NEXT_ROUTE){
             if(page==Page.COURSES && WellRoute.available(mode,level))
                 wellRoute=wellRoute.next(id==PREV_ROUTE?-1:1);
+            return;
+        }
+        if(id>=REPLAY_HIT && id<REPLAY_HIT+replayHits()){
+            watch(lastTape,false,false,game.bell.chainMoves.recent(id-REPLAY_HIT).tick());
             return;
         }
         if(id==WATCH || id==DEMO) {replay(id==DEMO);return;}

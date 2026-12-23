@@ -9,7 +9,7 @@ import static java.lang.Math.*;
 public final class Chain {
     public enum Finish { PUNCH, KICK, STOMP, CUT, KNIFE, SHOT, HEAD, THROW, BASH, DASH, DEMON }
     public enum Swing { NONE, LEFT, RIGHT, SLASH, BACKHAND, BASH }
-    public record Defeat(int tick, Finish by,float x,float y,float z,float yaw,boolean hunter) {}
+    public record Defeat(int tick,double time,Finish by,float x,float y,float z,float yaw,boolean hunter) {}
     public static final float KICK=.235f;
     private static final double[] BEAT={4,3.5,3,2.5,2,1.75,1.5,1.25,1.25,1.25};
     private final Run run;
@@ -18,18 +18,23 @@ public final class Chain {
     private int triggerUntil=-1,slowTick=-100,handNumber;
     private Weapon tapped;
     private float tapX,tapY,tapZ;
+    private boolean originalTiming;
+    private int activeUntil=-1;
+    private float swingX,swingY,swingZ;
+    public int swingHitAt=-100;
     boolean liftHook;
     int slideUntil=-1,dashThrough=-1;
     public boolean kickTarget;
     public final Armory weapons;
     public final int[] unlocked;
-    public final Defeat[] defeats=new Defeat[4];
+    public final Defeat[] defeats=new Defeat[5];
     public Defeat last;
     public int kicks,stomps,vaults,punches,slashes,bashes,headshots,streak,deflections,dives;
     private int diveUntil=-1,stompTick=-100;
     private Shade stomped;
     public float kick,spring,vault,opened;
     public float shotX,shotY,shotZ;
+    public float muzzleX,muzzleY,muzzleZ;
     public int shotAt=-100,swingAt=-100,hitAt=-100,dryAt=-100;
     public Swing swing=Swing.NONE;
 
@@ -39,6 +44,14 @@ public final class Chain {
         weapons=new Armory(run);
         unlocked=new int[run.maze.locks.size()];
     }
+
+    /** Only playback of pre-window Well recordings uses the one-tick swing. */
+    public void useOriginalTiming(){
+        originalTiming=true;
+        activeUntil=-1;
+    }
+
+    boolean continuousMotion(){return !originalTiming;}
 
     public double tickCost() {
         int age=run.ticks-slowTick;
@@ -60,6 +73,7 @@ public final class Chain {
         firing=input.fire;
         // Resolve the edge against the item held at the start of this tick.
         // A new catch during a throw must not also launch the new item.
+        if(input.grapple)activeUntil=-1;
         throwing=input.grapple && weapons.hurl();
         if(throwing){
             input.grapple=false;
@@ -73,11 +87,12 @@ public final class Chain {
     /** Holding a punch or a dive through a catch is not a trigger pull.
      * A fresh press can still fire on the tick after picking up a pistol. */
     void caught() {
-        triggerUntil=-1;
+        activeUntil=triggerUntil=-1;
         releaseForGun=firing && weapons.loaded();
     }
 
     void trigger(Commands input) {
+        if(run.ticks<=activeUntil)followThrough();
         if(releaseForGun && weapons.loaded())return;
         if(throwing || run.ticks<=diveUntil || p.gun>0 || (!input.fire && (run.ticks>triggerUntil || tapped!=weapons.hand())))return;
         triggerUntil=-1;
@@ -121,6 +136,7 @@ public final class Chain {
             p.gun=.25f;dryAt=run.ticks;run.sound(DRY);return;
         }
         boolean left=(handNumber++&1)==0;
+        activeUntil=-1;
         swingAt=run.ticks;
         if(knife){
             swing=left?Swing.SLASH:Swing.BACKHAND;
@@ -130,21 +146,50 @@ public final class Chain {
             if(bash)bashes++;else punches++;
             p.gun=bash?.226f:.176f;run.sound(bash?BASH:PUNCH);
         }
-        if(victim!=null){
-            boolean drive=p.speed>8 && p.vx*fx+p.vz*fz>6;
-            harm(victim,knife || p.powered()?4:drive || bash?2:1,
-                    knife?Finish.CUT:bash?Finish.BASH:Finish.PUNCH);
-        }else if(hitSeal)run.take(target.id());
+        if(victim!=null)contact(victim,fx,fz);
+        else if(hitSeal)run.take(target.id());
         else if(hitGate) {
             run.breakGate(col,row);
-            p.hit=.11f;hitAt=run.ticks;
+            p.hit=.11f;swingHitAt=hitAt=run.ticks;
         }else if(wall<reach()-.1f){
             run.cue(IMPACT,p.x+(wall-.04f)*fx,p.eyeY()+(wall-.04f)*fy,p.z+(wall-.04f)*fz);
+        }else if(!originalTiming){
+            swingX=fx;swingY=fy;swingZ=fz;
+            activeUntil=run.ticks+(knife?8:6);
         }
     }
 
+    /** Test the outward part of the animation, at the current position.
+     * A reversal, weapon change or first solid contact ends the stroke. */
+    private void followThrough(){
+        float x=p.fx(),y=p.fy(),z=p.fz();
+        if(x*swingX+y*swingY+z*swingZ<.84f){
+            activeUntil=-1;
+            return;
+        }
+        Shade target=closeTarget(x,y,z);
+        if(target!=null)contact(target,x,z);
+    }
+
+    private void contact(Shade target,float fx,float fz){
+        activeUntil=-1;
+        swingHitAt=run.ticks;
+        boolean knife=weapons.blade(),bash=weapons.pistol();
+        boolean drive=p.speed>8 && p.vx*fx+p.vz*fz>6;
+        harm(target,knife || p.powered()?4:drive || bash?2:1,
+                knife?Finish.CUT:bash?Finish.BASH:Finish.PUNCH);
+    }
+
+    public boolean firedInHand(){return weapons.pistol() && shotAt>weapons.pickedAt;}
+
     void muzzle(float fx,float fy,float fz,Aim.Target target) {
         shotAt=run.ticks;
+        // Snapshot the original point of discharge, including buffered aim.
+        // A later flick or hand-off must not drag an old trace across the room.
+        float inv=1/max(.001f,(float)hypot(fx,fz));
+        muzzleX=p.x+.88f*fx-.21f*fz*inv;
+        muzzleY=p.eyeY()+.88f*fy-.135f;
+        muzzleZ=p.z+.88f*fz+.21f*fx*inv;
         if(target==null) {
             float d=run.maze.cast(p.x,p.eyeY(),p.z,fx,fy,fz,57);
             shotX=p.x+d*fx;shotY=p.eyeY()+d*fy;shotZ=p.z+d*fz;
@@ -171,6 +216,14 @@ public final class Chain {
         }
     }
 
+    public int recentCount(){return min(run.kills,defeats.length);}
+
+    /** The newest five contacts in time order, including simultaneous hits. */
+    public Defeat recent(int index){
+        if(index<0 || index>=recentCount())throw new IndexOutOfBoundsException(index);
+        return defeats[(run.kills-recentCount()+index)%defeats.length];
+    }
+
     void harm(Shade s,int amount,Finish method) {
         if(!s.alive())return;
         run.strike(s,amount);
@@ -178,7 +231,7 @@ public final class Chain {
         if(method==Finish.HEAD)headshots++;
         if(s.alive())return;
         streak=last!=null && run.ticks-last.tick()<=280 ? streak+1:1;
-        last=new Defeat(run.ticks,method,s.x,s.eye(),s.z,s.yaw,s.hunter);
+        last=new Defeat(run.ticks,run.time(),method,s.x,s.eye(),s.z,s.yaw,s.hunter);
         defeats[(run.kills-1)%defeats.length]=last;
         if(run.ticks-slowTick>30)slowTick=run.ticks;
         weapons.drop(s);

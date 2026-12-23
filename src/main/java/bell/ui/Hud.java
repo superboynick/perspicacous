@@ -419,7 +419,7 @@ public final class Hud {
         if(gun){
             int ammo=gear.hand().ammo();
             c.text(MONO,Catalog.number(ammo),x-25,y-55,29,ammo==0?RED:WHITE,RIGHT,62);
-            for(int i=0;i<6;i++){
+            for(int i=0;i<Weapon.CAPACITY;i++){
                 int fill=i<ammo?hue:0x464052;
                 c.slash(left+99+12*i,y-63,9,18,2,fill,1);
                 c.slash(left+100+12*i,y-67,7,3,1,fill,1);
@@ -441,19 +441,7 @@ public final class Hud {
         if(b.last==null)return;
         int age=run.ticks-b.last.tick();
         if(age>77)return;
-        String method=switch(b.last.by()){
-            case PUNCH -> t("KNUCKLES","重拳");
-            case BASH -> t("PISTOL WHIP","枪托击倒");
-            case HEAD -> t("MASK BREAK","碎面");
-            case KICK -> t("FLYING KICK","飞踢");
-            case STOMP -> t("STOMP","踩杀");
-            case CUT -> t("SLASH","斩击");
-            case KNIFE -> t("KNIFE THROW","飞刀");
-            case THROW -> t("GUN THROW","掷枪");
-            case DASH -> t("RAM","撞击");
-            case DEMON -> t("FURY","化魔");
-            default -> t("SHOT","枪击");
-        };
+        String method=hitName(b.last.by(),zh);
         float slide=a.options.cameraMotion()*(max(0,1-age/8f)*24+max(0,(age-70)/7f)*70);
         float px=c.right-51+slide,py=c.top+234;
         float w=max(101,c.measure(LABEL,method,25)+44);
@@ -464,6 +452,22 @@ public final class Hud {
             c.slash(px-w-63,py+1,53,42,11,GOLD,1);
             c.text(LABEL,"x"+b.streak,px-w-31,py+22,21,BLACK,MID,43);
         }
+    }
+
+    static String hitName(Chain.Finish finish,boolean zh){
+        return switch(finish){
+            case PUNCH -> zh?"重拳":"PUNCH";
+            case BASH -> zh?"枪柄":"PISTOL WHIP";
+            case HEAD -> zh?"碎面":"MASK BREAK";
+            case KICK -> zh?"飞踢":"FLYING KICK";
+            case STOMP -> zh?"踩杀":"STOMP";
+            case CUT -> zh?"斩击":"SLASH";
+            case KNIFE -> zh?"飞刀":"KNIFE THROW";
+            case THROW -> zh?"掷枪":"GUN THROW";
+            case DASH -> zh?"撞击":"RAM";
+            case DEMON -> zh?"化魔":"FURY";
+            case SHOT -> zh?"枪击":"SHOT";
+        };
     }
 
     private void fullMap() {

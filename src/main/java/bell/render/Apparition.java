@@ -15,7 +15,7 @@ public final class Apparition {
     private InkMesh m;
     private Shade actor;
     final float[] muzzle=new float[3];
-    private float t, charge, attack, stun, hit, gait, phase, tremor;
+    private float t, charge, attack, stun, hit, gait, phase, tremor, fall, plant;
     private int black, dark, ink, rust, red, hot, paper, bone, gold;
 
     public void draw(InkMesh mesh, Shade s, float time) {
@@ -33,6 +33,9 @@ public final class Apparition {
         attack = waking || since < 0 || since > .27f ? 0 : (1 - since / .27f) * (1 - stun);
         phase = s.age * 13.5f;
         gait = clamp((s.age - 1.5f) * 5) * (1 - charge) * (1 - stun) * (1 - attack);
+        fall=clamp(s.fallSpeed*.18f);
+        plant=sin(clamp(s.landing/.16f)*(float)Math.PI);
+        gait*=1-Math.max(fall,plant);
         tremor = hit * sin(t * 67);
         black = lit(BLACK);
         dark = lit(DARK);
@@ -65,7 +68,7 @@ public final class Apparition {
 
     private void hunter(int health) {
         float bounce = 3.3f * sin(phase * 2) * gait + 1.6f * sin(t * 4);
-        float lift = bounce + 7 * charge - 5 * attack;
+        float lift = bounce + 7 * charge - 5 * attack + 4 * fall - 8 * plant;
         // The hunch moves independently from the face so a head shot stays fair.
         m.push();
         m.translate(0,lift,5 * stun + 8 * charge);
@@ -122,6 +125,10 @@ public final class Apparition {
         float knee = -101 + 9 * Math.max(0,stride) + lift * .6f + side * 4 * stance;
         float forward = 25 - 27 * stride - side * 19 * stance;
         float ankle = 42 - 39 * stride + 17 * back - side * 28 * stance;
+        toe+=(side>0?10:21)*fall;
+        knee+=11*fall+3*plant;
+        forward-=13*fall+10*plant;
+        ankle+=14*fall;
         // Plant the forward foot while the other folds under the trailing coat.
         m.rod(9,-60+lift,43, 17,knee,forward, 11,7.25f,5, dark);
         m.rod(17,knee+4,forward, 19,toe,ankle, 8.7f,4.2f,5, black);

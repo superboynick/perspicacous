@@ -127,6 +127,7 @@ public final class Armory {
             // Start every freshly released gun's arc on the next tick.
             if(w.place()==FALLING && w.age==0 && w.pickupAt==run.ticks)continue;
             w.age+=STEP;
+            w.rotate(STEP);
             fly(w);
         }
     }
@@ -189,6 +190,7 @@ public final class Armory {
                 w.y=floor+.24f;
                 w.vx=w.vy=w.vz=0;
                 w.move(GROUND);
+                w.landedAt=run.ticks;
             }else {
                 // Back off an obstructed side wall, then fall vertically.
                 fall(w,-dx*1.32f,min(-.38f,w.vy*.18f),-dz*1.32f);

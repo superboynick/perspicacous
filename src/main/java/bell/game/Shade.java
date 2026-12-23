@@ -8,6 +8,7 @@ public final class Shade {
     public final float spawnX, spawnZ;
     public float x, y, z, yaw, windup, cooldown, sleep, flash, age, stun, alert;
     public float aimX, aimY, aimZ;
+    public float fallSpeed,landing;
     public int health, routeCell = -1;
 
     public Shade(boolean hunter, Maze.Point p) {

@@ -21,6 +21,46 @@ public final class TerrainChecks {
         check(abs(value-expected)<.002f,"Expected "+expected+" got "+value);
     }
 
+    private static void ledge(){
+        for(boolean interrupt:new boolean[]{false,true}){
+            Run run=DepthChecks.room("##########","#S..@W..E#","##########",
+                    "---","##########","#........#","##########");
+            Shade guard=run.shades.get(0);
+            Weapon gun=guard.weapon;
+            Commands c=new Commands();
+            c.slide=true;
+            guard.cooldown=0;
+            for(int t=0;t<60 && gun.ammo()==6;t++)run.step(c);
+            check(gun.ammo()==5,"Guard did not fire once");
+            run.bolts.clear();
+            guard.y=DECK;
+            guard.stun=1;
+            c.clear();
+            for(int i=0;i<16;i++)run.step(c);
+            float seconds=16*Run.STEP;
+            near(guard.y,DECK-.5f*Runner.GRAVITY*seconds*seconds);
+            near(guard.fallSpeed,Runner.GRAVITY*seconds);
+            if(interrupt){
+                run.player.x=guard.x-1.5f;
+                run.chainMoves.harm(guard,4,Chain.Finish.KICK);
+                near(gun.y,guard.y+1.26f);
+                check(gun.place()==Weapon.Place.FALLING,"Disarmed in midair but gun floated");
+                for(int t=0;t<139 && run.chainMoves.weapons.empty();t++){
+                    run.step(c);
+                    ArmoryChecks.conserved(run);
+                }
+                check(run.chainMoves.weapons.hand()==gun && gun.ammo()==5,"Lost falling magazine");
+            }else{
+                for(int i=0;i<45;i++)run.step(c);
+                near(guard.y,0);
+                near(guard.fallSpeed,0);
+                check(guard.landing>0 && guard.stun>0,"Interrupted guard did not touch down");
+                for(int i=0;i<20;i++)run.step(c);
+                near(guard.landing,0);
+            }
+        }
+    }
+
     private static void bridge() {
         Run r=cross();
         Maze m=r.maze;
@@ -130,6 +170,7 @@ public final class TerrainChecks {
 
     public static void verify() {
         bridge();
+        ledge();
         ramps();
         System.out.println("Both bridge decks, one-way drops, ceilings, projectiles and four ramp axes passed.");
     }

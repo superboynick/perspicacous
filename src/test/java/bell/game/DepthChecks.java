@@ -171,6 +171,45 @@ public final class DepthChecks {
         }
     }
 
+    /** These are first-time keyboard inputs with no pilot correction. Test
+     * small changes in aim and a second key arriving after the first. */
+    private static void openings(){
+        for(int yaw:new int[]{-5,0,5})for(int pitch:new int[]{-3,0,3}){
+            for(int choice=-1;choice<=2;choice++){
+                Run r=new Run(Depth.WELL);
+                r.player.look((float)toRadians(yaw),(float)toRadians(pitch));
+                Armory a=r.chainMoves.weapons;
+                Commands c=new Commands();
+                boolean kick=choice==2;
+                c.forward=kick?0:1;
+                c.grapple=kick;
+                for(int t=0;t<Run.HZ && a.empty();t++){
+                    if(t==10 && !kick)c.strafe=choice;
+                    r.step(c);
+                }
+                check(a.catches==1 && r.hitsTaken==0 && r.shots==0,"First catch with drift "+yaw+"/"+pitch);
+                if(choice==-1)check(a.blade(),"Missed left blade");
+                else check(a.pistol() && a.hand().ammo()==(choice==0?5:6),"Wrong opening pistol");
+                check(switch(choice){
+                    case 0 -> r.chainMoves.stomps==1;
+                    case 2 -> r.chainMoves.kicks==1;
+                    default -> r.kills==0;
+                },"Wrong source for first catch");
+            }
+        }
+        for(int delay=32;delay<=60;delay+=4){
+            Run r=new Run(Depth.WELL);
+            Commands c=new Commands();
+            c.forward=1;
+            for(int t=0;t<180 && r.count==0;t++){
+                c.grapple=t==delay;
+                r.step(c);
+            }
+            check(r.grapples==1 && r.count==1 && r.kills==0 && r.hitsTaken==0
+                    && r.chainMoves.weapons.empty(),"Delayed hook missed the seal");
+        }
+    }
+
     private static void tap(boolean hold,int delay) {
         Run r=room("#######","#..S..#","#.....#","#P.@.S#","#....E#","#######");
         equip(r,Weapon.Kind.PISTOL);
@@ -194,6 +233,7 @@ public final class DepthChecks {
         rebound();
         vault();
         weapon();
+        openings();
         ArmoryChecks.verify();
         TerrainChecks.verify();
         for(int delay=1;delay<=10;delay++) {

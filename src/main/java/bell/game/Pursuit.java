@@ -9,6 +9,7 @@ final class Pursuit {
     private final Maze maze;
     private final Runner p;
     private final Navigation chase;
+    private static final float RADIUS=Runner.RADIUS;
 
     Pursuit(Run run) {
         this.run = run;
@@ -36,6 +37,7 @@ final class Pursuit {
             s.stun = max(0, s.stun - dt);
             s.flash = max(0, s.flash - dt);
             s.alert = max(0, s.alert - dt);
+            s.landing=max(0,s.landing-dt);
             float dist = p.dist(s.x, s.z);
             if (run.chainMoves!=null && run.chainMoves.attack(s,dist)) continue;
             if ((p.powered() || p.dash > 0) && dist < (p.powered() ? 3.1f : 1.64f)
@@ -45,10 +47,12 @@ final class Pursuit {
                 run.cue(PARRY, s.x, s.eye(), s.z);
                 continue;
             }
-            if (s.stun > 0) continue;
-            if (s.hunter || run.chainMoves!=null && (s.weapon==null || s.weapon.ammo()==0))
-                hunt(s, dist, dt);
-            else watch(s, dist, dt);
+            if (s.stun<=0) {
+                if (s.hunter || run.chainMoves!=null && (s.weapon==null || s.weapon.ammo()==0))
+                    hunt(s, dist, dt);
+                else watch(s, dist, dt);
+            }
+            if(falls())settle(s,dt);
         }
         for (int i = run.bolts.size() - 1; i >= 0; i--) {
             Shade.Bolt b = run.bolts.get(i);
@@ -69,6 +73,30 @@ final class Pursuit {
             } else if(run.chainMoves!=null && !b.whistled){
                 flyby(b,ox,oy,oz);
             }
+        }
+    }
+
+    private boolean falls(){
+        return maze.terrain!=null && run.chainMoves!=null && run.chainMoves.continuousMotion();
+    }
+
+    /** The same radius follows the ramps and the same gravity carries both
+     * player and guards off ledges. Stun only stops deliberate movement. */
+    private void settle(Shade s,float dt){
+        float floor=maze.floorAt(s.x,s.z,RADIUS,s.y);
+        float gap=s.y-floor;
+        if(gap<=0 || s.fallSpeed==0 && gap<=Terrain.STEP_UP){
+            s.y=floor;
+            s.fallSpeed=0;
+            return;
+        }
+        float distance=(s.fallSpeed+.5f*Runner.GRAVITY*dt)*dt;
+        s.fallSpeed+=Runner.GRAVITY*dt;
+        if(distance<gap)s.y-=distance;
+        else {
+            s.y=floor;
+            if(s.fallSpeed>4)s.landing=.16f;
+            s.fallSpeed=0;
         }
     }
 
@@ -159,7 +187,7 @@ final class Pursuit {
         s.yaw = (float)atan2(dx, -dz);
         if (clear(s.x+dx*v,s.z,s.y))s.x+=dx*v;
         if (clear(s.x,s.z+dz*v,s.y))s.z+=dz*v;
-        if(maze.terrain!=null)s.y=maze.floorAt(s.x,s.z,.36f,s.y);
+        if(maze.terrain!=null && !falls())s.y=maze.floorAt(s.x,s.z,RADIUS,s.y);
         if (maze.hunters.size() > 1) separate(s, startX, startZ, distanceLimit);
     }
 
@@ -185,7 +213,7 @@ final class Pursuit {
             float x = startX + vx * k, z = startZ + vz * k;
             if (clear(x,z,s.y) && p.dist(x, z) >= p.dist(s.x, s.z)) {
                 s.x = x; s.z = z;
-                if(maze.terrain!=null)s.y=maze.floorAt(s.x,s.z,.36f,s.y);
+                if(maze.terrain!=null && !falls())s.y=maze.floorAt(s.x,s.z,RADIUS,s.y);
             }
         }
     }
@@ -197,14 +225,14 @@ final class Pursuit {
             float f=i/(float)slices;
             float x=s.x+f*(tx-s.x),z=s.z+f*(tz-s.z);
             if(!clear(x,z,y))return false;
-            if(maze.terrain!=null)y=maze.floorAt(x,z,.36f,y);
+            if(maze.terrain!=null)y=maze.floorAt(x,z,RADIUS,y);
         }
         return true;
     }
 
     private boolean clear(float x,float z,float y) {
-        if(maze.terrain==null)return maze.floorAt(x,z,.36f)<.1f && !maze.lowRoof(x,z,.36f);
-        return maze.floorAt(x,z,.36f,y)<=y+Terrain.STEP_UP && !maze.lowRoof(x,z,.36f)
-                && maze.terrain.roof(x,z,.36f,y)>=y+1.9f;
+        if(maze.terrain==null)return maze.floorAt(x,z,RADIUS)<.1f && !maze.lowRoof(x,z,RADIUS);
+        return maze.floorAt(x,z,RADIUS,y)<=y+Terrain.STEP_UP && !maze.lowRoof(x,z,RADIUS)
+                && maze.terrain.roof(x,z,RADIUS,y)>=y+1.9f;
     }
 }
