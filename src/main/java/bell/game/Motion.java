@@ -35,7 +35,10 @@ final class Motion {
         if (input.jump) p.jumpBuffer = .12f;
 
         boolean slideTap=input.slide && !p.lastSlide;
-        if(prison && slideTap)run.chainMoves.slideUntil=run.ticks+10;
+        // A held slide request can survive the drop from the starting ledge.
+        // Consume it once. Holding it after a slide must not start a second one.
+        if(prison && (slideTap || input.slide && !p.grounded && run.chainMoves.slideUntil>=0))
+            run.chainMoves.slideUntil=run.ticks+10;
         if ((prison?run.ticks<=run.chainMoves.slideUntil:slideTap) && p.grounded && p.slideCooldown <= 0 && p.dash <= 0) {
             if(prison)run.chainMoves.slideUntil=-1;
             p.slide = .44f;
@@ -60,6 +63,7 @@ final class Motion {
         if (input.dash && p.dashCooldown <= 0) {
             p.slide = p.pull = 0;
             p.dash = .176f;
+            if(prison)run.chainMoves.dashThrough=run.ticks+29;
             p.dashPeriod = p.powered() ? .35f : run.chainMoves==null ? 1.03f : .78f;
             p.dashCooldown = p.dashPeriod;
             p.vx = (norm > 0 ? dx : s) * 29f;
@@ -216,7 +220,11 @@ final class Motion {
         if (abs(amount) < 1e-7f) return;
         float x = p.x + (xAxis ? amount : 0);
         float z = p.z + (xAxis ? 0 : amount);
-        if (p.powered() || p.dash > 0)
+        // The final braking steps still splinter boards at high speed. This
+        // gives no extra movement, enemy damage or invulnerability.
+        boolean carry=run.chainMoves!=null && run.ticks<=run.chainMoves.dashThrough
+                && abs(amount)>14.5f*Run.STEP;
+        if (p.powered() || p.dash > 0 || carry)
             run.breakGate(tile(x + (xAxis ? copySign(RADIUS, amount) : 0)),
                     tile(z + (xAxis ? 0 : copySign(RADIUS, amount))));
         if (clear(x, z)) {

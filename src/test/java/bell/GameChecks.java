@@ -332,6 +332,7 @@ public final class GameChecks {
         }
         BellChecks.verify();
         DepthChecks.verify();
+        DepthPilot.verify();
         TempleHintChecks.run();
         WhiteoutChecks.verify();
         BreaklineChecks.run();

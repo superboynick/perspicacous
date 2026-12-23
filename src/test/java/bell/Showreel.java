@@ -85,14 +85,27 @@ public final class Showreel extends Cutline {
             trial=null;
             totalFrames=4080;
         }else{
-            if(!course.matches("[1-3]-[1-6]"))
-                throw new IllegalArgumentException("Use world-course, for example 2-5");
-            int m=course.charAt(0)-'1',i=course.charAt(2)-'1';
-            Tape guide=GuideRuns.get(m,i);
+            Tape guide;
+            if(course.startsWith("well-")){
+                String name=course.substring("well-".length()).toUpperCase(java.util.Locale.ROOT);
+                guide=DepthPilot.record(DepthPilot.Route.valueOf(name));
+            }else{
+                if(!course.matches("[1-3]-[1-6]|4-1"))
+                    throw new IllegalArgumentException("Use world-course or well-route, e.g. 2-5 or well-fists");
+                guide=GuideRuns.get(course.charAt(0)-'1',course.charAt(2)-'1');
+            }
             if(guide==null)throw new IllegalArgumentException("Unavailable demonstration "+course);
             tapes.put(guide.key(),guide);
-            trial=shot(m,i,0,guide.ticks());
-            totalFrames=READY_FRAMES+(guide.ticks()+1)/2+RESULT_FRAMES;
+            trial=shot(guide.mode(),guide.index(),0,guide.ticks());
+            int frames=(guide.ticks()+1)/2;
+            if(guide.mode()==DEPTHS){
+                // Include the same variable-duration impact ticks as the live game.
+                Tape.Player timer=guide.player();
+                frames=0;
+                while(!timer.finished()){timer.watch(1./60,null,null);frames++;}
+                if(!timer.valid())throw new AssertionError("Invalid demonstration "+course);
+            }
+            totalFrames=READY_FRAMES+frames+RESULT_FRAMES;
         }
     }
 
@@ -186,6 +199,10 @@ public final class Showreel extends Cutline {
         eye.beforeTick(game.player);
         if(!take.step())throw new AssertionError("Invalid input tape");
         eye.sample(game.player,0);
+        afterStep(audible);
+    }
+
+    private void afterStep(boolean audible) {
         tick++;
         for(Cue cue:game.events){
             if(audible) {
@@ -225,8 +242,13 @@ public final class Showreel extends Cutline {
         if(frame==0)open(trial);
         if(frame>=READY_FRAMES){
             if(!take.finished()){
-                step(true);
-                if(!take.finished())step(true);
+                if(mode==DEPTHS) {
+                    take.watch(1./60,s->eye.beforeTick(s.player),s->afterStep(true));
+                    eye.sample(game.player,(take.time()-game.time())*Run.HZ);
+                }else{
+                    step(true);
+                    if(!take.finished())step(true);
+                }
             }else if(page==Page.PLAY){
                 if(!take.valid() || tick!=trial.end || game.state()!=Run.State.CLEARED)
                     throw new AssertionError("Guide failed before the finish");

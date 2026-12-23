@@ -90,6 +90,7 @@ public final class Armory {
         hand.move(HAND);
         pickedAt=run.ticks;
         p.gun=0;
+        run.chainMoves.caught();
         catches++;
         run.sound(hand.pistol()?PICK_GUN:PICK_KNIFE);
     }
@@ -129,7 +130,11 @@ public final class Armory {
     /** Test the nearest wall before accepting a character or seal hit. Use
      * the whole segment so a low frame rate cannot skip over a thin surface. */
     private void fly(Weapon w) {
-        float dx=w.vx*STEP,dy=(w.vy-.5f*w.gravity*STEP)*STEP,dz=w.vz*STEP;
+        // Sweep to the exact, rounded end point we will store. A velocity
+        // step on its own can stop a few ulps short of a grid line which
+        // the addition to world coordinates still rounds up to.
+        float x1=w.x+w.vx*STEP,y1=w.y+(w.vy-.5f*w.gravity*STEP)*STEP,z1=w.z+w.vz*STEP;
+        float dx=x1-w.x,dy=y1-w.y,dz=z1-w.z;
         w.vy-=w.gravity*STEP;
         float length=(float)sqrt(dx*dx+dy*dy+dz*dz);
         if(length<.000001f)return;
@@ -166,15 +171,16 @@ public final class Armory {
             fall(w,-dx*2.2f,2,-dz*2.2f);
             return;
         }
-        if(wall<=length){
+        if(wall<=length+.00001f){
             float contact=max(0,wall-.024f);
             w.x+=dx*contact;w.y+=dy*contact;w.z+=dz*contact;
-            float floor=map.floorAt(w.x,w.z,0,w.y);
             if(w.place()==THROWN){
                 float x=w.x+dx*.055f,z=w.z+dz*.055f;
                 if(map.at(x,z)=='%')run.breakGate(tile(x),tile(z));
                 run.cue(IMPACT,w.x,w.y,w.z);
             }
+            // The impact may have destroyed the surface we just hit.
+            float floor=map.floorAt(w.x,w.z,0,w.y);
             if(w.y-floor<=.065f && dy<=0){
                 w.y=floor+.24f;
                 w.vx=w.vy=w.vz=0;
@@ -184,8 +190,16 @@ public final class Armory {
                 fall(w,-dx*1.32f,min(-.38f,w.vy*.18f),-dz*1.32f);
             }
         }else {
-            w.x+=dx*length; w.y+=dy*length; w.z+=dz*length;
+            w.x=x1;w.y=y1;w.z=z1;
             if(w.y>8.82f)fall(w,.32f*w.vx,-2,.32f*w.vz);
+        }
+    }
+
+    /** Also release items at rest if a different attack breaks their support. */
+    void lostSupport(int col,int row){
+        for(Weapon w:items){
+            if(w.place()==GROUND && tile(w.x)==col && tile(w.z)==row
+                    && w.y>map.floorAt(w.x,w.z,0,w.y)+.25f)fall(w,0,0,0);
         }
     }
 

@@ -72,7 +72,7 @@ public final class Gauntlet {
             if(chain.swing!=Chain.Swing.LEFT && chain.swing!=Chain.Swing.RIGHT)punch=0;
             // Keep the contact pose for a few ticks when a punch frees a
             // weapon. A follow-up shot or throw takes priority immediately.
-            boolean striking=punch>0 && age<8 && chain.swingAt==chain.weapons.pickedAt
+            boolean striking=punch>0 && age<8 && chain.swingAt<=chain.weapons.pickedAt
                     && chain.shotAt<chain.swingAt && chain.weapons.thrownAt<chain.swingAt;
             if(!chain.weapons.pistol() || striking){
                 boolean knife=chain.weapons.blade() && !striking;

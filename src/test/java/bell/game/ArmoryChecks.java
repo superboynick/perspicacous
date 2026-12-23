@@ -121,6 +121,13 @@ public final class ArmoryChecks {
             require(b.last.by()==(knife?Chain.Finish.CUT:Chain.Finish.PUNCH),"Melee credit");
             require(b.weapons.hand()==(knife?blade:gun),"Unwanted swap on kill");
             require(gun.ammo()==6 && s.weapon==null,"Interrupted guard spent a round");
+            if(!knife){
+                advance(r,34,c);
+                require(gun.ammo()==6 && r.shots==0,"Held punch fired the catch");
+                c.clear();advance(r,1,c);
+                c.fire=true;advance(r,1,c);
+                require(gun.ammo()==5 && r.shots==1,"Fresh trigger press delayed after catch");
+            }
         }
         Run drive=lane("#S.@.W.E#");
         Commands c=new Commands();
@@ -129,6 +136,23 @@ public final class ArmoryChecks {
         c.fire=true;
         advance(drive,1,c);
         require(drive.kills==1 && drive.chainMoves.punches==1,"Running punch");
+    }
+
+    private static void dive(){
+        Run r=new Run(Depth.WELL);
+        Armory a=r.chainMoves.weapons;
+        Commands c=new Commands();
+        c.forward=1;
+        for(int i=1;i<=136;i++){
+            c.jump=i==62;
+            c.fire=i>83;
+            advance(r,1,c);
+        }
+        require(r.chainMoves.dives==1 && r.chainMoves.stomps==1 && r.kills==1,"No dive finish");
+        require(r.shots==0 && a.loaded() && a.hand().ammo()==5,"Dive burned the new magazine");
+        c.fire=false;advance(r,1,c);
+        c.fire=true;advance(r,1,c);
+        require(r.shots==1 && a.hand().ammo()==4,"Dive release blocked the next shot");
     }
 
     private static void disarm() {
@@ -152,11 +176,58 @@ public final class ArmoryChecks {
         require(a.enemyShots==1 && first.available() && loot.available(),"Disarmed guard fired");
     }
 
+    private static void brokenSupport(){
+        for(boolean resting:new boolean[]{false,true}){
+            Run r=lane("#SK.@.%..E#");
+            Weapon k=DepthChecks.equip(r,KNIFE);
+            Commands c=new Commands();
+            if(resting){
+                require(r.chainMoves.weapons.hurl(),"Cannot release blade");
+                k.x=Maze.center(6);
+                k.y=Maze.top('%')+.24f;
+                k.z=Maze.center(1);
+                k.move(Weapon.Place.GROUND);
+                r.breakGate(6,1);
+                c.fire=true;
+            }else{
+                r.player.y=1.4f;
+                r.player.grounded=false;
+                c.grapple=true;
+            }
+            advance(r,148,c);
+            require(r.maze.at(6,1)=='.',"Knife failed to break the top of the barricade");
+            require(k.place()==GROUND && abs(k.y-.24f)<.003f,"Knife suspended after a broken support "+resting);
+        }
+    }
+
+    /** A sub-tick endpoint can round up to exactly 40f while the DDA
+     * intersection is still a fraction of a micrometre beyond the step. */
+    private static void faceRounding(){
+        for(boolean xAxis:new boolean[]{true,false}){
+            Run r=DepthChecks.room("###########","#SP.@....E#","#.........#","#.........#",
+                    "#.........#","#.........#","#.........#","#.........#","#.........#","#.........#","###########");
+            Weapon w=DepthChecks.equip(r,PISTOL);
+            Armory a=r.chainMoves.weapons;
+            require(a.hurl(),"Cannot throw");
+            w.x=xAxis?39.75f:18;
+            w.z=xAxis?18:39.75f;
+            w.vx=xAxis?29.99987f:0;
+            w.vz=xAxis?0:29.99987f;
+            w.vy=0;
+            for(int i=0;i<126;i++)a.step();
+            require(w.place()==GROUND && abs(w.y-.24f)<.003f && w.x<40 && w.z<40,
+                    "Weapon climbed wall at "+w.x+", "+w.z+" height "+w.y);
+        }
+    }
+
     public static void verify() {
         pistol();
         knife();
         unarmedAndMelee();
         disarm();
+        dive();
+        brokenSupport();
+        faceRounding();
         System.out.println("Gun ownership, remaining rounds, dry throws, returning to a knife, disarm and melee passed.");
     }
 

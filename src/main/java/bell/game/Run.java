@@ -172,7 +172,9 @@ public final class Run {
     }
 
     public void breakGate(int col, int row) {
-        if (maze.breakGate(col, row)) cue(BREAK, center(col), maze.deck(col,row)+1.4f, center(row));
+        if (!maze.breakGate(col,row)) return;
+        if (chainMoves!=null) chainMoves.weapons.lostSupport(col,row);
+        cue(BREAK, center(col), maze.deck(col,row)+1.4f, center(row));
     }
 
     void shoot(float fx, float fy, float fz) {
