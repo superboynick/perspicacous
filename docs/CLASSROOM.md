@@ -1,6 +1,6 @@
 # CUTLINE 的 Java 课堂导览
 
-如果学校电脑已经安装 JDK 17 或 21，可以把[离线 Java 课堂包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)带到课堂。解压后在包内打开终端。Windows 用 `.\Lab.cmd maze`，macOS 或 Linux 用 `sh lab.sh maze`。终端会把同一张地图的两条路径画在一起。把 `maze` 换成 `test` 可检查 18 关，省略它会编译并启动游戏。
+如果学校电脑已经安装 JDK 17 或 21，可以把[离线 Java 课堂包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)带到课堂。解压后在包内打开终端。Windows 用 `.\Lab.cmd maze`，macOS 或 Linux 用 `sh lab.sh maze`。终端会把同一张地图的两条路径画在一起。把 `maze` 换成 `test` 可检查锁魂井和原有的 18 关，省略它会编译并启动游戏。
 
 想画自己的关卡，运行 `.\Lab.cmd workshop`，再按 `1`。按 [工坊实验](WORKSHOP-LAB.md) 改一格墙，记下两条路线的步数。运行 `.\Lab.cmd paths` 对照程序算出的结果。这个命令还会比较开火时加不加钩索的区别，两次都开了两枪，哪一次能在第 23 步拿到封印？在 macOS 或 Linux 上把 `.\Lab.cmd` 换成 `sh lab.sh`。
 
@@ -22,6 +22,19 @@
 ######.*********.####.........#    ######.+...g.....####.........#
 ```
 
+## 实验 · 接到的是同一把手枪吗
+
+在[锁魂井](WELL.md)保持初始朝向，先预测每次接枪的剩余弹数。看枪尾两侧的亮纹，一道代表一发。按 **R** 重来，换另一种开局。
+
+| 做法 | 守卫已开火 | 接到手时 | 玩家再开一枪后 |
+| --- | ---: | ---: | ---: |
+| 开场直接按右键飞踢 | 0 发 | 6 发 | 5 发 |
+| 直按 W 落到守卫身上 | 1 发 | 5 发 | 4 发 |
+
+在 [Weapon.java](../src/main/java/bell/game/Weapon.java) 找到 `ammo` 和 `fire()`。守卫和玩家开枪都要调用这个方法。在 [Armory.java](../src/main/java/bell/game/Armory.java) 依次读 `drop`、`collect`、`hurl`，跟踪同一个对象如何从守卫手里掉下来，被玩家接住，再被扔出去。
+
+在 [ArmoryChecks.java](../src/test/java/bell/game/ArmoryChecks.java) 找到 `guardMagazine()`。它先用 `Weapon gun=s.weapon` 记住守卫的手枪，接到后检查 `a.hand()==gun`。Java 的 `==` 在这里比较两个引用是否指向同一个对象。再读 `conserved()`，试着说明为什么所有手枪用掉的弹数之和应该等于守卫和玩家的总开枪次数。运行 `test` 会覆盖守卫打出 0 至 6 发的全部情况。
+
 ## 一帧里发生了什么
 
 1. [Controls.read](../src/main/java/bell/Controls.java) 读键鼠，把左键或 F 记为 [Commands](../src/main/java/bell/game/Commands.java) 的 `fire`。转动视角会改变玩家的朝向。
@@ -29,17 +42,18 @@
 3. 终钟的 [Run.step](../src/main/java/bell/game/Run.java) 更新移动，在开火且冷却结束时调用 `shoot()`。射线打到木障就调用 `breakGate`。同一步稍后调用 `nav.update`，追猎者可以立即走新通道。
 4. `Cutline.drainEvents` 遍历本帧积累的事件，把破障消息传给音效、特效和界面，随后清空列表。`display` 调用 [SceneRenderer.draw](../src/main/java/bell/render/SceneRenderer.java) 画出新场景。
 
-## 同一个操作，三套规则
+## 同一个 E 键在不同关卡中的作用
 
-[Catalog.start](../src/main/java/bell/Catalog.java) 用世界和关卡编号创建一局 [Session](../src/main/java/bell/Session.java)。界面通过它读取玩家、时间、状态和轨迹。试试在三个世界里按同一个 E 键。
+[Catalog.start](../src/main/java/bell/Catalog.java) 用世界和关卡编号创建一局 [Session](../src/main/java/bell/Session.java)。界面通过它读取玩家、时间、状态和轨迹。试试在锁魂井和三个原有世界里按同一个 E 键。
 
 | 世界 | 处理规则的类 | E 键作用 | 过关条件 |
 | --- | --- | --- | --- |
+| 锁魂井 | [Run](../src/main/java/bell/game/Run.java) 和 [Chain](../src/main/java/bell/game/Chain.java) | 满能量时化魔 | 破三枚青印，穿过铁闸抵达钟门 |
 | 终钟 | [Run](../src/main/java/bell/game/Run.java) | 满能量时化魔 | 以任意顺序破除所有封印，进入钟门 |
 | 雪盲 | [Whiteout](../src/main/java/bell/whiteout/Whiteout.java) | 磁吸掉落的装备 | 击落全部无人机，抵达救援门 |
 | 断层 | [Breakline](../src/main/java/bell/breakline/Breakline.java) | 回到上一道计时门 | 按编号依次过门 |
 
-`Session.step` 对终钟直接调用 `Run.step`。雪盲与断层都继承抽象类 [Alternative](../src/main/java/bell/Alternative.java)，共用它的 `advance` 计时和记录轨迹。执行到 `simulate` 时，Java 根据对象的实际类型选择子类实现。这就是多态。
+`Session.step` 对终钟和锁魂井直接调用 `Run.step`。雪盲与断层都继承抽象类 [Alternative](../src/main/java/bell/Alternative.java)，共用它的 `advance` 计时和记录轨迹。执行到 `simulate` 时，Java 根据对象的实际类型选择子类实现。这就是多态。
 
 ## 从地图读出最短路
 
