@@ -140,8 +140,18 @@ func run() error {
 		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13},
 		ErrorLog:  log.New(io.Discard, "", 0),
 	}
+	cutoff, err := publicDeadline(os.Getenv("CUTLINE_PUBLIC_UNTIL"))
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return err
+	}
+	limited := limitConnections(listener, 96)
+	limited.until = cutoff
 	log.Print("CUTLINE relay ready, protocol ", protocol)
-	return srv.ListenAndServeTLS(filepath.Join(*dir, "relay.crt"), filepath.Join(*dir, "relay.key"))
+	return srv.ServeTLS(limited, filepath.Join(*dir, "relay.crt"), filepath.Join(*dir, "relay.key"))
 }
 
 func main() {

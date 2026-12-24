@@ -25,6 +25,7 @@ func TestParseSample(t *testing.T) {
 		{"intSyntax", set(0, "1.0"), false}, {"intOverflow", set(0, "99999999999999999999"), false},
 		{"xLimit", set(4, "256"), false}, {"yLimit", set(5, "-256"), false},
 		{"zLimit", set(6, "256.0"), false}, {"yawLimit", set(7, "10000"), false},
+		{"xyzFloat32", set(4, "255.99999999"), false}, {"yawFloat32", set(7, "9999.99999"), false},
 		{"nan", set(4, "NaN"), false}, {"infinity", set(5, "Infinity"), false}, {"negInf", set(6, "-Inf"), false},
 		{"expOverflow", set(4, "1e309"), false}, {"expBad", set(4, "1e"), false},
 		{"expLimit", set(4, "2.56e2"), false},

@@ -37,7 +37,7 @@ func parseSample(fields []string) (sample, bool) {
 		if !decimal.MatchString(f) {
 			return sample{}, false
 		}
-		v, err := strconv.ParseFloat(f, 64)
+		v, err := strconv.ParseFloat(f, 32)
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || math.Abs(v) >= limits[i] {
 			return sample{}, false
 		}

@@ -345,6 +345,9 @@ public final class GameChecks {
         BreaklineChecks.run();
         bell.net.RoomCodeTest.run();
         bell.net.LinkClockTest.run();
+        bell.net.ClockSkewTest.run();
+        OnlineChecks.checkFinishPrecision();
+        bell.net.TrailGapTest.run();
         bell.net.LiveTrailTest.run();
         bell.net.BoardTest.run();
         bell.net.EchoTest.run();

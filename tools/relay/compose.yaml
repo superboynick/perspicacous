@@ -6,6 +6,7 @@ services:
     environment:
       GOMEMLIMIT: "36MiB"
       GOMAXPROCS: "2"
+      CUTLINE_PUBLIC_UNTIL: "${CUTLINE_PUBLIC_UNTIL:-}"
     read_only: true
     cpus: "0.50"
     cap_drop:

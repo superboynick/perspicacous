@@ -206,8 +206,8 @@ final class Controls {
         lastX=endX;lastY=endY;
     }
 
-    void read(Session session,Options settings,float dt) {
-        Runner p=session.player;
+    /** Keep the mouse current before the launch without queuing any movement. */
+    void lookOnly(Runner p,Options settings,float dt) {
         if (captured) {
             glfwGetCursorPos(handle(),x,y);
             // On a scaled desktop event coordinates may use different units.
@@ -216,6 +216,10 @@ final class Controls {
         }
         p.look((down(LOOK_RIGHT)?dt*2.75f:0)-(down(LOOK_LEFT)?dt*2.75f:0),
                 (down(LOOK_UP)?dt*1.8f:0)-(down(LOOK_DOWN)?dt*1.8f:0));
+    }
+
+    void read(Session session,Options settings,float dt) {
+        lookOnly(session.player,settings,dt);
         boolean left=Gdx.input.isButtonPressed(Input.Buttons.LEFT);
         boolean right=Gdx.input.isButtonPressed(Input.Buttons.RIGHT);
         boolean click=Gdx.input.isButtonJustPressed(Input.Buttons.LEFT);

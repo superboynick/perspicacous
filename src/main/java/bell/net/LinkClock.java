@@ -10,6 +10,12 @@ public final class LinkClock {
     private long offset;
     private int bestRtt = -1;
 
+    public void clear() {
+        count = next = 0;
+        bestRtt = -1;
+        offset = 0;
+    }
+
     public void sample(long sent, long received, long server) {
         if (received < sent) return;
         long rtt = received - sent;

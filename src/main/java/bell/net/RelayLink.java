@@ -19,6 +19,7 @@ public final class RelayLink implements AutoCloseable {
     private final ArrayBlockingQueue<String> output=new ArrayBlockingQueue<>(48);
     private volatile boolean closed, stopping;
     private volatile WebSocket live;
+    private final CompletableFuture<WebSocket> winner=new CompletableFuture<>();
     private volatile long sent;
 
     public RelayLink(RelayAddress addr,String hello){
@@ -31,10 +32,15 @@ public final class RelayLink implements AutoCloseable {
     public Message poll(){return input.poll();}
     public boolean closed(){return closed;}
     public void send(String line){
-        if(!closed && !stopping && !output.offer(line))abort();
+        if(closed || stopping)return;
+        // A stalled uplink needs the newest pose, not a replay of the lost
+        // seconds. Control frames, including the finish acknowledgement, stay ordered.
+        if(output.size()>3 && line.startsWith("S "))output.removeIf(s->s.startsWith("S "));
+        if(!output.offer(line))abort();
     }
     public void abort(){
         closed=true;
+        winner.cancel(false);
         WebSocket s=live;
         if(s!=null)s.abort();
     }
@@ -72,15 +78,18 @@ public final class RelayLink implements AutoCloseable {
                     .sslContext(tls(a.fingerprint)).proxy(HttpClient.Builder.NO_PROXY).build();
             // Race LAN, IPv6 and private-network paths. Only the first authenticated
             // socket sends the greeting, so a dual-stack machine gets just one seat.
-            CompletableFuture<WebSocket> winner=new CompletableFuture<>();
             java.util.concurrent.atomic.AtomicInteger remaining=new java.util.concurrent.atomic.AtomicInteger(a.endpoints.size());
             for(URI uri:a.endpoints){
-                http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(3))
-                    .buildAsync(uri,new Receiver()).whenComplete((s,e)->{
-                        if(s!=null && !winner.complete(s))s.abort();
-                        if(remaining.decrementAndGet()==0 && !winner.isDone())
-                            winner.completeExceptionally(new ConnectException());
-                    });
+                if(winner.isDone())break;
+                try{
+                    http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(3))
+                        .buildAsync(uri,new Receiver()).whenComplete((s,e)->{
+                            if(s!=null && !winner.complete(s))s.abort();
+                            if(remaining.decrementAndGet()==0)winner.completeExceptionally(new ConnectException());
+                        });
+                }catch(RuntimeException invalidRoute){
+                    if(remaining.decrementAndGet()==0)winner.completeExceptionally(invalidRoute);
+                }
             }
             live=winner.orTimeout(5,TimeUnit.SECONDS).join();
             if(closed || stopping)return;
@@ -105,6 +114,7 @@ public final class RelayLink implements AutoCloseable {
         private final StringBuilder frame=new StringBuilder();
         @Override public void onOpen(WebSocket s){ }
         @Override public CompletionStage<?> onText(WebSocket s,CharSequence chars,boolean last){
+            if(live!=s){s.abort();return null;}
             if(frame.length()+chars.length()>384){abort();return null;}
             frame.append(chars);
             if(last){

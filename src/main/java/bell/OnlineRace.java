@@ -1,6 +1,7 @@
 package bell;
 
 import bell.breakline.Breakline;
+import bell.game.Run;
 import bell.game.Runner;
 import bell.game.Trace;
 import bell.net.*;
@@ -24,6 +25,7 @@ public final class OnlineRace implements AutoCloseable {
     private String token="",finishLine="",lastSample="";
     private int attempt=1,resetCount,finished;
     private long connectedAt,start,nextPing,nextSample,expires,disconnected,again,heard;
+    private int frameMillis,lastSentMillis;
     private boolean seated;
     private static final String ALPHABET="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -67,11 +69,13 @@ public final class OnlineRace implements AutoCloseable {
             }else throw new IllegalArgumentException();
             message="";
         }catch(RuntimeException bad){
+            clearInvite();
             note(a.t("Paste the full invitation from your host.","请粘贴房主复制的完整邀请"));
         }
     }
 
     private void connect(){
+        if(token.isEmpty())clock.clear();
         long now=RelayLink.now();
         String hello=token.isEmpty()?address.hello(typed,course):"HELLO port1 BACK "+code+" "+token;
         link=new RelayLink(address,hello);
@@ -149,8 +153,15 @@ public final class OnlineRace implements AutoCloseable {
             case "T" -> {
                 long sent=Long.parseLong(f[1]);
                 if(sent<connectedAt || sent>t)throw new IllegalArgumentException();
+                int previousPing=clock.ping();
                 clock.sample(sent,t,Long.parseLong(f[2]));
                 ping=clock.ping();
+                // Refine only while runners are held at the line. Keep GO fixed
+                // for the last second and the full race, even on a reconnect.
+                if(board!=null && start>t+1250 && ping<previousPing){
+                    long refined=t+board.start()-clock.serverTime(t);
+                    if(refined>t+1000 && Math.abs(refined-start)<=500)start=refined;
+                }
             }
             case "ROOM" -> {
                 if(!seated)throw new IllegalArgumentException();
@@ -161,7 +172,7 @@ public final class OnlineRace implements AutoCloseable {
                     trail.clear();
                     opponentGates=0;
                     attempt=1;
-                    resetCount=finished=0;
+                    resetCount=finished=lastSentMillis=0;
                     finishLine=lastSample="";
                     nextSample=0;
                     message="";
@@ -194,6 +205,8 @@ public final class OnlineRace implements AutoCloseable {
         if(link!=null)link.abort();
         link=null;
         seat=-1;board=null;start=0;
+        ping=-1;
+        if(reason.equals("GONE")||reason.equals("EXPIRED")||reason.equals("FULL"))clearInvite();
         busy=reconnecting=seated=false;
         code=token=finishLine=lastSample="";
         disconnected=0;
@@ -214,22 +227,23 @@ public final class OnlineRace implements AutoCloseable {
         if(now>expires)message="";
         if(link==null)return;
         RelayLink.Message m;
-        while((m=link.poll())!=null){
+        for(int budget=64;budget>0 && (m=link.poll())!=null;budget--){
             if(m.line().startsWith("ERR ")){failed(a,m.line().substring(4));return;}
             try{handle(m);}
             catch(RuntimeException invalid){failed(a,"FORMAT");return;}
         }
+        // A successful BACK may already be queued when a slow frame ends.
+        if(disconnected>0 && now-disconnected>=12000){failed(a,"GONE");return;}
         if(link.closed() || now-heard>(seated?3200:6500)){
             link.abort();
             if(token.isEmpty()){failed(a,"LINK");return;}
             if(disconnected==0){disconnected=now;again=now+230;}
             reconnecting=true;
-            if(now-disconnected>=12000){failed(a,"GONE");return;}
             if(now>=again){again=now+900;connect();}
             return;
         }
         if(seated && now>=nextPing){
-            nextPing=now+(now-connectedAt<2000?230:1100);
+            nextPing=now+(now-connectedAt<2000 || start>now+1250?230:1100);
             link.send("P "+now);
         }
     }
@@ -242,15 +256,34 @@ public final class OnlineRace implements AutoCloseable {
 
     void restart(){attempt=Math.min(9999,attempt+1);resetCount=0;nextSample=0;}
 
+    /** Timestamp the input frame once, before any catch-up steps. */
+    int beginFrame(){
+        frameMillis=elapsed();
+        return frameMillis;
+    }
+
+    /** The player may cross the finish on the first of several fixed steps. */
+    void crossFinish(double unusedTicks){
+        frameMillis=finishMillis(frameMillis,unusedTicks);
+    }
+
+    static int finishMillis(int elapsed,double unusedTicks){
+        return Math.max(1,(int)Math.round(elapsed-unusedTicks*1000/Run.HZ));
+    }
+
     void sample(Breakline run,boolean finish){
+        int ms=frameMillis;
         long t=RelayLink.now();
         if(!playing() || !finish && t<nextSample)return;
-        int ms=elapsed();
         if(ms<0)return;
         if(run.falls+run.resets!=resetCount){
             resetCount=run.falls+run.resets;
             attempt=Math.min(9999,attempt+1);
         }
+        // Millisecond rounding must never put the final gate before the
+        // last non-terminal sample from a fast render loop.
+        ms=Math.max(ms,lastSentMillis);
+        lastSentMillis=ms;
         Runner p=run.player;
         nextSample=t+49;
         lastSample="S "+board.round()+" "+ms+" "+attempt+" "+run.gates+" "+Trace.Sample.poseOf(p)

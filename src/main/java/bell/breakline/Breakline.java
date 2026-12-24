@@ -54,6 +54,7 @@ public final class Breakline extends Alternative {
     @Override public float width() { return course.width; }
     @Override public float depth() { return course.depth; }
     public int gateCount() { return course.legs.size(); }
+    boolean hasPaceCraft() { return !shortcuts; }
     public boolean grinding() { return attached != null && attached.kind == RAIL; }
     public boolean wallRunning() { return attached != null && attached.kind == WALL; }
 
@@ -290,7 +291,7 @@ public final class Breakline extends Alternative {
             int before = gates;
             for (int i = gateCount() - 1; i >= before && gates == before; i--) crossGate(i);
         } else crossGate(gates);
-        boolean behind = lead() < -.35f;
+        boolean behind = hasPaceCraft() && lead() < -.35f;
         if (behind && !wasBehind && paceWarning <= 0) {
             paceWarning = 7;
             sound(HUNT);

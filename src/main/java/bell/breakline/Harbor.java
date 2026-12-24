@@ -103,7 +103,7 @@ final class Harbor {
             lights(m,leg,time,i-run.gates,i+1==course.legs.size(),run.gates==i+1 ? pulse : 0);
             machinery(m,leg,time);
         }
-        paceCraft(m,run,time);
+        if(run.hasPaceCraft())paceCraft(m,run,time);
         port.animate(m,time);
         if (run.grinding() || run.wallRunning()) {
             m.glow(.83f);

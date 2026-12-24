@@ -205,6 +205,9 @@ func (h *hub) receive(p *peer, line string, now int64) string {
 	}
 	switch f[0] {
 	case "D":
+		if elapsed < 0 {
+			return ""
+		}
 		if len(f) != 2 {
 			return "FORMAT"
 		}

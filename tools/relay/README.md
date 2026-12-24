@@ -47,6 +47,8 @@ curl --cacert certs/relay.crt https://127.0.0.1:34403/health
 
 Replace the example endpoints with addresses that reach your relay. You can supply one to five addresses, including bracketed IPv6 addresses. Run as the non-root owner of the directory. The game uses one TLS WebSocket endpoint at `/cutline/v1` on TCP 34403. A guest outside your home network needs a working route to that port. For a public IPv4 address at a router, forward the dedicated game port to that NAS port only for the time you need it. Keep all management services private.
 
+For a short public playtest, set `CUTLINE_PUBLIC_UNTIL` in the Compose `.env` file to an RFC 3339 deadline in UTC. A directly connected public client is disconnected at that time. LAN addresses and private mesh addresses are exempt. A gateway that replaces the incoming source with a private address can hide the original source, so give the router's mapping its own expiry.
+
 Provisioning creates a self-signed relay certificate with the given names and addresses, a host permission and a private key. Clients verify the fingerprint from the invitation and the endpoint name. If an address changes or the certificate expires, provision a fresh directory, replace the host profile and share new invitations. Never commit the contents of `certs`. Stop only this service with `docker compose down`.
 
 ### What the relay verifies
@@ -54,3 +56,29 @@ Provisioning creates a self-signed relay certificate with the given names and ad
 Two independent sessions receive a shared start timestamp. Timing uses monotonic clocks. Reconnects carry a separate seat credential. The server validates course identifiers, round numbers, frame sizes, numeric bounds and the final gate report. It compares the locally timed finish splits. This is a friendly race system. A modified client could misreport a result. No public rankings are updated.
 
 The server keeps room data in memory. It exposes no player directory or administration API. The use of Gorilla WebSocket is covered by [its license](GORILLA-LICENSE.txt).
+
+## Local two-player check
+
+本机测试用两个模拟玩家跑完每条赛道，检查邀请、倒计时、终点、重连和重赛。客机故意晚出发 375 毫秒，两端必须给出相同的完赛用时和名次。测试另加双向延迟，并让三个客机在途中断线。所有连接都走本机回环地址，测试使用临时凭据和模拟剪贴板。
+
+Run from the repository root with JDK 17 or 21, Go 1.24 or newer and Python 3.10 or newer. The six races run in parallel. Each guest waits 375 ms before moving. The check expects that exact finish gap on both screens even with network delays. The disposable relay listens only on loopback and uses a temporary profile.
+
+Windows PowerShell
+
+```powershell
+.\gradlew.bat testClasses installDist
+go -C tools/relay test ./...
+go -C tools/relay build -o ../../build/relay-check.exe .
+py -3 tools/qa/check_online.py build/relay-check.exe
+```
+
+Linux or macOS
+
+```sh
+./gradlew testClasses installDist
+go -C tools/relay test ./...
+go -C tools/relay build -o ../../build/relay-check .
+python3 tools/qa/check_online.py build/relay-check
+```
+
+The guest link delays each direction by 80–140 ms. It closes three connections after 9.8 seconds and checks that the guests regain their seats. Add `--direct` to the last command to run without these delays and disconnects. No test needs a real invitation, NAS or public port.

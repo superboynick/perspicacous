@@ -310,7 +310,11 @@ public class Cutline extends ApplicationAdapter {
         }
         eyeOffset.sample(run.player,accumulator/run.tickCost());
         drainEvents();
-        if(page==Page.PLAY && run.ended() && online==null)finish();
+        if(page==Page.PLAY && run.ended()){
+            if(online==null)finish();
+            else if(run.other instanceof Breakline && run.state()==Run.State.CLEARED)
+                online.crossFinish(accumulator);
+        }
     }
 
     protected void drainEvents(){
@@ -891,7 +895,8 @@ public class Cutline extends ApplicationAdapter {
         }
         if(page!=Page.PLAY){onlineRun(false);return;}
         if(focused && ignore){controls.blockHeld();captureMouse(true);}
-        int elapsed=online.elapsed();
+        int elapsed=online.beginFrame();
+        if(elapsed<0 && keys)controls.lookOnly(game.player,options,dt);
         if(elapsed<0)return;
         if(keys && controls.tapped(KeyLayout.Action.RETRY)){
             online.restart();
