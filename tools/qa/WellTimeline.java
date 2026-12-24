@@ -1,6 +1,9 @@
 package bell;
 
 import bell.game.*;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
+import java.lang.reflect.Proxy;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -20,7 +23,7 @@ public final class WellTimeline {
     static final double EPS=3e-8;
     static final int ROUTES=WellRoute.COUNT;
     static final int[] LENGTHS=new int[ROUTES];
-    static long started,allFrames,allSteps,trials,allActions,allBranches;
+    static long started,allFrames,allSteps,trials,allActions,allBranches,allClicks;
     static double allSeconds;
     static int sequence,slot;
     static WellRoute route;
@@ -77,6 +80,8 @@ public final class WellTimeline {
     final double rate,gap,extra;
     final double[] due;
     final float[] yaw,pitch;
+    final boolean[] presses;
+    boolean heldFire;
     final Tape tape;
     final Tape.InputTrack controls;
     int actions,frames,oracleStep,focused,simulated;
@@ -100,6 +105,7 @@ public final class WellTimeline {
         extra=focus%3==0?.053:0;
         againAt=focus%2==0?stallAt:max(2,stallAt-1);
         yaw=new float[n+1]; pitch=new float[n+1]; due=new double[n+1];
+        presses=new boolean[n+1];
         Tape.Recorder rec=new Tape.Recorder();
         Session run=DepthPilot.play(0,route,(s,input)->{
             int t=s.bell.ticks+1;
@@ -108,6 +114,8 @@ public final class WellTimeline {
             due[t]=due[t-1]+s.tickCost()/HZ+(t==stallAt?gap:0)+(t==againAt?extra:0);
             check(!input.turn,"unexpected instant turn");
             yaw[t]=s.player.yaw;pitch[t]=s.player.pitch;
+            presses[t]=input.firePressed=input.fire && !heldFire;
+            heldFire=input.fire;
             rec.capture(s,input);
         },s->{
             ArmoryChecks.conserved(s.bell);
@@ -120,6 +128,10 @@ public final class WellTimeline {
         tape=Tape.read(new ByteArrayInputStream(data),run.key());
         check(tape!=null && Arrays.equals(data,tape.encoded()),"recording roundtrip");
         controls=tape.inputs();
+        for(int t=1;t<=n;t++){
+            controls.read(t,command);
+            check(command.firePressed==presses[t],"recorded press at "+t);
+        }
         wallTarget=due[n]/rate;
     }
     void unroll(Session s,int t){
@@ -173,7 +185,90 @@ public final class WellTimeline {
         Session again=p.restart();
         same(oracle.session(),again,true);
         check(again.events.isEmpty(),"retry replayed old cues");
+        clickPair(again,p.restart(),false);
+        clickPair(p.restart(),p.restart(),true);
     }
+
+    /** Two simulated button edges and a final flick in one display poll. A
+     * second simulation receives separate commands at the intended angles.
+     * Both simulations start with the same previous trigger and inventory. */
+    private void clickPair(Session live,Session expected,boolean held){
+        boolean shotFirst=(((sequence/2+route.ordinal())&1)==0)!=held;
+        int left=Input.Buttons.LEFT,right=Input.Buttons.RIGHT;
+        Options options=new Options();
+        options.invert=(focus&2)!=0;
+        options.sensitivity=(sequence*17+route.ordinal()*19)%101;
+        Controls device=new Controls(options.keys);
+        Commands input=device.input;
+        if(held){
+            // A previous trigger sample, immediately followed by a release
+            // and a new press that no intervening tick could have observed.
+            poll(device,live,options,HELD);
+            command.clear();command.fire=true;
+            check(input.fire && !input.firePressed && !input.grapple,"long press");
+            live.step(input);expected.step(command);
+            same(live,expected,true);
+            check(live.events.equals(expected.events),"held cues");
+            device.consumed();
+            if(live.ended())return;
+        }
+        int x0=330+slot, y0=130+sequence, x1=-500-slot, y1=-240-sequence;
+        double endX=73.25,endY=-54.75;
+        Runner a=live.player,b=expected.player;
+        float yaw0=a.yaw,pitch0=a.pitch,sx=options.radiansPerPixel(),sy=options.invert?sx:-sx;
+        device.buttonDown(shotFirst?left:right,x0,y0);
+        device.buttonDown(shotFirst?right:left,x1,y1);
+        device.pointer(a,options,endX,endY,true);
+        float finalYaw=a.yaw,finalPitch=a.pitch;
+        poll(device,live,options,held?PRESSED:CLICKS);
+        for(int j=0;j<2 && !live.ended();j++){
+            boolean fire=(j==0)==shotFirst;
+            boolean down=fire || held && j==1;
+            check(input.fire==down && input.firePressed==fire && input.grapple!=fire,"click order");
+            device.beforeTick(a,input);
+            b.yaw=yaw0;b.pitch=pitch0;
+            b.look((j==0?x0:x1)*sx,(j==0?y0:y1)*sy);
+            check(a.yaw==b.yaw && a.pitch==b.pitch,"aim drift");
+            command.clear();
+            command.fire=down;
+            command.firePressed=fire;
+            command.grapple=!fire;
+            command.heldRight=held;
+            live.events.clear();expected.events.clear();
+            live.step(input);expected.step(command);
+            same(live,expected,true);
+            check(live.events.equals(expected.events),"click cues");
+            device.consumed();
+            check(a.yaw==finalYaw && a.pitch==finalPitch,"click changed view");
+            allClicks++;
+        }
+        poll(device,live,options,RELEASED);
+        check(live.ended() || !input.active() && !input.firePressed,"repeated click");
+    }
+
+    void poll(Controls device,Session live,Options options,Input mouse){
+        Input previous=Gdx.input;
+        try{
+            Gdx.input=mouse;
+            device.read(live,options,1f/hz);
+        }finally{
+            Gdx.input=previous;
+        }
+    }
+
+    // No window, mouse capture, OS events or user settings.
+    static final Input RELEASED=buttons(false,false), HELD=buttons(true,false);
+    static final Input CLICKS=buttons(false,true), PRESSED=buttons(true,true);
+    static Input buttons(boolean down,boolean edges){
+        return (Input)Proxy.newProxyInstance(Input.class.getClassLoader(),new Class<?>[]{Input.class},
+                (proxy,method,args)->switch(method.getName()){
+                    case "isKeyPressed","isKeyJustPressed" -> false;
+                    case "isButtonPressed" -> down && ((int)args[0]==Input.Buttons.LEFT || edges && (int)args[0]==Input.Buttons.RIGHT);
+                    case "isButtonJustPressed" -> edges && ((int)args[0]==Input.Buttons.LEFT || (int)args[0]==Input.Buttons.RIGHT);
+                    default -> throw new AssertionError("Unexpected input method "+method);
+                });
+    }
+
     void race() throws Exception {
         Tape.Player viewer=tape.player(),reference=tape.player();
         long start=System.nanoTime(),last=start,until=start;
@@ -262,8 +357,8 @@ public final class WellTimeline {
             }
         }
         if(trials!=slots)throw new IllegalStateException("Stopped after "+trials+" of "+slots+" moments");
-        System.out.printf("Verified %d moments, %d ticks, %d frames, %d cues, %d branch ticks, %.3fs target, %.3fs elapsed%n",
-                          trials,allSteps,allFrames,allActions,allBranches,allSeconds,elapsed());
+        System.out.printf("Verified %d moments, %d ticks, %d frames, %d cues, %d branch ticks, %d click actions, %.3fs target, %.3fs elapsed%n",
+                          trials,allSteps,allFrames,allActions,allBranches,allClicks,allSeconds,elapsed());
     }
     static int gcd(int a,int b){return b==0?a:gcd(b,a%b);}
 }
