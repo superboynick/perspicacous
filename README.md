@@ -1,5 +1,17 @@
 # CUTLINE · Windows x64
 
+## Breakline 双机竞速 / Online race
+
+两台电脑各自解压并打开 **CUTLINE.exe**。房主电脑需要事先配置自己的中继。加入的一方只需要收到房主复制的邀请。
+
+1. 房主在标题按 **N**，用方向键选赛道，按回车建房。按 **C** 复制完整邀请，私下发给对手。
+2. 对方按 **N**，用 **Ctrl+V** 粘贴邀请，回车加入。双方各按一次回车准备。倒计时期间可以按住 W。
+3. 中间门可以跳过，穿过终点门即完赛。**E** 回到已通过的最高编号门，**R** 从起点重跑，比赛计时继续。赛后双方按回车再来一局，**Esc** 离开房间。
+
+Press **N** on the title screen. On a configured host, pick one of six tracks and press **Enter**. Copy the invitation with **C**. The other runner presses **N**, **Ctrl+V**, **Enter**. Both players press **Enter** to ready up. Only the finish gate is required. Press **E** to recover or **R** to start over with the clock still running.
+
+[中继配置 / Relay setup](https://github.com/superboynick/perspicacous/tree/main/tools/relay)
+
 **[下载试玩版 / Download for Windows](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)** · [实机视频 / Gameplay](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4) · [离线影片对比包 / All films](https://github.com/superboynick/perspicacous/archive/refs/heads/media.zip)
 
 完整解压，双击 **CUTLINE.exe**，按 **回车** 进「锁魂井」。已附带 Java。空手直按 W 能踩守卫接枪。他已打了一发，接到手就剩五发。也可以原地朝他按右键，飞踢赶在他开火前夺到六发。左前方能拿刀，右前方能拿枪。
