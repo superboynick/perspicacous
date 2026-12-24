@@ -148,6 +148,17 @@ public class Cutline extends ApplicationAdapter {
         sound=new Soundtrack(options,!silent);
         sound.menu();
         Gdx.input.setInputProcessor(new InputAdapter() {
+            private boolean inWell(){
+                return focused && page.controlsRunner() && activeRun().mode==Session.DEPTHS;
+            }
+            @Override public boolean touchDown(int x,int y,int pointer,int button){
+                if(inWell() && pointer==0)controls.buttonDown(button,x,y);
+                return false;
+            }
+            @Override public boolean keyDown(int key){
+                if(inWell())controls.keyDown(key);
+                return false;
+            }
             @Override public boolean scrolled(float amountX,float amountY) {
                 if(!page.controlsRunner()) scroll+=(int)signum(amountY);
                 return true;

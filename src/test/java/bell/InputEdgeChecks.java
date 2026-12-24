@@ -148,6 +148,77 @@ public final class InputEdgeChecks {
         check(Math.abs(s.player.yaw-.25f+Math.PI)<1e-6,"Pending shot swallowed quick turn");
     }
 
+    private void weaponTick(boolean shot,float yaw,float pitch){
+        float finalYaw=s.player.yaw,finalPitch=s.player.pitch;
+        controls.beforeTick(s.player,input);
+        check(input.fire==shot && input.firePressed==shot && input.grapple!=shot,"Action order");
+        check(s.player.yaw==yaw && s.player.pitch==pitch,"Wrong click direction");
+        s.step(input);
+        controls.consumed();
+        check(s.player.yaw==finalYaw && s.player.pitch==finalPitch,"Click moved the camera");
+    }
+
+    /** Look, click, flick and click again before the next display poll.
+     * Include a reversal across the yaw seam and a clamped pitch. */
+    private void samePollClicks(){
+        for(int fps:new int[]{30,60,120,144,165,240,360}){
+            for(boolean shootFirst:new boolean[]{true,false}){
+                for(boolean invert:new boolean[]{true,false}){
+                    start(Session.DEPTHS);
+                    options.invert=invert;
+                    controls.pointer(s.player,options,0,0,false);
+                    s.player.yaw=3.08f;
+                    s.player.pitch=invert?-1.44f:1.44f;
+                    float sx=options.radiansPerPixel(),sy=invert?sx:-sx;
+                    float yaw1=(float)((3.08f+500*sx)-2*Math.PI),pitch1=invert?-1.46f:1.46f;
+                    float yaw2=s.player.yawAfter(-120*sx),pitch2=s.player.pitchAfter(60*sy);
+                    float endYaw=s.player.yawAfter(75.25f*sx),endPitch=s.player.pitchAfter(30*sy);
+                    controls.buttonDown(shootFirst?Input.Buttons.LEFT:Input.Buttons.RIGHT,500,-400);
+                    controls.buttonDown(shootFirst?Input.Buttons.RIGHT:Input.Buttons.LEFT,-120,60);
+                    click=secondary=true;
+                    controls.pointer(s.player,options,75.25,30,true);
+                    poll(fps);
+                    check(s.player.yaw==endYaw && s.player.pitch==endPitch,"Lost raw pointer motion");
+                    if(fps>120)poll(fps);
+                    weaponTick(shootFirst,yaw1,pitch1);
+                    if(fps>=120)poll(fps);
+                    weaponTick(!shootFirst,yaw2,pitch2);
+                    check(!input.active() && !input.firePressed,"Repeated mouse action");
+                }
+            }
+        }
+        options.invert=false;
+    }
+
+    private void mixedButtons(){
+        for(boolean mouseFirst:new boolean[]{false,true}){
+            start(Session.DEPTHS);
+            options.keys.bind(PRIMARY,CONTROL_LEFT);
+            pressed.add(CONTROL_RIGHT);
+            secondary=true;
+            if(mouseFirst)controls.buttonDown(Input.Buttons.RIGHT,0,0);
+            controls.keyDown(CONTROL_RIGHT);
+            if(!mouseFirst)controls.buttonDown(Input.Buttons.RIGHT,0,0);
+            poll(240);
+            weaponTick(!mouseFirst,s.player.yaw,s.player.pitch);
+            weaponTick(mouseFirst,s.player.yaw,s.player.pitch);
+            check(!input.active(),"Repeated remapped click");
+        }
+        for(int mode:new int[]{Session.BELL,Session.SNOW,Session.PORT}){
+            start(mode);
+            controls.buttonDown(Input.Buttons.LEFT,120,240);
+            controls.buttonDown(Input.Buttons.RIGHT,360,480);
+            click=secondary=true;poll(240);
+            check(input.fire && input.grapple,Catalog.NAMES[mode]+" changed chord");
+            step();
+        }
+        // A missing event gives no reliable ordering. Keep the original chord.
+        start(Session.DEPTHS);
+        controls.buttonDown(Input.Buttons.LEFT,25,0);
+        click=secondary=true;poll(240);
+        check(input.fire && input.grapple,"Guessed a missing click");
+    }
+
     private void transitions(){
         for(boolean primary:new boolean[]{false,true}){
             start(Session.SNOW);
@@ -181,6 +252,8 @@ public final class InputEdgeChecks {
             checks.weapons();
             checks.aim();
             checks.transitions();
+            checks.samePollClicks();
+            checks.mixedButtons();
         } finally {
             Gdx.input=original;
         }

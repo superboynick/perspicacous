@@ -48,6 +48,7 @@ public final class KeyLayout {
     public KeyLayout(){reset();}
     public static Action action(int index){return ACTIONS[index];}
     public int code(Action a){return keys[a.ordinal()];}
+    boolean matches(Action action,int key){return code(action)==canonical(key);}
     public String label(Action a){return name(code(a));}
     public boolean changed(Action a){return code(a)!=a.initial;}
     public boolean custom(){return custom;}
