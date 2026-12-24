@@ -44,10 +44,10 @@ public final class TapeChecks {
     }
 
     /** Capture the actual commands before the simulation consumes their edges. */
-    private record Input(float forward,float strafe,boolean fire,boolean slide,boolean jump,boolean dash,
+    private record Input(float forward,float strafe,boolean fire,boolean firePressed,boolean slide,boolean jump,boolean dash,
                          boolean grapple,boolean turn,boolean transform,boolean heldJump,boolean heldRight,boolean heldShift) {
         static Input from(Commands c) {
-            return new Input(c.forward,c.strafe,c.fire,c.slide,c.jump,c.dash,c.grapple,c.turn,c.transform,
+            return new Input(c.forward,c.strafe,c.fire,c.firePressed,c.slide,c.jump,c.dash,c.grapple,c.turn,c.transform,
                     c.heldJump,c.heldRight,c.heldShift);
         }
     }
@@ -69,6 +69,7 @@ public final class TapeChecks {
         private Session game;
         private int ticks;
         private double delay;
+        private boolean held;
 
         Attempt(boolean inspect) { expected=inspect?new ArrayList<>():null; }
 
@@ -78,6 +79,10 @@ public final class TapeChecks {
         }
 
         private void before(Commands input) {
+            if(game.mode==Session.DEPTHS){
+                input.firePressed=input.fire && !held;
+                held=input.fire;
+            }
             if(ticks==50 && delay>0) {
                 skip(delay*.25);
                 skip(delay*.75);
@@ -143,7 +148,7 @@ public final class TapeChecks {
             Input neutral=Input.from(sample);
             for(int tick:new int[]{Integer.MIN_VALUE,-1,0,ticks+1,Integer.MAX_VALUE}) {
                 sample.forward=sample.strafe=1;
-                sample.fire=sample.slide=sample.jump=sample.dash=sample.grapple=sample.turn=sample.transform=true;
+                sample.firePressed=sample.fire=sample.slide=sample.jump=sample.dash=sample.grapple=sample.turn=sample.transform=true;
                 sample.heldJump=sample.heldRight=sample.heldShift=true;
                 track.read(tick,sample);
                 check(neutral.equals(Input.from(sample)),"Out-of-range input retained a key");
@@ -326,7 +331,7 @@ public final class TapeChecks {
         player=revised.player();
         player.seek(revised.duration());
         check(!player.valid() && player.session().bell.hitsTaken==0,"Early cut failed to connect");
-        check(ByteBuffer.wrap(record(Session.DEPTHS,0).encoded()).getInt(4)==3,"New run saved old timing");
+        check(ByteBuffer.wrap(record(Session.DEPTHS,0).encoded()).getInt(4)==4,"New run saved old timing");
     }
 
     /** Recorded on 72c9f81. Holding jump from tick 300 missed the first landing.
@@ -368,6 +373,54 @@ public final class TapeChecks {
         replay.seek(revised.duration());
         check(!replay.valid() && ((Breakline)replay.session().other).falls==0,
                 "Updated physics did not protect the early held jump");
+    }
+
+    /** Version 4 spends one formerly unused bit on a fresh trigger press.
+     * The gap marker remains a stand-alone code, including before a click. */
+    private static void wellPresses(Path home) throws IOException {
+        int key=Session.DEPTHS*100;
+        Path path=Tape.path(home,key);
+        Tape take=new Attempt(true).pilot(Session.DEPTHS,0,.123);
+        check(take!=null && take.save(home),"Well press recording");
+        Tape loaded=Tape.load(home,key);
+        check(loaded!=null && Arrays.equals(take.encoded(),loaded.encoded()),"Lost Well press flag");
+        Commands c=new Commands();
+        int presses=0;
+        boolean down=false;
+        for(int i=1;i<=take.ticks();i++){
+            loaded.inputs().read(i,c);
+            check(c.firePressed==(c.fire && !down),"Fresh press at "+i);
+            if(c.firePressed)presses++;
+            down=c.fire;
+        }
+        check(presses>0,"Missing fresh trigger input");
+        Tape.Player replay=loaded.player();
+        replay.seek(loaded.duration());
+        check(replay.valid() && replay.finished(),"Press timing diverged");
+        byte[] data=loaded.encoded();
+        int at=36+16*ByteBuffer.wrap(data).getInt(32);
+        for(int bad:new int[]{2048,2048|2,1024|1,1024|2048,1024|2048|1,4096|1}){
+            byte[] invalid=data.clone();
+            ByteBuffer.wrap(invalid).putShort(at,(short)bad);
+            invalidFile(home,key,seal(invalid));
+        }
+        for(int version=1;version<=3;version++){
+            byte[] old=data.clone();
+            ByteBuffer.wrap(old).putInt(4,version);
+            invalidFile(home,key,seal(old));
+        }
+        // Version 3 used the same six routes before edge-aware input.
+        for(WellRoute route:WellRoute.values()){
+            byte[] old=DepthPilot.record(route).encoded();
+            ByteBuffer.wrap(old).putInt(4,3);
+            Files.write(path,seal(old));
+            Tape prior=Tape.load(home,key);
+            check(prior!=null && Arrays.equals(old,prior.encoded()),"Changed previous "+route);
+            replay=prior.player();
+            replay.seek(prior.duration());
+            check(replay.valid() && replay.finished(),"Previous route failed "+route);
+        }
+        Files.write(path,data);
     }
 
     private static void malformed(Path home) throws IOException {
@@ -438,6 +491,7 @@ public final class TapeChecks {
                 slowMotion(new Attempt(false).pilot(Session.DEPTHS,0,.153));
                 oldHarborJump(home);
                 oldWellSwing(home);
+                wellPresses(home);
                 edgeInputs(home);
                 timeLimit(home);
                 malformed(home);

@@ -73,6 +73,28 @@ public final class DepthChecks {
         check(r.player.yaw==0,"Dash rotated the camera");
     }
 
+    private static void combinedMoves() {
+        for(boolean legacy:new boolean[]{false,true}){
+            for(boolean ready:new boolean[]{false,true}){
+                for(boolean jump:new boolean[]{false,true}){
+                    Run r=room("###########","#S......@E#","###########");
+                    if(legacy)r.chainMoves.useLegacyCombat(false);
+                    r.player.dashCooldown=ready?0:.5f;
+                    Commands c=new Commands();
+                    c.slide=c.dash=true;
+                    c.strafe=1;
+                    c.jump=jump;
+                    r.step(c);
+                    boolean slide=legacy || !ready;
+                    check(r.slides==(slide?1:0) && (r.player.slideCooldown>0)==slide,"Wasted slide");
+                    check(r.dashes==(ready?1:0) && r.player.vx>(ready?27:14),"Lost impulse");
+                    check(r.jumps==(jump?1:0) && (r.player.vy>9)==jump,"Lost launch");
+                    check(r.chainMoves.slideUntil<0,"Replayed cancelled slide");
+                }
+            }
+        }
+    }
+
     private static void landingBuffer() {
         for(boolean hold:new boolean[]{false,true}) {
             String wall="#".repeat(18);
@@ -229,6 +251,7 @@ public final class DepthChecks {
     public static void verify() {
         maps();
         slideAndDash();
+        combinedMoves();
         landingBuffer();
         rebound();
         vault();

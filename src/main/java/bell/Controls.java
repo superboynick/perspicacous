@@ -26,13 +26,41 @@ final class Controls {
     private boolean aimPending;
     private float aimYaw,aimPitch,nextYaw,nextPitch;
     private Runner aimed;
+    private Press first,second;
+
+    /** Desktop events preserve the order of two different actions even
+     * when both buttons were pressed and released between display polls. */
+    private static final class Press {
+        final boolean fire,mouse;
+        final int x,y;
+        float yaw=Float.NaN,pitch;
+        Press(boolean fire,boolean mouse,int x,int y){
+            this.fire=fire;this.mouse=mouse;this.x=x;this.y=y;
+        }
+    }
     final Commands input=new Commands();
 
     Controls(KeyLayout keys){this.keys=keys;}
 
     private long handle() { return ((Lwjgl3Graphics)Gdx.graphics).getWindow().getWindowHandle(); }
 
+    private void press(boolean primary,boolean pointer,int x,int y){
+        if(first==null)first=new Press(primary,pointer,x,y);
+        else if(second==null && primary!=first.fire)second=new Press(primary,pointer,x,y);
+    }
+
+    void buttonDown(int button,int x,int y){
+        if(button==Input.Buttons.LEFT || button==Input.Buttons.RIGHT)
+            press(button==Input.Buttons.LEFT,true,x,y);
+    }
+
+    void keyDown(int code){
+        if(keys.matches(PRIMARY,code))press(true,false,0,0);
+        else if(keys.matches(SECONDARY,code))press(false,false,0,0);
+    }
+
     private void clearPending(){
+        first=second=null;
         input.clear();
         pendingFire=pendingSlide=heldFire=heldSlide=false;
         heldForward=heldStrafe=0;
@@ -126,39 +154,65 @@ final class Controls {
         }
     }
 
-    /** A shot and throw polled together use the weapon's normal priority.
-     * If two polls arrive in order before a single tick, reserve the next
-     * tick for the second action instead of replacing the first one. */
-    private void weapons(Session session,boolean fire,boolean secondary){
-        Runner p=session.player;
+    /** Reserve the next tick for a second distinct action, whether the
+     * two presses arrived in separate polls or together in one event queue. */
+    private void weapons(Session session,boolean fire,boolean secondary,Press press){
+        boolean positioned=press!=null && !Float.isNaN(press.yaw);
+        float yaw=positioned?press.yaw:session.player.yaw;
+        float pitch=positioned?press.pitch:session.player.pitch;
         boolean queued=(session.mode==Session.SNOW || session.mode==Session.DEPTHS) && (secondary && pendingFire && !input.grapple
                 || fire && input.grapple && !pendingFire);
         if(queued){
             if(followUp==FollowUp.NONE){
                 followUp=pendingFire?FollowUp.THROW:FollowUp.FIRE;
-                nextYaw=p.yaw;
-                nextPitch=p.pitch;
+                nextYaw=yaw;
+                nextPitch=pitch;
             }
         } else {
             if(session.mode!=Session.PORT && (fire || secondary) && !pendingFire && !input.grapple){
                 aimPending=true;
-                aimYaw=p.yaw;
-                aimPitch=p.pitch;
+                aimYaw=yaw;
+                aimPitch=pitch;
             }
             pendingFire|=fire;
             input.grapple|=secondary;
         }
         input.fire=pendingFire || heldFire && followUp!=FollowUp.FIRE;
+        input.firePressed=pendingFire;
+    }
+
+    // libGDX supplies integer click positions. Preserve the fractional raw
+    // position at either endpoint, including a click before the first flick.
+    private static float delta(int click,double from,double to){
+        if(click==(int)to)return (float)(to-from);
+        return click==(int)from?0:(float)(click-from);
+    }
+
+    private void aimAtPress(Press press,Runner p,double endX,double endY,float sx,float sy){
+        if(press==null || !press.mouse || press.x==(int)endX && press.y==(int)endY)return;
+        press.yaw=p.yawAfter(delta(press.x,lastX,endX)*sx);
+        press.pitch=p.pitchAfter(delta(press.y,lastY,endY)*sy);
+    }
+
+    void pointer(Runner p,Options settings,double endX,double endY,boolean aligned){
+        if(!refocusing){
+            float sx=settings.radiansPerPixel(),sy=settings.invert?sx:-sx;
+            if(aligned){
+                aimAtPress(first,p,endX,endY,sx,sy);
+                aimAtPress(second,p,endX,endY,sx,sy);
+            }
+            p.look((float)(endX-lastX)*sx,(float)(endY-lastY)*sy);
+        }
+        lastX=endX;lastY=endY;
     }
 
     void read(Session session,Options settings,float dt) {
         Runner p=session.player;
         if (captured) {
             glfwGetCursorPos(handle(),x,y);
-            float dx=(float)(x[0]-lastX),dy=(float)(y[0]-lastY);
-            lastX=x[0];lastY=y[0];
-            float sensitivity=settings.radiansPerPixel();
-            if(!refocusing)p.look(dx*sensitivity,(settings.invert?dy:-dy)*sensitivity);
+            // On a scaled desktop event coordinates may use different units.
+            boolean aligned=first!=null && Gdx.input.getX()==(int)x[0] && Gdx.input.getY()==(int)y[0];
+            pointer(p,settings,x[0],y[0],aligned);
         }
         p.look((down(LOOK_RIGHT)?dt*2.75f:0)-(down(LOOK_LEFT)?dt*2.75f:0),
                 (down(LOOK_UP)?dt*1.8f:0)-(down(LOOK_DOWN)?dt*1.8f:0));
@@ -173,6 +227,7 @@ final class Controls {
             waitForRelease=left;
             waitForRight=right;
             click=secondary=false;
+            first=second=null;
         }
         // A new edge also proves the old menu click ended between frames.
         if(!left||click) waitForRelease=false;
@@ -186,7 +241,14 @@ final class Controls {
         activeLeft=left&&!waitForRelease;
         heldFire=activeLeft||down(PRIMARY);
         heldSlide=down(SLIDE)||down(SLIDE_ALT);
-        weapons(session,fire,secondary);
+        // Require matching polled edges. Missed events, simultaneous
+        // synthetic commands and older courses keep their original priority.
+        if(session.mode==Session.DEPTHS && first!=null && (first.fire?fire:secondary)
+                && (fire && secondary)==(second!=null)){
+            weapons(session,first.fire,!first.fire,first);
+            if(second!=null)weapons(session,second.fire,!second.fire,second);
+        }else weapons(session,fire,secondary,null);
+        first=second=null;
         input.slide=pendingSlide||heldSlide;
         input.jump |= jump;
         input.dash |= dash;
@@ -228,6 +290,7 @@ final class Controls {
         input.grapple=followUp==FollowUp.THROW;
         followUp=FollowUp.NONE;
         input.fire=pendingFire||heldFire;
+        input.firePressed=pendingFire;
         input.slide=heldSlide;
     }
 }

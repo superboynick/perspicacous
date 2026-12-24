@@ -7,6 +7,7 @@ import bell.whiteout.Whiteout;
 import bell.whiteout.WhiteoutPilot;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
+import com.badlogic.gdx.InputEventQueue;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Pixmap;
@@ -28,7 +29,7 @@ import static com.badlogic.gdx.Input.Keys.*;
 public final class PlayerJourney extends Cutline {
     private final Set<Integer> held=new HashSet<>(), pressed=new HashSet<>();
     private int x,y,button=-1,buttonEdge=-1,frames;
-    private boolean captured,complete;
+    private boolean captured,complete,pairedClicks;
     private double elapsed=1.0/60.0;
     private float forward;
     private boolean right;
@@ -49,7 +50,8 @@ public final class PlayerJourney extends Cutline {
                     case "isKeyPressed" -> held.contains((Integer)args[0]);
                     case "isKeyJustPressed" -> pressed.contains((Integer)args[0]);
                     case "isButtonPressed" -> button==(Integer)args[0];
-                    case "isButtonJustPressed" -> buttonEdge==(Integer)args[0];
+                    case "isButtonJustPressed" -> buttonEdge==(Integer)args[0] ||
+                            pairedClicks && ((int)args[0]==Input.Buttons.LEFT || (int)args[0]==Input.Buttons.RIGHT);
                     case "setCursorCatched","setCursorPosition" -> throw new AssertionError("Native pointer request");
                     default -> method.invoke(original,args);
                 });
@@ -82,6 +84,7 @@ public final class PlayerJourney extends Cutline {
         check(Gdx.gl.glGetError()==GL20.GL_NO_ERROR,"OpenGL error");
         pressed.clear();
         buttonEdge=-1;
+        pairedClicks=false;
     }
 
     private void key(int code) {
@@ -108,6 +111,65 @@ public final class PlayerJourney extends Cutline {
 
     private void click(float u,float v,int id) { press(u,v,id);release(); }
 
+    /** Deliver both edges through libGDX before a single render. A replay
+     * takeover gives us a real five-round gun, with no inventory shortcut. */
+    private void wellClicks(){
+        for(boolean shootFirst:new boolean[]{true,false}){
+            var run=activeRun().bell;
+            var items=run.chainMoves.weapons;
+            var gun=items.hand();
+            check(gun!=null && gun.ammo()==5 && waitingForPractice(),"Expected the same five-round catch");
+            int shots=run.shots,throwsMade=items.throwsMade;
+            InputEventQueue events=new InputEventQueue();
+            int a=shootFirst?Input.Buttons.LEFT:Input.Buttons.RIGHT;
+            int b=shootFirst?Input.Buttons.RIGHT:Input.Buttons.LEFT;
+            events.touchDown(x,y,0,a,101);
+            events.touchUp(x,y,0,a,102);
+            events.touchDown(x,y,0,b,103);
+            events.touchUp(x,y,0,b,104);
+            events.drain(Gdx.input.getInputProcessor());
+            pairedClicks=true;
+            for(int i=0;i<6;i++)frame();
+            check(run.shots==shots+(shootFirst?1:0) && gun.ammo()==(shootFirst?4:5),
+                    "Shot and throw out of order");
+            check(items.throwsMade==throwsMade+1 && items.hand()!=gun,"Mixed clicks lost the throw");
+            key(R);
+            page(Page.PRACTICE);
+        }
+    }
+
+    /** Release and press again between two ticks. The recording must make
+     * this click reachable even though no frame sampled a released button. */
+    private void wellPressReview(){
+        button=buttonEdge=Input.Buttons.LEFT;
+        for(int i=0;i<4;i++)frame();
+        int second=game.bell.ticks+1;
+        buttonEdge=Input.Buttons.LEFT;
+        frame();
+        release();
+        Commands neutral=new Commands();
+        for(int i=0;i<90 && page==Page.PLAY;i++)super.advance(.25,neutral);
+        page(Page.RESULTS);
+        key(T);page(Page.REPLAY);
+        key(END);key(R);key(COMMA);key(I);
+        key(RIGHT_BRACKET);
+        check(viewer.tickNumber()==1,"First held attack");
+        key(RIGHT_BRACKET);
+        check(viewer.tickNumber()==second,"Missed the second trigger press");
+        key(LEFT_BRACKET);
+        check(viewer.tickNumber()==1,"Held trigger jumped backwards");
+        // Click the edge of the second diamond one column past its centre.
+        pointer(canvas.left+35+256+(60.5f+second)*2.35f,canvas.top+174);
+        button=buttonEdge=Input.Buttons.LEFT;
+        frame();release();
+        check(viewer.tickNumber()==second,"Second press has no marker");
+        key(B);page(Page.PRACTICE);
+        check(waitingForPractice() && activeRun().bell.ticks==second,"Wrong press takeover");
+        key(ESCAPE);page(Page.REPLAY);
+        key(ESCAPE);page(Page.RESULTS);
+        key(R);page(Page.PLAY);
+    }
+
     private void wellRoutes() {
         check(wellRoute()==WellRoute.DROP,"Default opening changed");
         key(Q);
@@ -129,11 +191,13 @@ public final class PlayerJourney extends Cutline {
         key(B);page(Page.PRACTICE);
         var heldGun=activeRun().bell.chainMoves.weapons.hand();
         check(heldGun!=gun && heldGun.ammo()==5 && waitingForPractice(),"Takeover changed the catch");
+        wellClicks();
         key(ESCAPE);page(Page.REPLAY);
         key(V);page(Page.PLAY);
         check(take.matches(benchmark) && game.bell.chainMoves.weapons.empty(),"Wrong comparison or inherited gun");
         key(R);
         check(take.matches(benchmark) && game.time()==0,"Retry lost the alternate route");
+        wellPressReview();
         key(ESCAPE);key(UP);key(ENTER);page(Page.COURSES);
         check(benchmark==null && scores.time(300)==0,"Guide became a race record");
         click(493,817,PREV_ROUTE);

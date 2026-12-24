@@ -11,6 +11,7 @@ public final class Chain {
     public enum Swing { NONE, LEFT, RIGHT, SLASH, BACKHAND, BASH }
     public record Defeat(int tick,double time,Finish by,float x,float y,float z,float yaw,boolean hunter) {}
     public static final float KICK=.235f;
+    private static final int STRIKE_TICKS=6, CUT_TICKS=8;
     private static final double[] BEAT={4,3.5,3,2.5,2,1.75,1.5,1.25,1.25,1.25};
     private final Run run;
     private final Runner p;
@@ -18,7 +19,7 @@ public final class Chain {
     private int triggerUntil=-1,slowTick=-100,handNumber;
     private Weapon tapped;
     private float tapX,tapY,tapZ;
-    private boolean originalTiming;
+    private boolean originalTiming,legacyActions;
     private int activeUntil=-1;
     private float swingX,swingY,swingZ;
     public int swingHitAt=-100;
@@ -45,13 +46,16 @@ public final class Chain {
         unlocked=new int[run.maze.locks.size()];
     }
 
-    /** Only playback of pre-window Well recordings uses the one-tick swing. */
-    public void useOriginalTiming(){
-        originalTiming=true;
+    /** Prior recordings allowed point-blank contact from any direction.
+     * The first two versions also tested a swing for just one tick. */
+    public void useLegacyCombat(boolean singleTick){
+        legacyActions=true;
+        originalTiming=singleTick;
         activeUntil=-1;
     }
 
     boolean continuousMotion(){return !originalTiming;}
+    boolean dashTakesPriority(){return !legacyActions;}
 
     public double tickCost() {
         int age=run.ticks-slowTick;
@@ -64,8 +68,8 @@ public final class Chain {
         vault=Runner.decay(vault,STEP);
         opened=Runner.decay(opened,STEP);
         holdJump=input.heldJump;
-        if(!input.fire)releaseForGun=false;
-        if(input.fire && !firing && p.gun>0) {
+        if(!input.fire || input.firePressed)releaseForGun=false;
+        if(input.fire && (!firing || input.firePressed) && p.gun>0) {
             triggerUntil=run.ticks+8;
             tapped=weapons.hand();
             tapX=p.fx();tapY=p.fy();tapZ=p.fz();
@@ -107,6 +111,10 @@ public final class Chain {
     /** A short forward cone gives punches width without snapping the player's aim.
      * A cut or punch still needs an unobstructed line to the target. */
     public Shade closeTarget(float fx,float fy,float fz) {
+        return closeTarget(fx,fy,fz,reach());
+    }
+
+    private Shade closeTarget(float fx,float fy,float fz,float limit) {
         Shade best=null;
         float score=Float.POSITIVE_INFINITY;
         for(Shade s:run.shades) {
@@ -114,14 +122,24 @@ public final class Chain {
             float x=s.x-p.x,z=s.z-p.z;
             float y=max(s.y+.56f,min(p.eyeY(),s.eye()))-p.eyeY();
             float d2=x*x+y*y+z*z;
-            if(d2>reach()*reach())continue;
+            if(d2>limit*limit)continue;
             float dot=(fx*x+fy*y+fz*z)/max(.001f,(float)sqrt(d2));
-            if(dot<(weapons.blade()?.22f:.44f) && d2>.85f)continue;
+            if(d2>.85f) {
+                if(dot<(weapons.blade()?.22f:.44f))continue;
+            } else if(!legacyActions && d2>.01f && dot<.10f)continue;
             float value=d2*.13f-dot;
             if(value>=score || !run.maze.visible(p.x,p.eyeY(),p.z,s.x,p.eyeY()+y,s.z))continue;
             score=value;best=s;
         }
         return best;
+    }
+
+    /** Let an empty pistol start its outward stroke as the runner closes
+     * the last few centimetres. Actual contact still uses the normal reach. */
+    private boolean approaching(float fx,float fy,float fz) {
+        float forward=p.vx*fx+p.vz*fz;
+        return !legacyActions && forward>0
+                && closeTarget(fx,fy,fz,reach()+forward*STRIKE_TICKS*STEP)!=null;
     }
 
     private void melee(float fx,float fy,float fz) {
@@ -132,7 +150,7 @@ public final class Chain {
         int col=Maze.tile(p.x+fx*(wall+.012f)),row=Maze.tile(p.z+fz*(wall+.012f));
         boolean hitGate=wall<reach() && run.maze.at(col,row)=='%';
         boolean hitSeal=target!=null && target.type()==Aim.Type.SEAL && target.distance()<reach()+.17f;
-        if(bash && victim==null && !hitGate && !hitSeal) {
+        if(bash && victim==null && !hitGate && !hitSeal && !approaching(fx,fy,fz)) {
             p.gun=.25f;dryAt=run.ticks;run.sound(DRY);return;
         }
         boolean left=(handNumber++&1)==0;
@@ -155,7 +173,7 @@ public final class Chain {
             run.cue(IMPACT,p.x+(wall-.04f)*fx,p.eyeY()+(wall-.04f)*fy,p.z+(wall-.04f)*fz);
         }else if(!originalTiming){
             swingX=fx;swingY=fy;swingZ=fz;
-            activeUntil=run.ticks+(knife?8:6);
+            activeUntil=run.ticks+(knife?CUT_TICKS:STRIKE_TICKS);
         }
     }
 

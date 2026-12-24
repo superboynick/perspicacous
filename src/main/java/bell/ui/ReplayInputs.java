@@ -61,6 +61,7 @@ final class ReplayInputs {
     int nextAction(int tick,int direction){
         for(int i=tick+direction;i>0 && i<=track.ticks();i+=direction){
             track.read(i,scan);
+            if(scan.firePressed)return i;
             int active=buttons(scan)|holds(scan);
             if(active==0)continue;
             track.read(i-1,scan);
@@ -79,7 +80,8 @@ final class ReplayInputs {
             actions[i]=buttons(input);
             held[i]=holds(input);
             int now=actions[i]|held[i];
-            starts[i]=now & ~before;
+            // Two consecutive held samples can contain a release and a new press.
+            starts[i]=(now & ~before) | (input.firePressed?1:0);
             before=now;
         }
         track.read(tick,input);

@@ -23,15 +23,16 @@ import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 
 /**
  * A replay stores the input samples needed to rebuild a run.
- * At 120 Hz every tick stores two angles, two movement axes and ten buttons.
+ * At 120 Hz every tick stores two angles, two movement axes and a button mask.
  * Playback uses a fresh simulation and has no access to score persistence.
  */
 public final class Tape {
     private static final int MAGIC = 0x43544150; // CTAP
     // Each rules change keeps the file layout. Rewinds reconstruct the same
     // movement and combat rules that produced the original finish.
-    private static final int ORIGINAL=1, HELD_JUMP=2, WELL_COMBAT=3;
-    private static final int SKIP = 1 << 10;
+    private static final int ORIGINAL=1, HELD_JUMP=2, WELL_COMBAT=3, WELL_PRESS=4;
+    // Leave the gap marker and all ten original button bits untouched.
+    private static final int SKIP = 1 << 10, PRESS = 1 << 11;
     private static final int FRAME_BYTES = 18, SKIP_BYTES = 10;
     private static final int HEADER_BYTES = 36, SPLIT_BYTES = 16, FOOTER_BYTES = 4;
     private static final int MAX_SECONDS = 900, MAX_TICKS = MAX_SECONDS * Run.HZ, MAX_SPLITS = 128;
@@ -144,6 +145,7 @@ public final class Tape {
 
     private static void decode(Commands c, int bits) {
         c.fire = (bits & 1) != 0;
+        c.firePressed = (bits & PRESS) != 0;
         c.slide = (bits & 2) != 0;
         c.jump = (bits & 4) != 0;
         c.dash = (bits & 8) != 0;
@@ -208,7 +210,9 @@ public final class Tape {
                 return;
             }
             reserve(FRAME_BYTES);
-            data.putShort((short)buttons(c)).putFloat(yaw).putFloat(pitch).putFloat(c.forward).putFloat(c.strafe);
+            int bits=buttons(c);
+            if(s.mode==Session.DEPTHS && c.fire && c.firePressed)bits|=PRESS;
+            data.putShort((short)bits).putFloat(yaw).putFloat(pitch).putFloat(c.forward).putFloat(c.strafe);
             count++;
         }
 
@@ -219,7 +223,7 @@ public final class Tape {
                     || count / (double)Run.HZ + skipped != s.time() || s.trace.splits.size() > MAX_SPLITS) return null;
             int version = switch(s.mode) {
                 case Session.PORT -> HELD_JUMP;
-                case Session.DEPTHS -> WELL_COMBAT;
+                case Session.DEPTHS -> WELL_PRESS;
                 default -> ORIGINAL;
             };
             Tape result = new Tape(version, key, count, s.time(), s.state(), s.trace.splits, stamp(s.trace), data.flip());
@@ -254,8 +258,8 @@ public final class Tape {
         private void rewind() {
             session = Catalog.start(tape.mode(), tape.index());
             if (tape.version == ORIGINAL && session.other instanceof Breakline race) race.useLegacyJumps();
-            if (tape.version < WELL_COMBAT && session.mode == Session.DEPTHS)
-                session.bell.chainMoves.useOriginalTiming();
+            if (tape.version < WELL_PRESS && session.mode == Session.DEPTHS)
+                session.bell.chainMoves.useLegacyCombat(tape.version < WELL_COMBAT);
             frame = checkedSplits = 0;
             head = skipped = 0;
             valid = true;
@@ -448,9 +452,9 @@ public final class Tape {
             source.limit(length);
             if (source.getInt() != MAGIC) return null;
             int version = source.getInt();
-            if (version < ORIGINAL || version > WELL_COMBAT || source.getInt() != Run.HZ) return null;
+            if (version < ORIGINAL || version > WELL_PRESS || source.getInt() != Run.HZ) return null;
             int key = source.getInt();
-            if (!validKey(key) || version == WELL_COMBAT && key / 100 != Session.DEPTHS) return null;
+            if (!validKey(key) || version >= WELL_COMBAT && key / 100 != Session.DEPTHS) return null;
             int ticks = source.getInt();
             double duration = source.getDouble();
             int stamp = source.getInt(), count = source.getInt();
@@ -469,14 +473,14 @@ public final class Tape {
                 last = t;
             }
             ByteBuffer input = source.slice();
-            if (!verifyInput(source, ticks, duration)) return null;
+            if (!verifyInput(source, ticks, duration, version)) return null;
             return new Tape(version, key, ticks, duration, Run.State.CLEARED, splits, stamp, input);
         } catch (BufferUnderflowException e) {
             return null;
         }
     }
 
-    private static boolean verifyInput(ByteBuffer in, int ticks, double duration) {
+    private static boolean verifyInput(ByteBuffer in, int ticks, double duration, int version) {
         int count = 0, gaps = 0;
         double skipped = 0;
         Commands first = new Commands();
@@ -488,6 +492,10 @@ public final class Tape {
                     return false;
                 skipped += delta;
             } else {
+                if ((bits & PRESS) != 0) {
+                    if (version < WELL_PRESS || (bits & 1) == 0) return false;
+                    bits &= ~PRESS;
+                }
                 if (bits < 0 || bits >= SKIP || count >= ticks) return false;
                 float yaw = in.getFloat(), pitch = in.getFloat();
                 float forward = in.getFloat(), strafe = in.getFloat();

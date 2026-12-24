@@ -10,6 +10,7 @@ CUTLINE     /     WINDOWS x64
 空手靠近武器自动接取。左键 / F 出拳、挥刀或开枪。右键 / G 空手时钩向目标，手里有武器就投出。
 每把手枪最多 6 发。直跑踩下去接到五发，起点朝守卫按右键，赶在他开火前飞踢就有六发。
 枪尾亮纹显示余弹，最后两发变成琥珀色。按住出拳接枪时，松开左键再按才能射击。
+接到五发的枪，先点左键再点右键，扔出去的枪剩四发。先按右键，枪里还留五发。
 打空可用枪柄近战。投枪缴械，飞刀命中后能从落点捡回。
 从高处落在敌人身上可踩杀，按住空格还能弹起。冲刺撞碎黄黑木障。破三枚青印，穿过铁闸到金色钟门。
 标题页按 1 选地牢，用 Q / E 切换六条示范，按 V 观看。回放按空格暂停，B 从这里练习。
@@ -87,8 +88,10 @@ LMB / F punches, cuts or shoots. RMB / G kicks or grapples with empty hands,
 or throws a held item. Retrieve a blade where it lands. A pistol holds six rounds
 at most. Each shot a guard fires leaves one fewer for you. Kick immediately for
 all six. The lights turn amber at two rounds. If you catch a pistol mid-punch,
-release and press again to fire. Bash with an empty gun or throw it to disarm
-a guard. Dash through striped boards, break all three seals
+release and press again to fire. With five rounds, tap LMB then RMB to fire
+and throw the pistol with four left. Tap RMB first to throw it with all five.
+Bash with an empty gun or throw it to disarm a guard.
+Dash through striped boards, break all three seals
 and cross the last gate to the bell. From the title, press 1, switch between six
 runs with Q / E and watch with V. In the viewer, Space pauses and B lets you
 take over. Try 1, E, V from the title for the punch, knife throw and pistol catch.

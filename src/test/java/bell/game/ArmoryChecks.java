@@ -201,8 +201,56 @@ public final class ArmoryChecks {
         require(drive.kills==1 && drive.chainMoves.punches==1,"Running punch");
     }
 
-    /** A spent gun is still an object, not a delayed reload. Empty it
-     * into the side wall, bash out of cover and close on the guard. */
+    /** A second click between ticks still counts as releasing the first. */
+    private static void freshClickAfterCatch(){
+        Run r=lane("#SK.@W..E#");
+        Shade s=r.shades.get(0);
+        Weapon gun=s.weapon;
+        r.player.x=s.x-2;
+        Armory a=r.chainMoves.weapons;
+        Commands c=new Commands();
+        c.fire=true;
+        for(int i=0;i<30 && a.empty();i++)advance(r,1,c);
+        require(a.hand()==gun && r.shots==0,"Held trigger fired the catch");
+        c.firePressed=true;
+        advance(r,1,c);
+        require(r.shots==1 && gun.ammo()==5 && !c.firePressed,"Fresh click lost after catch");
+        c.clear();
+        advance(r,28,c);
+        require(r.shots==1 && gun.ammo()==5,"Single tap spent a second round");
+    }
+
+    /** Near the runner the arc widens, but the back of a fist cannot hit.
+     * Test a lone opponent first. A second target would hide the bug. */
+    private static void pointBlank(){
+        for(boolean knife:new boolean[]{false,true}){
+            Run r=lane("#SK.@W..E#");
+            if(knife)DepthChecks.equip(r,KNIFE);
+            Shade guard=r.shades.get(0);
+            guard.stun=1;
+            r.player.x=guard.x+.5f;
+            Chain b=r.chainMoves;
+            require(b.closeTarget(1,0,0)==null,"Selected a guard behind the runner");
+            Commands c=new Commands();
+            c.fire=true;
+            advance(r,1,c);
+            c.clear();
+            advance(r,8,c);
+            require(guard.health==2 && b.swingHitAt<0,"Backwards follow-through");
+            guard.x=r.player.x;
+            guard.z=r.player.z+.5f;
+            require(b.closeTarget(1,0,0)==null,"Sideways auto-hit");
+            guard.x+=.12f;
+            require(b.closeTarget(1,0,0)==guard,"Lost close forward arc");
+            guard.z=r.player.z;
+            guard.x=r.player.x+.5f;
+            advance(r,22,c);
+            c.fire=true;
+            advance(r,1,c);
+            require(guard.health==(knife?-2:1),"Missed a point-blank forward strike");
+        }
+    }
+
     /** A human can press a few ticks before contact. Reach, visibility,
      * direction and what is actually in the hand still matter at impact. */
     private static void activeSwing(){
@@ -259,6 +307,7 @@ public final class ArmoryChecks {
         require(gate.shades.get(0).health==2,"Board and guard took the same punch");
     }
 
+    /** Empty the pistol into a side wall, bash out of cover and close on the guard. */
     private static void pistolGrip(){
         Run r=lane("#SP.@%W.E#");
         Weapon w=DepthChecks.equip(r,PISTOL);
@@ -275,6 +324,9 @@ public final class ArmoryChecks {
         c.forward=1;
         for(int i=0;i<94 && r.kills==0;i++)advance(r,1,c);
         require(r.kills==1 && chain.last.by()==Chain.Finish.BASH,"Dry gun failed in melee");
+        float gap=r.shades.get(0).x-r.player.x;
+        require(chain.swingHitAt>chain.swingAt && gap>0 && gap<=chain.reach(),
+                "Running bash missed the forward contact window");
         require(r.shots==6 && chain.weapons.hand()==w && w.ammo()==0,"Bashing refilled the gun");
         require(cues(r,Cue.Kind.BASH)==2 && cues(r,Cue.Kind.PUNCH)==0,"Wrong grip impact sound");
     }
@@ -426,6 +478,8 @@ public final class ArmoryChecks {
         exchange();
         knife();
         unarmedAndMelee();
+        pointBlank();
+        freshClickAfterCatch();
         activeSwing();
         disarm();
         simultaneousDrops();

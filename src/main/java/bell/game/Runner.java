@@ -21,9 +21,12 @@ public final class Runner {
     public Runner(Maze.Point start) { x = start.x(); z = start.z(); }
     public Runner(float x, float z) { this.x = x; this.z = z; }
 
+    public float yawAfter(float horizontal) { return (float)IEEEremainder(yaw + horizontal, PI * 2); }
+    public float pitchAfter(float vertical) { return max(-1.46f, min(1.46f, pitch + vertical)); }
+
     public void look(float horizontal, float vertical) {
-        yaw = (float) IEEEremainder(yaw + horizontal, PI * 2);
-        pitch = max(-1.46f, min(1.46f, pitch + vertical));
+        yaw = yawAfter(horizontal);
+        pitch = pitchAfter(vertical);
     }
 
     public float eyeY() { return y + eye; }

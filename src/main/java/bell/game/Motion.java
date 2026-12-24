@@ -34,11 +34,16 @@ final class Motion {
         if (p.grounded) p.coyote = .1f;
         if (input.jump) p.jumpBuffer = .12f;
 
+        boolean dashNow=input.dash && p.dashCooldown<=0;
         boolean slideTap=input.slide && !p.lastSlide;
         // A held slide request can survive the drop from the starting ledge.
         // Consume it once. Holding it after a slide must not start a second one.
         if(prison && (slideTap || input.slide && !p.grounded && run.chainMoves.slideUntil>=0))
             run.chainMoves.slideUntil=run.ticks+10;
+        // A grounded dash replaces the entire slide impulse in this step.
+        // Keep the slide ready. An airborne request can still queue a landing.
+        if(prison && dashNow && p.grounded && run.chainMoves.dashTakesPriority())
+            run.chainMoves.slideUntil=-1;
         if ((prison?run.ticks<=run.chainMoves.slideUntil:slideTap) && p.grounded && p.slideCooldown <= 0 && p.dash <= 0) {
             if(prison)run.chainMoves.slideUntil=-1;
             p.slide = .44f;
@@ -60,7 +65,7 @@ final class Motion {
             run.jumps++;
         }
 
-        if (input.dash && p.dashCooldown <= 0) {
+        if (dashNow) {
             p.slide = p.pull = 0;
             p.dash = .176f;
             if(prison)run.chainMoves.dashThrough=run.ticks+29;
