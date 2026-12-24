@@ -45,6 +45,9 @@ public final class SceneRenderer implements Disposable {
     private final Gauntlet gun=new Gauntlet();
     private final Spirits spirits=new Spirits();
     private final Sparks sparks=new Sparks();
+    private final GhostRunner.Live racer=new GhostRunner.Live();
+    private Trace.Sample liveSample;
+
     private int cachedKey=-1, shadowSize, visibleTris, staticTris, batchCount;
     private String cachedLayout;
     private float smoothedSpeed, tether, lean, recoil, running, crouch, demon, rush;
@@ -129,6 +132,9 @@ public final class SceneRenderer implements Disposable {
         }
         bakeShadow(session);
     }
+
+    /** Supply the interpolated opponent for the next draw only. */
+    public void liveRacer(Trace.Sample rival) { liveSample=rival; }
 
     public void emit(Cue e, int style) { sparks.emit(e,style); }
     public void seek(Session session,Options options) {
@@ -250,6 +256,8 @@ public final class SceneRenderer implements Disposable {
     /** An optional target is used by the movie exporter. Its dimensions
      * are independent of the desktop resolution and window decorations. */
     public void draw(Session s,Options options,Trace ghost,float dt,CameraOffset offset,FrameBuffer output) {
+        Trace.Sample opponent=liveSample;
+        liveSample=null;
         prepare(s,options);
         int bw=output==null?Gdx.graphics.getBackBufferWidth():output.getWidth();
         int bh=output==null?Gdx.graphics.getBackBufferHeight():output.getHeight();
@@ -268,7 +276,11 @@ public final class SceneRenderer implements Disposable {
         if(s.bell!=null) spirits.build(pen,s.bell,time);
         else s.other.actors(pen,time);
         sparks.draw(pen,dt/(float)s.tickCost(),camera);
-        if (options.ghost) sparks.ghost(pen,ghost,s,camera);
+        if(opponent!=null) racer.draw(pen,opponent,s,camera);
+        else {
+            racer.reset();
+            if(options.ghost) sparks.ghost(pen,ghost,s,camera);
+        }
         actors.set(pen);
         pen.clear();
         float fx=options.cameraMotion();

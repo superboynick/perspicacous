@@ -4,6 +4,8 @@
 
 **[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[课堂源码包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)　·　[27 秒武器演示](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Well-Arsenal.mp4)　·　[单局实机](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4)　·　[首关设计](docs/WELL.md)　·　[操作说明 / Controls](docs/PLAY.txt)
 
+**断层双机竞速已开放。** 标题按 **N**。房主选赛道、回车建房、按 **C** 复制邀请。另一台电脑按 **N → Ctrl+V → 回车**，双方再按回车准备。六关都能抄近路，只需穿过终点门。**E** 回门，**R** 回起点，计时继续。[双机规则与自建中继 / Online race setup](tools/relay/README.md)
+
 ![锁魂井实机，左侧月刃、右侧手枪，正下方是第一名守卫](docs/images/well.png)
 
 完整解压，双击 `CUTLINE.exe`，按 **回车**。直按 **W** 从高台踩下去，可以接到守卫手中那把枪。他开过一枪，你拿到的就是五发。站在起点朝守卫按右键，飞踢能赶在他开枪前夺到六发。也可以先往左拿刀，或往右拿枪。

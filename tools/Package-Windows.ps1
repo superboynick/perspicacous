@@ -76,7 +76,7 @@ try {
         "--input", $lib, "--dest", $temp, "--main-jar", "cutline-$version.jar",
         "--main-class", "bell.Launcher", "--icon", (Join-Path $repo "tools\CUTLINE.ico"),
         "--description", "CUTLINE - Three races against time",
-        "--add-modules", "java.base,java.desktop,java.logging,java.management,java.naming,java.prefs,jdk.unsupported,jdk.crypto.ec,jdk.localedata",
+        "--add-modules", "java.base,java.net.http,java.desktop,java.logging,java.management,java.naming,java.prefs,jdk.unsupported,jdk.crypto.ec,jdk.localedata",
         "--jlink-options", "--strip-debug --no-header-files --no-man-pages --strip-native-commands --include-locales=en,zh --compress=zip-6",
         "--java-options", "-Dfile.encoding=UTF-8"
     )

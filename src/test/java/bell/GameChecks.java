@@ -343,6 +343,13 @@ public final class GameChecks {
         TempleHintChecks.run();
         WhiteoutChecks.verify();
         BreaklineChecks.run();
+        bell.net.RoomCodeTest.run();
+        bell.net.LinkClockTest.run();
+        bell.net.LiveTrailTest.run();
+        bell.net.BoardTest.run();
+        bell.net.EchoTest.run();
+        bell.net.AddressTest.run();
+        bell.breakline.NetworkPilot.main(new String[0]);
         PortHintChecks.run();
         TapeChecks.verify();
         CircuitChecks.run();

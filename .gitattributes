@@ -1,5 +1,7 @@
 * text=auto
 *.java text eol=lf
+*.go text eol=lf
+tools/relay/* text eol=lf
 *.maze text eol=lf
 *.txt text eol=lf
 versus/**/*.tsv text eol=lf

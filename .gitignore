@@ -4,6 +4,14 @@ out/
 classroom-data/
 release/
 .work/
+.lwjgl/
+cutline-relay.txt
+.cutline-relay
+tools/relay/certs/
+tools/relay/.env
+tools/relay/relay
+tools/relay/relay.exe
+tools/relay/*.tar
 .claude-flow/
 .swarm/
 .idea/

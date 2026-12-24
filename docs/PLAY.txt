@@ -2,6 +2,10 @@ CUTLINE     /     WINDOWS x64
 
 简体中文
 
+断层双机竞速    标题按 N。已配置中继的房主用方向键选赛道，回车建房，按 C 复制完整邀请。
+对方按 N，再按 Ctrl+V 粘贴邀请，回车加入。两人按回车准备。中间门可以跳过，终点门必过。
+E 回到已通过的最高编号门，R 回起点，计时继续。Esc 离开。结算后双方按回车再来一局。
+
 免安装版请解压整个文件夹，再双击 CUTLINE.exe。保留旁边的 app 和 runtime 文件夹。
 免安装版附带 Java。课堂包在安装了 JDK 17 或 21 的电脑上用 Lab.cmd 启动。
 游戏离线运行。免安装版存档在用户目录的 .cutline，课堂包存档在解压目录的 classroom-data\.cutline。
@@ -75,6 +79,10 @@ CUTLINE     /     WINDOWS x64
 Backup-slot- 或 CUTLINE-slot- 文本，拖回原槽位，按回车恢复。X 可以随时另存地图。
 
 ENGLISH
+
+Breakline online    Press N. A configured host selects the track and presses Enter, then C to copy an invite.
+The guest presses N, Ctrl+V and Enter. Both press Enter to ready up. Only the finish gate is required.
+E recovers, R restarts with the clock running. Esc leaves. Press Enter after both finish to rematch.
 
 For the portable build, extract everything and launch CUTLINE.exe. Keep app and
 runtime beside the executable. Java is included. For the source lab, start Lab.cmd

@@ -1,0 +1,25 @@
+services:
+  cutline-relay:
+    image: cutline-relay:local
+    restart: unless-stopped
+    user: "${CUTLINE_USER:-65532:65532}"
+    environment:
+      GOMEMLIMIT: "36MiB"
+      GOMAXPROCS: "2"
+    read_only: true
+    cpus: "0.50"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    pids_limit: 64
+    ports:
+      - "34403:34403"
+    volumes:
+      - ./certs:/certs:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "2"

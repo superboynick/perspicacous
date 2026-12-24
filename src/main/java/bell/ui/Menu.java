@@ -17,6 +17,7 @@ import static java.lang.Math.*;
 
 /** Immediate-mode navigation. The visible controls publish their own hit areas. */
 public final class Menu {
+    public static final int ONLINE_RACE=126;
     private final Canvas c;
     private final RouteMap maps;
     private Cutline a;
@@ -76,6 +77,15 @@ public final class Menu {
         target(id,x,y,w+8,44);
     }
 
+    private void raceShortcut(float x,float y,float w) {
+        boolean hot=a.hover==ONLINE_RACE;
+        c.slash(x,y,w,44,9,hot?WHITE:GOLD,1);
+        c.slash(x+7,y+5,39,34,7,BLACK,1);
+        c.text(MONO,"N",x+30,y+22,17,hot?WHITE:GOLD,MID,26);
+        c.text(LABEL,t("BREAKLINE   /   1 V 1","断层   /   双机竞速"),x+62,y+22,18,BLACK,LEFT,w-70);
+        targets.add(new Hit(ONLINE_RACE,x,y,w,44,9));
+    }
+
     private void titleScreen() {
         int id=Session.DEPTHS;
         c.background(id);
@@ -115,6 +125,7 @@ public final class Menu {
         nav(MANUAL,t("F1   CONTROLS","F1   操作"),42,809,154,true);
         nav(OPTIONS,t("O   SETTINGS","O   设置"),203,809,147,true);
         nav(LANGUAGE,t("L   中文","L   ENGLISH"),356,809,144,true);
+        raceShortcut(545,809,242);
         nav(LEAVE,t("ESC   QUIT","ESC   退出"),1391,809,148,true);
     }
 
@@ -125,6 +136,7 @@ public final class Menu {
         c.text(MONO,number(a.scores.finished())+" / "+TOTAL,338,49,14,WHITE,LEFT,0);
         c.text(LABEL,t("COURSES CLEARED","已通关"),338,75,13,MUTED,LEFT,143);
         nav(TO_TITLE,t("<   THE DEPTHS","<   返回地牢"),557,35,183,true);
+        raceShortcut(750,35,200);
         nav(MANUAL,t("[F1]  CONTROLS","[F1]  操作"),966,35,160,true);
         nav(OPTIONS,t("[O]  SETTINGS","[O]  设置"),1147,35,155,true);
         nav(LANGUAGE,t("中文","ENGLISH"),1321,35,95,true);
@@ -172,6 +184,7 @@ public final class Menu {
         nav(PREVIOUS,"<",218,20,48,true);
         c.text(MONO,dungeon?t("DUNGEON","地牢"):number(a.mode+1)+"  /  03",351,42,15,WHITE,MID,152);
         nav(NEXT,">",437,20,48,true);
+        if(a.mode==Session.PORT)raceShortcut(666,20,248);
         nav(MANUAL,t("[F1]  CONTROLS","[F1]  操作"),1122,20,154,true);
         nav(OPTIONS,t("SETTINGS","设置"),1292,20,123,true);
         nav(LANGUAGE,t("中文","ENGLISH"),1433,20,104,true);
