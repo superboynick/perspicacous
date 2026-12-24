@@ -2,6 +2,7 @@ package bell.ui;
 
 import bell.Catalog;
 import bell.Cutline;
+import bell.DuelGame;
 import bell.OnlineRace;
 import bell.Session;
 import bell.net.Board;
@@ -11,21 +12,25 @@ import java.util.Locale;
 import static bell.ui.Canvas.*;
 import static bell.ui.Canvas.Face.*;
 
-/** Breakline's race control. Invitations and access keys never appear on screen. */
+/** Breakline's race control, plus the Well 1v1 duel. Invitations and access keys never appear on screen. */
 public final class OnlinePanel {
     private OnlinePanel() {}
+
+    private static boolean over(OnlineRace r,Board b){
+        return r.duel ? b.a()>=DuelGame.KILLS || b.b()>=DuelGame.KILLS : b.complete();
+    }
 
     public static void draw(Canvas c,Cutline a) {
         OnlineRace r=a.online;
         Board b=r.board;
         boolean seated=r.seat>=0 && b!=null;
-        boolean done=seated && b.complete();
+        boolean done=seated && over(r,b);
         c.background(Session.PORT);
         c.gradient(c.left,c.top,790-c.left,c.height,GOLD,.56f,0,false);
-        c.text(TITLE,"BREAKLINE",80,124,109,BLACK,LEFT,577);
+        c.text(TITLE,r.duel?"THE WELL":"BREAKLINE",80,124,109,BLACK,LEFT,577);
         c.slash(79,208,85,39,8,BLACK,1);
         c.text(MONO,"1v1",125,227,20,GOLD,MID,64);
-        c.text(LABEL,a.t("ONLINE RACE","断层   /   双机竞速"),192,227,26,BLACK,LEFT,303);
+        c.text(LABEL,r.duel?a.t("ONLINE DUEL","锁魂井   /   1v1 单挑"):a.t("ONLINE RACE","断层   /   双机竞速"),192,227,26,BLACK,LEFT,303);
         if(seated) {
             c.text(MONO,"R"+Catalog.number(Math.max(1,b.round())),641,227,20,BLACK,RIGHT,110);
         }
@@ -71,7 +76,8 @@ public final class OnlinePanel {
         c.text(LABEL,hint,96,692,18,r.message!=null&&!r.message.isBlank()?GOLD:WHITE,LEFT,537);
         actions(c,a,r,seated);
         c.slash(24,836,628,40,8,BLACK,.96f);
-        c.text(LABEL,a.t("Skip any checkpoint. Cross the finish gate to win.","中间门可以跳过，必须穿过终点门"),
+        c.text(LABEL,r.duel?a.t("First to 6 kills. Drop your rival in the Well.","先杀 6 次获胜，把对手打倒"):
+                a.t("Skip any checkpoint. Cross the finish gate to win.","中间门可以跳过，必须穿过终点门"),
                 52,856,18,WHITE,LEFT,581);
         c.slash(1338,790,182,48,10,BLACK,.96f);
         c.text(LABEL,a.t("ESC    LEAVE","ESC    退出"),1434,814,20,WHITE,MID,157);
@@ -79,8 +85,9 @@ public final class OnlinePanel {
     }
 
     private static void course(Canvas c,Cutline a,OnlineRace r,boolean choose) {
-        String name=a.catalog.preview(Session.PORT,r.course).title(a.options.zh).toUpperCase(Locale.ROOT);
-        c.text(MONO,Catalog.number(r.course+1),141,326,23,GOLD,LEFT,60);
+        String name=r.course==6?"THE WELL · 1v1":
+                a.catalog.preview(Session.PORT,r.course).title(a.options.zh).toUpperCase(Locale.ROOT);
+        c.text(MONO,r.course==6?"DUEL":Catalog.number(r.course+1),141,326,23,GOLD,LEFT,60);
         c.text(LABEL,name,205,325,30,WHITE,LEFT,choose?245:427);
         if(choose) {
             c.arrow(476,326,8,false,GOLD);
@@ -137,6 +144,15 @@ public final class OnlinePanel {
         String role=i==0?a.t("HOST","房主"):a.t("GUEST","来宾");
         c.text(LABEL,who,x+28,y,23,col,LEFT,100);
         c.text(LABEL,role,x+133,y,16,MUTED,LEFT,95);
+        if(r.duel){
+            String state;
+            if(empty)state=a.t("OPEN","等待加入");
+            else if(!b.online(i))state=a.t("RECONNECTING","重连中");
+            else if(b.start()>0)state=score+" "+a.t("KILLS","击杀");
+            else state=b.ready(i)?a.t("READY","已准备"):a.t("NOT READY","未准备");
+            c.text(b.start()>0?MONO:LABEL,state,x+516,y,21,empty?MUTED:WHITE,RIGHT,196);
+            return;
+        }
         String state;
         if(b.complete() || b.start()>0 && score!=-2){
             state=score==-1?a.t("DNF","退赛"):Catalog.time(score*.001);
@@ -149,6 +165,14 @@ public final class OnlinePanel {
     }
 
     private static void result(Canvas c,Cutline a,Board b,int me){
+        if(a.online!=null && a.online.duel){
+            int mine=b.finish(me),theirs=b.finish(1-me);
+            boolean win=mine>theirs;
+            c.text(TITLE,win?a.t("YOU WIN","你赢了"):a.t("RIVAL WINS","对手获胜"),
+                    125,429,49,win?GOLD:WHITE,LEFT,303);
+            c.text(MONO,mine+" : "+theirs,640,430,22,win?MINT:WHITE,RIGHT,201);
+            return;
+        }
         int mine=b.finish(me),theirs=b.finish(1-me);
         boolean win=mine>0 && (theirs<0 || mine<theirs);
         String heading=mine<0?a.t("RETIRED","退赛"):
@@ -162,7 +186,7 @@ public final class OnlinePanel {
     private static boolean canConfirm(OnlineRace r,boolean seated) {
         if(!seated)return joining(r) || r.hostAllowed;
         Board b=r.board;
-        return b.start()==0 && (b.present()&1)!=0 || b.complete() && b.present()==3;
+        return b.start()==0 && (b.present()&1)!=0 || over(r,b) && b.present()==3;
     }
 
     private static int secondary(OnlineRace r,boolean seated) {
@@ -193,7 +217,7 @@ public final class OnlinePanel {
         boolean confirm=canConfirm(r,seated);
         if(confirm) {
             String left;
-            if(seated)left=r.board.ready(r.seat)?a.t("ENTER    CANCEL","回车    取消准备"):r.board.complete()?
+            if(seated)left=r.board.ready(r.seat)?a.t("ENTER    CANCEL","回车    取消准备"):over(r,r.board)?
                     a.t("ENTER    REMATCH","回车    再来一局"):a.t("ENTER    READY","回车    准备");
             else left=joining(r)?a.t("ENTER    JOIN","回车    加入"):a.t("ENTER    CREATE","回车    建房");
             c.slash(36,756,295,70,14,BLACK,1);
@@ -223,6 +247,7 @@ public final class OnlinePanel {
     public static void hud(Canvas c,Cutline a) {
         OnlineRace r=a.online;
         if(r==null || r.board==null || r.seat<0)return;
+        if(r.duel){ duelHud(c,a,r); return; }
         Board b=r.board;
         int other=1-r.seat;
         int finish=b.finish(other);
@@ -253,6 +278,47 @@ public final class OnlinePanel {
             c.slash(541,681,508,73,12,BLACK,.94f);
             c.text(LABEL,a.t("HOLD FORWARD TO LAUNCH","按住前进键，倒计时结束后起跑"),800,703,20,WHITE,MID,465);
             c.text(LABEL,a.t("Checkpoints optional. Finish gate required.","中间门可以跳过，终点门必过"),800,735,17,GOLD,MID,465);
+        }
+    }
+
+    private static void duelHud(Canvas c,Cutline a,OnlineRace r){
+        Board b=r.board;
+        int me=r.seat, other=1-me;
+        DuelGame d=r.duelGame;
+        ping(c,a,r,c.right-23,c.top+136);
+        c.slash(600,c.top+26,420,46,10,BLACK,.92f);
+        c.slash(600,c.top+26,7,46,10,ICE,1);
+        c.text(LABEL,a.t("YOU","你"),626,c.top+50,17,ICE,LEFT,60);
+        c.text(MONO,String.valueOf(b.finish(me)),735,c.top+52,26,WHITE,MID,50);
+        c.text(MONO,":",800,c.top+52,24,MUTED,MID,20);
+        c.text(MONO,String.valueOf(b.finish(other)),865,c.top+52,26,WHITE,MID,50);
+        c.text(LABEL,a.t("RIVAL","对手"),974,c.top+50,17,GOLD,RIGHT,60);
+        if(d!=null){
+            float w=260,y=c.bottom-78,h=14;
+            c.slash(800-w/2-6,y-6,w+12,h+12,6,BLACK,.9f);
+            float pct=Math.max(0,Math.min(1,d.hp/(float)DuelGame.MAX_HP));
+            c.rect(800-w/2,y,w*pct,h,pct>.5f?MINT:pct>.25f?GOLD:RED,.95f);
+            c.text(LABEL,a.t("HP","生命")+" "+d.hp,800,y-18,15,WHITE,MID,200);
+            if(d.dead){
+                c.slash(623,368,354,92,12,BLACK,.92f);
+                c.text(TITLE,a.t("YOU ARE DOWN","你被击倒"),800,410,44,RED,MID,320);
+                c.text(LABEL,a.t("Respawning...","正在复活…"),800,450,18,WHITE,MID,320);
+            }
+        }
+        int elapsed=r.elapsed();
+        if(elapsed>=600 || b.start()==0)return;
+        boolean go=elapsed>=0;
+        float pulse=go?1-elapsed/600f:((-elapsed-1)%1000)/1000f;
+        float y0=go?250:335;
+        c.slash(715,y0-65,170,130,26,BLACK,.94f);
+        c.slash(707,y0-65,5,130,26,go?ICE:GOLD,1);
+        String numeral=go?"GO":elapsed<-3000?"SET":String.valueOf((-elapsed+999)/1000);
+        c.text(TITLE,numeral,800,y0,70+pulse*20,go?ICE:GOLD,MID,138);
+        c.rect(715,y0+65,170*pulse,5,go?ICE:GOLD);
+        if(!go){
+            c.slash(541,681,508,73,12,BLACK,.94f);
+            c.text(LABEL,a.t("FIRST TO 6 KILLS","先杀 6 次获胜"),800,703,20,WHITE,MID,465);
+            c.text(LABEL,a.t("Spawn at your end. Find a weapon.","在各自出生点开始，找武器"),800,735,17,GOLD,MID,465);
         }
     }
 }

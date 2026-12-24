@@ -4,7 +4,7 @@
 
 **[下载 Windows x64 免安装版](https://github.com/superboynick/perspicacous/archive/refs/heads/windows.zip)**　·　[课堂源码包](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip)　·　[27 秒武器演示](https://github.com/superboynick/perspicacous/raw/refs/heads/media/Well-Arsenal.mp4)　·　[单局实机](https://github.com/superboynick/perspicacous/raw/refs/heads/media/The-Well.mp4)　·　[首关设计](docs/WELL.md)　·　[操作说明 / Controls](docs/PLAY.txt)
 
-**断层双机竞速已开放。** 标题按 **N**。房主选赛道、回车建房、按 **C** 复制邀请。另一台电脑按 **N → Ctrl+V → 回车**，双方再按回车准备。六关都能抄近路，只需穿过终点门。**E** 回门，**R** 回起点，计时继续。[双机规则与自建中继 / Online race setup](tools/relay/README.md)
+**断层双机竞速与锁魂井 1v1 单挑已开放。** 标题按 **N**。房主用方向键选赛道（最后一项是「THE WELL · 1v1」）、回车建房、按 **C** 复制邀请。另一台电脑按 **N → Ctrl+V → 回车**，双方再按回车准备。断层六关只需穿过终点门；锁魂井单挑每人 100 血，先拿 6 次击杀获胜，被击倒 2 秒后在各自出生点复活。[双机规则与自建中继 / Online race setup](tools/relay/README.md)
 
 ![锁魂井实机，左侧月刃、右侧手枪，正下方是第一名守卫](docs/images/well.png)
 
@@ -21,6 +21,8 @@
 结算页右下角按数字或点击动作，可以从命中前 0.75 秒开始半速回看。回放中按 **B** 接手练习，**Esc** 退出。**T** 看整局。
 
 Extract the entire Windows ZIP and launch `CUTLINE.exe`. The unsigned build includes Java. Press **Enter** for The Well, then run straight to stomp the first guard. A captured pistol keeps its remaining rounds. **LMB** punches, slashes or fires. **RMB** kicks or grapples while unarmed and throws your current weapon when armed. Break the three cyan seals and reach the gold bell. Press **Tab** on the title screen to access the original courses.
+
+**Online.** Press **N** on the title screen. The host picks a track — the last option is **THE WELL · 1v1** — creates the room with Enter and copies the invite with **C**. The guest presses **N**, pastes with Ctrl+V and enters; both ready up with Enter. In the Well duel every player has 100 HP and respawns at their own spawn after two seconds. The first to six kills wins; Enter after the result starts a rematch. [Relay setup and rules](tools/relay/README.md)
 
 **调鼠标**　在主菜单按 **O**，用左右键微调。新刻度 0 到 100 线性对应旧刻度 0 到 15，默认 100，等于旧版的 15。0 只关鼠标转向，方向键仍可用。按 **Q** 能立刻转身。
 

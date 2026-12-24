@@ -31,6 +31,7 @@ public final class Weapon {
     }
 
     public int ammo(){return ammo;}
+    void refill(int rounds){if(pistol())ammo=rounds;}
     public Place place(){return place;}
     public boolean pistol(){return kind==Kind.PISTOL;}
     public boolean available(){return place==Place.GROUND || place==Place.FALLING;}

@@ -56,7 +56,7 @@ public final class RelayAddress {
     public String share(String id){return address+RoomCode.pretty(id);}
     public String hello(String id,int course){
         if(!id.isEmpty())return "HELLO port1 JOIN "+RoomCode.format(id);
-        if(!host() || course<0 || course>5)throw new IllegalArgumentException();
+        if(!host() || course<0 || course>6)throw new IllegalArgumentException();
         return "HELLO port1 NEW "+key+" "+course;
     }
 }

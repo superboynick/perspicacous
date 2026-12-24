@@ -1,10 +1,13 @@
 package main
 
+const duelKills = 6
+
 type roundState struct {
 	round int
 	start int64
 	ready [2]bool
 	score [2]int
+	duel  bool
 }
 
 func newRound() roundState {
@@ -12,6 +15,9 @@ func newRound() roundState {
 }
 
 func (s *roundState) complete() bool {
+	if s.duel {
+		return s.score[0] >= duelKills || s.score[1] >= duelKills
+	}
 	return s.score[0] != pending && s.score[1] != pending
 }
 
@@ -28,7 +34,11 @@ func (s *roundState) vote(seat int, on bool, now int64) bool {
 	}
 	s.round++
 	s.start = now + 3500
-	s.score = [2]int{pending, pending}
+	if s.duel {
+		s.score = [2]int{0, 0}
+	} else {
+		s.score = [2]int{pending, pending}
+	}
 	s.ready = [2]bool{}
 	return true
 }

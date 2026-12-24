@@ -13,6 +13,9 @@ public final class OnlineRace implements AutoCloseable {
     public int course,seat=-1,ping=-1,opponentGates,gates;
     public String code="",typed="",message="";
     public boolean configured,busy,reconnecting,hostAllowed,inviteLoaded;
+    /** A Well 1v1 room (course 6) instead of a Breakline race. */
+    public boolean duel;
+    public DuelGame duelGame;
     public Board board;
     final Cutline.Page previousPage;
     final int previousMode,previousLevel,previousChoice;
@@ -23,6 +26,7 @@ public final class OnlineRace implements AutoCloseable {
     private RelayLink link;
     private String token="",finishLine="",lastSample="";
     private int attempt=1,resetCount,finished;
+    private long nextDuelSample;
     private long connectedAt,start,nextPing,nextSample,expires,disconnected,again,heard;
     private boolean seated;
     private static final String ALPHABET="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -91,7 +95,7 @@ public final class OnlineRace implements AutoCloseable {
                     note(a.t("Invite copied. Send it to your rival.","已复制邀请，发给对手即可"));
                 }catch(RuntimeException e){note(a.t("Could not copy invite","复制失败"));}
             }
-            if(enter && board!=null && (board.start()==0 || board.complete())){
+            if(enter && board!=null && (board.start()==0 || duelOver() || !duel && board.complete())){
                 link.send("R "+board.round()+" "+(board.ready(seat)?0:1));
                 message="";
             }
@@ -114,8 +118,8 @@ public final class OnlineRace implements AutoCloseable {
             }
         }
         if(typed.isEmpty() && hostAllowed){
-            if(pressed(LEFT)||pressed(UP)||click==LEFT)course=(course+5)%6;
-            if(pressed(RIGHT)||pressed(DOWN)||click==RIGHT)course=(course+1)%6;
+            if(pressed(LEFT)||pressed(UP)||click==LEFT)course=(course+6)%7;
+            if(pressed(RIGHT)||pressed(DOWN)||click==RIGHT)course=(course+1)%7;
         }
         if(enter){
             if(address==null || typed.isEmpty() && !hostAllowed){paste(a);return;}
@@ -138,10 +142,11 @@ public final class OnlineRace implements AutoCloseable {
                 if(f.length!=6 || !f[3].matches("[a-zA-Z0-9_-]{32}"))throw new IllegalArgumentException();
                 String id=RoomCode.format(f[1]);
                 int slot=Integer.parseInt(f[2]),map=Integer.parseInt(f[5]);
-                if(slot<0||slot>1||map<0||map>5||!code.isEmpty()&&(!id.equals(code)||slot!=seat||course!=map))
+                if(slot<0||slot>1||map<0||map>6||!code.isEmpty()&&(!id.equals(code)||slot!=seat||(duel?course!=6:course!=map)))
                     throw new IllegalArgumentException();
                 code=id;seat=slot;token=f[3];course=map;
-                gates=new Breakline(map).gateCount();
+                duel=map==6;
+                gates=duel?0:new Breakline(map).gateCount();
                 clock.sample(link.helloTime(),t,Long.parseLong(f[4]));
                 seated=true;
                 nextPing=0;
@@ -165,6 +170,7 @@ public final class OnlineRace implements AutoCloseable {
                     finishLine=lastSample="";
                     nextSample=0;
                     message="";
+                    if(duel && duelGame!=null)duelGame.resetRound();
                 }else if(b.start()==0){
                     start=0;
                     finished=0;
@@ -172,6 +178,7 @@ public final class OnlineRace implements AutoCloseable {
                     trail.clear();
                 }
                 board=b;
+                if(duel && duelGame!=null)duelGame.onServerKills(b.a(),b.b());
                 if(reconnecting && !finishLine.isEmpty() && b.finish(seat)==-2){
                     if(!lastSample.isEmpty())link.send(lastSample);
                     link.send(finishLine);
@@ -186,6 +193,10 @@ public final class OnlineRace implements AutoCloseable {
                     trail.add(e.sample(),e.attempt());
                 }
             }
+            case "E" -> {
+                if(duel && duelGame!=null)duelGame.hear(f);
+                else throw new IllegalArgumentException();
+            }
             default -> throw new IllegalArgumentException();
         }
     }
@@ -198,6 +209,7 @@ public final class OnlineRace implements AutoCloseable {
         code=token=finishLine=lastSample="";
         disconnected=0;
         finished=0;
+        duelGame=null;
         trail.clear();
         note(switch(reason){
             case "GONE","EXPIRED" -> a.t("Room expired or not found.","房间已关闭或不存在");
@@ -234,7 +246,36 @@ public final class OnlineRace implements AutoCloseable {
         }
     }
 
-    boolean playing(){return board!=null && board.start()>0 && seat>=0 && board.finish(seat)==-2 && finishLine.isEmpty();}
+    boolean duelOver(){return duel && board!=null && (board.a()>=DuelGame.KILLS || board.b()>=DuelGame.KILLS);}
+    boolean playing(){
+        if(duel)return board!=null && seat>=0 && board.start()>0 && !duelOver();
+        return board!=null && board.start()>0 && seat>=0 && board.finish(seat)==-2 && finishLine.isEmpty();
+    }
+
+    /** Called once per duel round with the freshly built arena. */
+    void attachDuel(bell.game.Run run){
+        if(!duel)return;
+        duelGame=new DuelGame(run,seat);
+        duelGame.onServerKills(board==null?0:board.a(),board==null?0:board.b());
+    }
+
+    /** Per-frame duel work: timers, pose samples and locally resolved hits. */
+    void duelTick(float dt){
+        if(!duel || duelGame==null || board==null)return;
+        duelGame.localTick(dt);
+        if(!playing() || link==null || reconnecting)return;
+        long now=RelayLink.now();
+        if(now>=nextDuelSample){
+            nextDuelSample=now+45;
+            link.send("E "+board.round()+" "+duelGame.poseLine());
+        }
+        for(String e:duelGame.takeEvents()){
+            if(e.equals("K"))link.send("K "+board.round());
+            else link.send("E "+board.round()+" "+e);
+        }
+    }
+
+    Trace.Sample liveRival(){return duel?(duelGame==null?null:duelGame.remoteSample()):rival();}
     Trace.Sample rival(){
         if(board==null || !board.online(1-seat) || board.finish(1-seat)!=-2)return null;
         return trail.at((elapsed()-Math.max(95,Math.min(280,ping+65)))*.001f);

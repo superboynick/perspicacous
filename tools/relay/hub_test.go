@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -200,5 +201,89 @@ func TestExpiry(t *testing.T) {
 	h.sweep(1000 + ttl)
 	if h.rooms[fresh] == nil {
 		t.Fatal("fresh room removed")
+	}
+}
+
+func TestDuelRoom(t *testing.T) {
+	s := server("key")
+	must := func(got, want string) {
+		t.Helper()
+		if got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+	drain := func(p *peer) {
+		for {
+			select {
+			case <-p.queue:
+			default:
+				return
+			}
+		}
+	}
+	now := int64(100_000)
+	host, guest := makePeer(), makePeer()
+	must(s.rooms.receive(host, "HELLO "+protocol+" NEW key "+strconv.Itoa(duelMap), now), "")
+	seat := strings.Fields(<-host.queue)
+	if seat[0] != "SEAT" || seat[5] != strconv.Itoa(duelMap) {
+		t.Fatalf("duel seat: %v", seat)
+	}
+	code := seat[1]
+	must(s.rooms.receive(guest, "HELLO "+protocol+" JOIN "+code, now), "")
+	r := s.rooms.rooms[code]
+	if !r.duel || r.course != duelMap || r.score[0] != 0 || r.score[1] != 0 {
+		t.Fatalf("duel room: duel=%v course=%d score=%v", r.duel, r.course, r.score)
+	}
+	drain(host)
+	drain(guest)
+	must(s.rooms.receive(host, "R 0 1", now), "")
+	must(s.rooms.receive(guest, "R 0 1", now), "")
+	if r.round != 1 || r.start != now+3500 || r.score[0] != 0 || r.score[1] != 0 {
+		t.Fatalf("duel start: round=%d start=%d score=%v", r.round, r.start, r.score)
+	}
+	// A rematch vote is ignored while the duel is still running.
+	must(s.rooms.receive(host, "R 1 1", now+4000), "")
+	if r.round != 1 || r.start != now+3500 {
+		t.Fatal("duel restarted mid-match")
+	}
+	drain(host)
+	drain(guest)
+	t1 := r.start + 1000
+	must(s.rooms.receive(host, "E 1 P 1 2 3 0.5 64 1", t1), "")
+	line := strings.Fields(<-guest.queue)
+	if len(line) != 9 || line[0] != "E" || line[2] != "P" || line[3] != "1" {
+		t.Fatalf("relayed duel frame: %v", line)
+	}
+	for i := 0; i < duelKills; i++ {
+		must(s.rooms.receive(host, "K 1", t1+int64(i)), "")
+		drain(host)
+		drain(guest)
+	}
+	if !r.complete() || r.score[0] != duelKills {
+		t.Fatalf("duel complete: score=%v", r.score)
+	}
+	must(s.rooms.receive(host, "K 1", t1+200), "")
+	if r.score[0] != duelKills {
+		t.Fatal("kill beyond the cap")
+	}
+	drain(host)
+	drain(guest)
+	must(s.rooms.receive(host, "R 1 1", t1+300), "")
+	drain(host)
+	must(s.rooms.receive(guest, "R 1 1", t1+300), "")
+	if r.round != 2 || r.score[0] != 0 || r.score[1] != 0 || r.start != t1+300+3500 {
+		t.Fatalf("duel rematch: round=%d start=%d score=%v", r.round, r.start, r.score)
+	}
+	drain(host)
+	drain(guest)
+	must(s.rooms.receive(guest, "K 2", r.start+1000), "")
+	if r.score[1] != 1 || r.score[0] != 0 {
+		t.Fatalf("guest kill: %v", r.score)
+	}
+	drain(host)
+	drain(guest)
+	must(s.rooms.receive(host, "D 2", r.start+1100), "")
+	if r.score[1] != duelKills {
+		t.Fatalf("duel forfeit: %v", r.score)
 	}
 }

@@ -16,7 +16,8 @@ public record Board(int round, long start, int present, int online, int ready, i
 
     private static void checkScore(int v) {
         if (v == -2 || v == -1) return;
-        if (v < 1 || v > 600000) throw new IllegalArgumentException("score out of range: " + v);
+        // Zero only appears in a duel round, where the score is a kill count.
+        if (v < 0 || v > 600000) throw new IllegalArgumentException("score out of range: " + v);
     }
 
     /** ROOM round start present online ready a b */

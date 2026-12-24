@@ -18,6 +18,10 @@ public final class Run {
     public static final float DEMON_TIME = 5.5f;
     public final Stage stage;
     public final Depth depth;
+    /** A duel reuses the Well arena without guards, seals or the exit. */
+    public final boolean duel;
+    /** Set only on a duel run; receives the local player's attacks. */
+    public DuelSink duelSink;
     public final Chain chainMoves;
     public final Maze maze;
     public final Runner player;
@@ -42,12 +46,21 @@ public final class Run {
         this(Stage.values()[floor.ordinal()], floor.maze(), floor);
     }
 
+    /** One seat's copy of the shared 1v1 arena. No guards, seals or bell. */
+    public Run(Depth floor, int seat) {
+        this(Stage.values()[floor.ordinal()], floor.maze(), floor, true, seat);
+    }
+
     public Run(Stage stage, Maze maze) { this(stage,maze,null); }
 
-    Run(Stage stage, Maze maze, Depth depth) {
+    Run(Stage stage, Maze maze, Depth depth) { this(stage,maze,depth,false,0); }
+
+    Run(Stage stage, Maze maze, Depth depth, boolean duel, int seat) {
         this.depth=depth;
+        this.duel=duel;
         this.stage = stage;
         this.maze = maze;
+        if(duel)for(Lock lock:maze.locks)maze.open(lock);
         player = new Runner(maze.start);
         if(maze.terrain!=null){
             player.y=maze.deck(maze.start);
@@ -56,8 +69,15 @@ public final class Run {
         }
         taken = new boolean[maze.seals.size()];
         spent = new boolean[maze.tokens.size()];
-        for (Point p : maze.watchers) shades.add(new Shade(false, p));
-        for (Point p : maze.hunters) shades.add(new Shade(true, p));
+        if(duel){
+            for(int i=0;i<taken.length;i++)taken[i]=true;
+            count=taken.length;
+            Point spawn=seat==1?maze.exit:maze.start;
+            player.x=spawn.x();player.z=spawn.z();player.y=maze.deck(spawn);player.pitch=0;
+        }else{
+            for (Point p : maze.watchers) shades.add(new Shade(false, p));
+            for (Point p : maze.hunters) shades.add(new Shade(true, p));
+        }
         for(Shade s:shades)s.y=maze.deck(tile(s.x),tile(s.z));
         chainMoves = depth==null ? null : new Chain(this);
         motion = new Motion(this);
@@ -126,6 +146,7 @@ public final class Run {
     }
 
     private void pickups() {
+        if(duel)return;
         Runner p = player;
         for (int i = 0; i < taken.length; i++) {
             Point seal = maze.seals.get(i);
@@ -206,6 +227,7 @@ public final class Run {
                 p.hit = .11f;
             } else if (d < 55) cue(IMPACT, x - fx * .07f, y - fy * .07f, z - fz * .07f);
         }
+        if(duelSink!=null)duelSink.fired(this,fx,fy,fz);
     }
 
     void strike(Shade s, int amount) {

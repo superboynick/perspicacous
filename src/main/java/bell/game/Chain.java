@@ -175,6 +175,7 @@ public final class Chain {
             swingX=fx;swingY=fy;swingZ=fz;
             activeUntil=run.ticks+(knife?CUT_TICKS:STRIKE_TICKS);
         }
+        if(run.duelSink!=null)run.duelSink.melee(run,fx,fy,fz);
     }
 
     /** Test the outward part of the animation, at the current position.

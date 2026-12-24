@@ -334,7 +334,7 @@ public class Cutline extends ApplicationAdapter {
         } else if(page==Page.PRACTICE){
             renderer.draw(practiceRun,options,practiceGhost.trace(),waiting||practiceDone()?0:dt,eyeOffset);
         } else if(world && game!=null) {
-            if(online!=null)renderer.liveRacer(online.rival());
+            if(online!=null)renderer.liveRacer(online.liveRival());
             RecordBook.Best ghost=online==null?opponent():null;
             renderer.draw(game,options,ghost==null?null:ghost.trace(),page==Page.PLAY?dt:0,
                     page==Page.PLAY?eyeOffset:null);
@@ -857,10 +857,17 @@ public class Cutline extends ApplicationAdapter {
     }
 
     private void onlineRun(boolean retry){
-        mode=Session.PORT;
-        level=online.course;
-        game=Catalog.start(mode,level);
-        ((Breakline)game.other).allowShortcuts();
+        if(online.duel){
+            mode=Session.DEPTHS;
+            level=0;
+            game=Catalog.duel(online.seat);
+            online.attachDuel(game.bell);
+        }else{
+            mode=Session.PORT;
+            level=online.course;
+            game=Catalog.start(mode,level);
+            ((Breakline)game.other).allowShortcuts();
+        }
         recorder=null;
         lastTape=null;
         previous=benchmark=null;
@@ -893,7 +900,7 @@ public class Cutline extends ApplicationAdapter {
         if(focused && ignore){controls.blockHeld();captureMouse(true);}
         int elapsed=online.elapsed();
         if(elapsed<0)return;
-        if(keys && controls.tapped(KeyLayout.Action.RETRY)){
+        if(keys && !online.duel && controls.tapped(KeyLayout.Action.RETRY)){
             online.restart();
             onlineRun(true);
             return;
@@ -901,9 +908,11 @@ public class Cutline extends ApplicationAdapter {
         if(keys){
             controls.read(game,options,dt);
             tab=controls.down(KeyLayout.Action.MAP);
-            advance(min(seconds,elapsed*.001),controls.input);
+            if(online.duel && online.duelGame!=null && online.duelGame.dead)controls.input.clear();
+            advance(online.duel?seconds:min(seconds,elapsed*.001),controls.input);
         }
-        online.sample((Breakline)game.other,game.state()==Run.State.CLEARED);
+        if(online.duel)online.duelTick(dt);
+        else online.sample((Breakline)game.other,game.state()==Run.State.CLEARED);
         if(!online.playing())screen(Page.HOME,0);
     }
 

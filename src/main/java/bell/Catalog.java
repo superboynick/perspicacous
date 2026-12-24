@@ -31,6 +31,11 @@ public final class Catalog {
         for (int m = 0; m < MODES; m++) preview[m] = new Session[COUNTS[m]];
     }
 
+    /** A shared 1v1 arena; seat 0 spawns at the start, seat 1 at the bell. */
+    public static Session duel(int seat) {
+        return new Session(new Run(Depth.WELL, seat));
+    }
+
     public static Session start(int mode, int level) {
         return switch (mode) {
             case Session.DEPTHS -> new Session(new Run(Depth.values()[level]));

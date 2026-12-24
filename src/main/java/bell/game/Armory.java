@@ -37,6 +37,15 @@ public final class Armory {
         }
         for(Point cell:map.knives)spawn(all,cell,Weapon.Kind.KNIFE);
         for(Point cell:map.pistols)spawn(all,cell,Weapon.Kind.PISTOL);
+        if(run.duel){
+            // Every duelist starts with a pistol, like a CS pistol round.
+            Weapon sidearm=new Weapon(all.size(),Weapon.Kind.PISTOL,p.x,p.y+.95f,p.z,null);
+            sidearm.move(HAND);
+            sidearm.refill(999);
+            hand=sidearm;
+            all.add(sidearm);
+            p.gun=0;
+        }
         items=List.copyOf(all);
     }
 

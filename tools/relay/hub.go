@@ -15,6 +15,7 @@ const (
 	grace     = 12000
 	pending   = -2
 	forfeit   = -1
+	duelMap   = 6
 )
 
 var gates = [...]int{6, 9, 10, 10, 13, 15}
@@ -37,6 +38,7 @@ type seat struct {
 type room struct {
 	roundState
 	course int
+	duel   bool
 	code   string
 	born   int64
 	seats  [2]seat
@@ -84,11 +86,15 @@ func (h *hub) admit(p *peer, f []string, now int64) string {
 		if err != nil || h.rooms[code] != nil {
 			return "BUSY"
 		}
-		course, ok := number(f[4], 5)
+		course, ok := number(f[4], duelMap)
 		if !ok {
 			return "COURSE"
 		}
-		r = &room{roundState: newRound(), code: code, born: now, course: int(course)}
+		r = &room{roundState: newRound(), code: code, born: now, course: int(course), duel: int(course) == duelMap}
+		if r.duel {
+			r.roundState.duel = true
+			r.roundState.score = [2]int{0, 0}
+		}
 	case "JOIN":
 		if len(f) != 4 {
 			return "FORMAT"
@@ -104,6 +110,10 @@ func (h *hub) admit(p *peer, f []string, now int64) string {
 			old := r.round
 			r.roundState = newRound()
 			r.round = old
+			if r.duel {
+				r.roundState.duel = true
+				r.roundState.score = [2]int{0, 0}
+			}
 		}
 		index = 1
 	case "BACK":
@@ -196,6 +206,47 @@ func (h *hub) receive(p *peer, line string, now int64) string {
 		}
 		return ""
 	}
+	if r.duel {
+		if r.start == 0 || r.complete() {
+			return ""
+		}
+		elapsed := now - r.start
+		if elapsed < 0 || elapsed > raceLimit+grace {
+			return ""
+		}
+		switch f[0] {
+		case "K":
+			// A client claims one kill. Hits are resolved on the players' own
+			// machines, as with the race splits; the room only tallies them.
+			if len(f) != 2 {
+				return "FORMAT"
+			}
+			if r.score[i] < duelKills {
+				r.score[i]++
+				r.broadcast()
+			}
+		case "D":
+			// Leaving mid-duel hands the round to the other seat.
+			if len(f) != 2 {
+				return "FORMAT"
+			}
+			if r.score[1-i] < duelKills {
+				r.score[1-i] = duelKills
+				r.broadcast()
+			}
+		case "E":
+			// Duel traffic (poses, hits, spawn notices) is relayed verbatim.
+			if len(f) < 3 || len(f) > 12 || len(line) > 360 {
+				return "FORMAT"
+			}
+			if other := r.seats[1-i].peer; other != nil {
+				other.send(line)
+			}
+		default:
+			return "FORMAT"
+		}
+		return ""
+	}
 	if r.start == 0 || r.score[i] != pending {
 		return ""
 	}
@@ -265,7 +316,11 @@ func (h *hub) leave(r *room, i int, now int64) {
 		delete(h.rooms, r.code)
 		return
 	}
-	if r.start != 0 && r.score[i] == pending {
+	if r.duel {
+		if r.start != 0 && !r.complete() && r.score[1-i] < duelKills {
+			r.score[1-i] = duelKills
+		}
+	} else if r.start != 0 && r.score[i] == pending {
 		r.score[i] = forfeit
 	}
 	r.broadcast()
@@ -281,9 +336,17 @@ func (h *hub) sweep(now int64) {
 			}
 		}
 		if r.start > 0 && now-r.start >= raceLimit+grace && !r.complete() {
-			for i, v := range r.score {
-				if v == pending {
-					r.score[i] = forfeit
+			if r.duel {
+				lead := 0
+				if r.score[1] > r.score[0] {
+					lead = 1
+				}
+				r.score[lead] = duelKills
+			} else {
+				for i, v := range r.score {
+					if v == pending {
+						r.score[i] = forfeit
+					}
 				}
 			}
 			r.broadcast()
