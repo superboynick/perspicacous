@@ -103,13 +103,7 @@ final class GhostRunner {
         Sample a=trace.points.get(i-1), b=trace.points.get(i);
         float f=unit((t-a.time())/(b.time()-a.time()));
         float x=mix(a.x(),b.x(),f), y=mix(a.y(),b.y(),f), z=mix(a.z(),b.z(),f);
-        float dx=x-eye.position.x, dz=z-eye.position.z;
-        float distance=(float)sqrt(dx*dx+dz*dz);
-        if(distance<1.35f) return;
-        // Leave the sight line clear when overtaking in a narrow corridor.
-        float cross=dx*eye.direction.z-dz*eye.direction.x;
-        float central=unit((.74f-abs(cross))*2);
-        float coverage=unit((distance-1.35f-central*.8f)/(.75f+central*.65f));
+        float coverage=coverage(eye,x,z);
         if(coverage<=0) return;
 
         float look=a.yaw()+f*(float)IEEEremainder(b.yaw()-a.yaw(),PI*2);
@@ -128,11 +122,84 @@ final class GhostRunner {
         float step=mix(path.phase[i-1],path.phase[i],f);
         float air=mix(path.air[i-1],path.air[i],f);
         float low=mix(path.low[i-1],path.low[i],f);
+        body(m,session.mode,x,y,z,look,yaw,step,speed,air,low,coverage);
+    }
+
+    private static float coverage(PerspectiveCamera eye,float x,float z) {
+        float dx=x-eye.position.x, dz=z-eye.position.z;
+        float distance=(float)sqrt(dx*dx+dz*dz);
+        if(distance<1.35f) return 0;
+        // Leave the sight line clear when overtaking in a narrow corridor.
+        float cross=dx*eye.direction.z-dz*eye.direction.x;
+        float central=unit((.74f-abs(cross))*2);
+        return unit((distance-1.35f-central*.8f)/(.75f+central*.65f));
+    }
+
+    private static void body(InkMesh m,int mode,float x,float y,float z,float look,float yaw,
+                             float step,float speed,float air,float low,float coverage) {
         // GHOST is full-bright. Its spare glow channel drives the near fade.
         m.mat(InkMesh.GHOST); m.glow(coverage);
         m.push(); m.translate(x,y,z); m.rotateY((float)-toDegrees(yaw));
-        model(m,session.mode,step,speed,air,low,(float)sin(look-yaw));
+        model(m,mode,step,speed,air,low,(float)sin(look-yaw));
         m.pop(); m.mat(0); m.glow(0);
+    }
+
+    /** Incoming positions are already interpolated. Animate the joints from
+     * successive positions without storing or rebuilding a recording. */
+    static final class Live {
+        private Sample previous;
+        private Session run;
+        private float phase,vx,vz,air,low;
+
+        void reset(){ previous=null; run=null; }
+
+        void draw(InkMesh m,Sample p,Session session,PerspectiveCamera eye) {
+            Sample q=previous;
+            float dt=q==null?0:p.time()-q.time();
+            float dx=q==null?0:p.x()-q.x(), dz=q==null?0:p.z()-q.z();
+            float tuck=p.low() || p.sliding()?1:0, fly=p.hasPose() && !p.grounded()?1:0;
+            if(run!=session || q==null || dt<0 || dt>.25f || hypot(dx,dz)>dt*48+.30f
+                    || abs(p.y()-q.y())>dt*48+.30f) {
+                // Spawn, reconnect or gate recovery. Never carry momentum across a teleport.
+                phase=vx=vz=0;
+                air=fly;
+                low=tuck;
+            } else if(dt>0) {
+                float ease=1-(float)exp(-26*dt);
+                vx=mix(vx,dx/dt,ease);
+                vz=mix(vz,dz/dt,ease);
+                air=mix(air,fly,unit(dt*12));
+                low=mix(low,tuck,unit(dt*10));
+                if(!p.sliding()) phase=(phase+dt*min((float)hypot(vx,vz)/4.6f,2.65f)*(1-air))%1;
+            }
+            previous=p;
+            run=session;
+            float alpha=coverage(eye,p.x(),p.z());
+            if(alpha<=0) return;
+            float speed=(float)hypot(vx,vz);
+            float yaw=speed>.6f?(float)atan2(vx,-vz):p.yaw();
+            body(m,session.mode,p.x(),p.y(),p.z(),p.yaw(),yaw,phase,speed,air,low,alpha);
+            // A small cyan chevron above the helmet remains legible across long rail sections.
+            float h=p.y()+2.06f-.72f*low;
+            float size=min(.49f,.13f+session.player.dist(p.x(),p.z())*.007f);
+            float sideX=eye.direction.z*size,sideZ=-eye.direction.x*size;
+            m.mat(InkMesh.GHOST); m.glow(alpha);
+            for(int side=-1;side<=1;side+=2) {
+                float x=p.x()+side*sideX,z=p.z()+side*sideZ;
+                m.tri(p.x(),h,p.z(),x,h+size,z,p.x(),h+.27f*size,p.z(),INK);
+                m.tri(p.x(),h+.27f*size,p.z(),x,h+size,z,p.x(),h+.78f*size,p.z(),AQUA);
+            }
+            if(speed>15 && low<.4f) {
+                // Taper from the heels along the actual travel direction on a burst.
+                float span=unit((speed-15)/10)*1.22f;
+                for(int side=-1;side<=1;side+=2) {
+                    float x=p.x()+side*.16f*vz/speed,z=p.z()-side*.16f*vx/speed;
+                    m.tri(x,p.y()+.26f,z,x,p.y()+.37f,z,
+                            x-span*vx/speed,p.y()+.22f,z-span*vz/speed,ICE);
+                }
+            }
+            m.mat(0); m.glow(0);
+        }
     }
 
     // One stride, starting at heel strike. Positive joint angles bring a

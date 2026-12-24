@@ -33,7 +33,7 @@ public final class Hud {
     private Session game;
     private Runner p;
     private Alternative.Panel panel;
-    private boolean zh, ready, firstMoves;
+    private boolean zh, ready, firstMoves, online;
     private int accent;
     private float hit, impact, damage, surge, locked;
     private Cue.Kind last;
@@ -78,6 +78,7 @@ public final class Hud {
         a=app;game=a.activeRun();p=game.player;
         this.camera=camera;
         zh=a.options.zh; ready=game.state()==Run.State.READY;
+        online=a.online!=null && a.page==Cutline.Page.PLAY && game.mode==PORT;
         panel=game.other==null ? null:game.other.panel(zh);
         accent=game.bell==null ? panel.accent() : p.powered()?RED:game.bell.open()?GOLD:ICE;
         if(game.bell!=null && p.pull>0) rope();
@@ -89,7 +90,7 @@ public final class Hud {
         meters();
         if(a.page==Cutline.Page.PRACTICE)practice();
         else if(ready){
-            if(advice==null || !advice.watching())launch(advice);
+            if(!online && (advice==null || !advice.watching()))launch(advice);
         }
         else prompts(advice);
         if(a.tab) fullMap();
@@ -103,7 +104,9 @@ public final class Hud {
         float x=c.left+32,y=c.top+27;
         c.slash(x-52,y,291,59,13,BLACK,.93f);
         c.slash(x-3,y+11,6,37,8,accent,1);
-        c.text(MONO,Catalog.time(game.time()),x+23,y+28,27,WHITE,LEFT,208);
+        double elapsed=online?max(0,a.online.elapsed())*.001:game.time();
+        c.text(MONO,Catalog.time(elapsed),x+23,y+28,27,WHITE,LEFT,208);
+        if(online)return;
         c.slash(x-48,y+59,229,31,7,BLACK,.78f);
         RecordBook.Best opponent=a.opponent();
         if(opponent==null){
@@ -151,7 +154,8 @@ public final class Hud {
         boolean practice=a.page==Cutline.Page.PRACTICE;
         String retry=a.options.keys.label(RETRY)+(practice?t("  RETRY    ESC   REPLAY","  重练    ESC  返回录像"):
                 t("   RETRY     ESC   PAUSE","  重试    ESC  暂停"));
-        if(a.practiceFromResult())retry=a.options.keys.label(RETRY)+t("  RETRY    ESC   RESULTS","  重练    ESC  返回结算");
+        if(online)retry=a.options.keys.label(RETRY)+t("   RESTART    ESC   RETIRE","   重新起跑    ESC  退赛");
+        else if(a.practiceFromResult())retry=a.options.keys.label(RETRY)+t("  RETRY    ESC   RESULTS","  重练    ESC  返回结算");
         c.text(LABEL,retry,x,y+56,14,BLACK,RIGHT,278);
         c.text(LABEL,retry,x-1,y+55,14,WHITE,RIGHT,278);
         if(practice){
@@ -375,7 +379,8 @@ public final class Hud {
             }
         } else {
             c.slash(x-6,y-85,221,40,9,BLACK,.88f);
-            c.text(LABEL,panel.weapon(),x+9,y-66,22,WHITE,LEFT,191);
+            String status=online?a.options.keys.label(SPECIAL)+t("   RECOVER","   回到上一道门"):panel.weapon();
+            c.text(LABEL,status,x+9,y-66,online?17:22,WHITE,LEFT,191);
         }
         String ability=panel==null?t("DEMON","化魔"):panel.ability();
         String key=p.powered()?((int)ceil(p.demon))+"s":a.options.keys.label(panel==null?SPECIAL:DASH);
@@ -472,7 +477,7 @@ public final class Hud {
 
     private void fullMap() {
         c.fill(BLACK,.61f);
-        Trace other=a.options.ghost && a.opponent()!=null?a.opponent().trace():null;
+        Trace other=!online && a.options.ghost && a.opponent()!=null?a.opponent().trace():null;
         if(game.mode==DEPTHS && game.bell.maze.terrain!=null){
             prisonMap(other);
             return;
@@ -558,7 +563,7 @@ public final class Hud {
         String key=a.options.keys.label(MAP);
         String close=zh?"松开 "+key+" 关闭":"Release "+key+" to close";
         String clock=a.practiceDone()?t("Practice over","练习结束"):a.waitingForPractice()?t("Practice paused","练习暂停"):
-                ready?t("Clock not started","尚未计时"):t("Clock is live","计时继续");
+                (online?a.online.elapsed()<0:ready)?t("Clock not started","尚未计时"):t("Clock is live","计时继续");
         if(other!=null) {
             c.line(508,778,547,778,4,CourseChart.REFERENCE,1);
             c.circle(528,778,7,3,CourseChart.REFERENCE,1);

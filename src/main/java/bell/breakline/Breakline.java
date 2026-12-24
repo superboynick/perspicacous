@@ -35,6 +35,8 @@ public final class Breakline extends Alternative {
     private float resetFlash, splitFlash, paceWarning, slidePose, airPose, wallPose;
     private boolean lastSlide, lastMouse, wasBehind;
     private boolean legacyJumps, heldTakeoff;
+    private boolean shortcuts;
+    private int ridingLeg;
 
     public Breakline(int index) {
         super(index);
@@ -52,13 +54,52 @@ public final class Breakline extends Alternative {
     @Override public float width() { return course.width; }
     @Override public float depth() { return course.depth; }
     public int gateCount() { return course.legs.size(); }
+    boolean hasPaceCraft() { return !shortcuts; }
     public boolean grinding() { return attached != null && attached.kind == RAIL; }
     public boolean wallRunning() { return attached != null && attached.kind == WALL; }
 
     /** Keep recordings made before held jumps could carry across a yellow edge. */
     public void useLegacyJumps() { legacyJumps = true; }
 
-    private Leg leg() { return course.legs.get(min(gates, gateCount() - 1)); }
+    /** Optional online rule. Only a gate actually crossed can become a recovery point. */
+    public void allowShortcuts() {
+        shortcuts = true;
+        selectLeg();
+    }
+
+    private int legIndex() { return shortcuts ? ridingLeg : min(gates, gateCount() - 1); }
+    private Leg leg() { return course.legs.get(legIndex()); }
+
+    /** Match the rider to a three-dimensional segment, not the last checkpoint.
+     * At an overpass both roads can have the same projected centre line. */
+    private void selectLeg() {
+        if (!shortcuts || attached != null) return;
+        Runner p = player;
+        int best = min(gates, gateCount() - 1);
+        float distance = Float.POSITIVE_INFINITY;
+        for (int i = 0; i < gateCount(); i++) {
+            Leg candidate = course.legs.get(i);
+            float u = max(0, min(candidate.length, candidate.along(p.x, p.z)));
+            float height = switch (candidate.kind) {
+                case RAIL -> candidate.railHeight(u);
+                case LIFT, GAP -> u < candidate.entry ? candidate.a.y()
+                        : u > candidate.exit ? candidate.b.y() : candidate.y(u);
+                default -> candidate.y(u);
+            };
+            float dx = p.x - candidate.x(u, 0), dz = p.z - candidate.z(u, 0);
+            float dy = p.y - height;
+            float score = dx * dx + dz * dz + dy * dy * (dy < -1 ? 4 : 1);
+            if (score < distance || score == distance && i == gates) {
+                best = i;
+                distance = score;
+            }
+        }
+        if (ridingLeg != best) {
+            ridingLeg = best;
+            heldTakeoff = false;
+            markGate();
+        }
+    }
     private static float decay(float t, float dt) { return max(0, t - dt); }
     private static float approach(float value, float goal, float amount) {
         return value + max(-amount, min(amount, goal - value));
@@ -66,6 +107,7 @@ public final class Breakline extends Alternative {
 
     private void spawn() {
         Runner p = player;
+        ridingLeg = min(gates, gateCount() - 1);
         Leg leg = leg();
         p.x = leg.a.x(); p.y = leg.a.y(); p.z = leg.a.z();
         p.yaw = leg.angle;
@@ -88,6 +130,7 @@ public final class Breakline extends Alternative {
         if (manual) resets++;
         else falls++;
         spawn();
+        if (shortcuts) markGate();
         resetFlash = .72f;
         player.hurt = manual ? 0 : .26f;
         sound(manual ? LOCKED : HURT);
@@ -96,18 +139,21 @@ public final class Breakline extends Alternative {
     private void markGate() {
         markers.clear();
         if (gates == gateCount()) return;
-        Point b = leg().gate.a;
+        int next = max(gates, legIndex());
+        Point b = course.legs.get(next).gate.a;
         markers.add(new Marker(b.x(), b.y() + 8.6f, b.z(), YELLOW,
-                gates + 1 == gateCount() ? "FINISH" : String.valueOf(gates + 1)));
+                next + 1 == gateCount() ? "FINISH" : String.valueOf(next + 1)));
     }
 
-    private void crossGate(Leg leg) {
+    private void crossGate(int index) {
+        Leg leg = course.legs.get(index);
         Point b = leg.gate.a;
         if (abs(leg.gate.side(player.x, player.z)) > 5.23f
                 || abs(leg.gate.along(player.x, player.z)) > leg.reach
                 || player.y < b.y() - .8f || player.y > b.y() + 5.25f) return;
-        trace.splits.add(new Trace.Split(gates, (float)time(), b.x(), b.z()));
-        gates++;
+        trace.splits.add(new Trace.Split(index, (float)time(), b.x(), b.z()));
+        gates = index + 1;
+        if (shortcuts) ridingLeg = min(gates, gateCount() - 1);
         markGate();
         player.hit = .15f;
         player.overdrive = .65f;
@@ -128,6 +174,8 @@ public final class Breakline extends Alternative {
     }
 
     private String hint(boolean zh) {
+        if (shortcuts && state == Run.State.READY)
+            return zh ? "可抄近路   只需穿过终点门   E 回到已过的门" : "Shortcuts allowed    Cross the finish gate    E Return to checkpoint";
         if (state == Run.State.READY) return zh ? "WASD 跑动   长按空格跳跃   Shift 突进   E 复位"
                 : "WASD Run   Hold SPACE Jump   SHIFT Burst   E Reset";
         if (state == Run.State.CLEARED) return zh ? "穿过终点" : "Across the line";
@@ -137,15 +185,15 @@ public final class Breakline extends Alternative {
         // A rider cutting inside a right-angle corner can travel the entire
         // next bridge without advancing along this one. Use the arch's own
         // tilted trigger plane, as crossGate does.
-        if (leg.gate.along(player.x, player.z) > leg.reach)
+        if (!shortcuts && leg.gate.along(player.x, player.z) > leg.reach)
             return zh ? "错过计时门   Q 转身   E 复位" : "Missed gate    Q Turn    E Reset";
         boolean bend = abs(leg.turn) > .34f;
         boolean cleared = leg.kind != ROAD && u >= leg.exit + (leg.kind == LOW ? .5f : 0);
-        if (gates + 1 < gateCount() && (cleared || bend && u > leg.length - 10)) {
+        if (legIndex() + 1 < gateCount() && (cleared || bend && u > leg.length - 10)) {
             String turn = !bend ? (zh ? "过门直行" : "Straight through gate")
                     : leg.turn < 0 ? (zh ? "过门左转" : "Turn left at gate")
                     : (zh ? "过门右转" : "Turn right at gate");
-            String next = switch (course.legs.get(gates + 1).kind) {
+            String next = switch (course.legs.get(legIndex() + 1).kind) {
                 case RAIL -> zh ? "蓝色磁轨" : "Blue rail";
                 case WALL -> zh ? "贴黄墙跑" : "Yellow wall";
                 case LIFT -> zh ? "直冲蓝色风口" : "Launch fan";
@@ -157,7 +205,7 @@ public final class Breakline extends Alternative {
         }
         if (wallRunning()) return zh ? "沿墙疾跑   空格蹬离" : "WALL RUN    SPACE Kick off";
         if (grinding()) return zh ? "磁轨加速   空格跃出" : "RAIL RIDE    SPACE Dismount";
-        if (u > leg.exit + 2 && gates + 1 == gateCount())
+        if (u > leg.exit + 2 && legIndex() + 1 == gateCount())
             return zh ? "冲过终点门" : "Through the chequered gate";
         return switch (leg.kind) {
             case RAIL -> zh ? "对准蓝轨自动滑行，或走侧桥" : "Run onto the blue rail or take the side path";
@@ -204,6 +252,7 @@ public final class Breakline extends Alternative {
         }
         if (jump) p.jumpBuffer = .14f;
         if (p.grounded) p.coyote = .13f;
+        selectLeg();
         Leg leg = leg();
         float px = p.x, pz = p.z;
         if (attached != null && jump && attachmentTime > .11f) detach(true);
@@ -238,8 +287,11 @@ public final class Breakline extends Alternative {
         p.eye = approach(p.eye, p.low ? .86f : Runner.EYE, dt * 8.7f);
         roll = approach(roll, wallPose * 10 - 2.3f * p.bank, dt * 60);
         if (p.speed > 5) p.charge = min(1, p.charge + dt * .086f);
-        crossGate(leg);
-        boolean behind = lead() < -.35f;
+        if (shortcuts) {
+            int before = gates;
+            for (int i = gateCount() - 1; i >= before && gates == before; i--) crossGate(i);
+        } else crossGate(gates);
+        boolean behind = hasPaceCraft() && lead() < -.35f;
         if (behind && !wasBehind && paceWarning <= 0) {
             paceWarning = 7;
             sound(HUNT);

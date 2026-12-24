@@ -14,7 +14,7 @@ public final class Trace {
             this(time,x,y,z,yaw,0);
         }
 
-        private static int poseOf(Runner p) {
+        public static int poseOf(Runner p) {
             return KNOWN | (p.low?LOW:0) | (p.grounded?GROUNDED:0) | (p.slide>0?SLIDING:0)
                     | (p.powered()?POWERED:0) | (p.pull>0?HOOKING:0) | (p.dash>0?DASHING:0);
         }

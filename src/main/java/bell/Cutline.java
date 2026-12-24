@@ -6,6 +6,8 @@ import bell.render.SceneRenderer;
 import bell.ui.Canvas;
 import bell.ui.Hud;
 import bell.ui.Menu;
+import bell.ui.OnlinePanel;
+import bell.breakline.Breakline;
 import bell.ui.ReplayViewer;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.graphics.GL20;
@@ -38,6 +40,7 @@ public class Cutline extends ApplicationAdapter {
     public final CircuitBook circuits;
     public Circuit circuit;
     public Session game;
+    public OnlineRace online;
     public Page page=Page.TITLE_SCREEN;
     public RecordBook.Best previous, benchmark;
     /** A guide can be the opponent without becoming a personal record. */
@@ -175,7 +178,8 @@ public class Cutline extends ApplicationAdapter {
             discardEdges=refocusing=true;
             tab=false;
             if(sound!=null)sound.stopEffects();
-            if(page==Page.PLAY) pausedByFocus=true;
+            if(page==Page.PLAY && online==null) pausedByFocus=true;
+            if(page==Page.PLAY && online!=null)captureMouse(false);
             if(page==Page.PRACTICE)waiting=true;
             if(viewer!=null) viewer.suspend();
             cancelCapture();
@@ -225,7 +229,9 @@ public class Cutline extends ApplicationAdapter {
         boolean ignore=discardEdges || focusClick;
         discardEdges=false;
         if(focused)refocusing=false;
-        if (pausedByFocus){
+        if(online!=null){
+            onlineFrame(seconds,dt,ignore);
+        } else if (pausedByFocus){
             pausedByFocus=false;
             if(page==Page.PLAY) pauseGame();
         } else if(droppedTape!=null && (page==Page.HOME || page==Page.TITLE_SCREEN || page==Page.COURSES)) {
@@ -304,7 +310,11 @@ public class Cutline extends ApplicationAdapter {
         }
         eyeOffset.sample(run.player,accumulator/run.tickCost());
         drainEvents();
-        if(page==Page.PLAY && run.ended())finish();
+        if(page==Page.PLAY && run.ended()){
+            if(online==null)finish();
+            else if(run.other instanceof Breakline && run.state()==Run.State.CLEARED)
+                online.crossFinish(accumulator);
+        }
     }
 
     protected void drainEvents(){
@@ -328,7 +338,8 @@ public class Cutline extends ApplicationAdapter {
         } else if(page==Page.PRACTICE){
             renderer.draw(practiceRun,options,practiceGhost.trace(),waiting||practiceDone()?0:dt,eyeOffset);
         } else if(world && game!=null) {
-            RecordBook.Best ghost=opponent();
+            if(online!=null)renderer.liveRacer(online.rival());
+            RecordBook.Best ghost=online==null?opponent():null;
             renderer.draw(game,options,ghost==null?null:ghost.trace(),page==Page.PLAY?dt:0,
                     page==Page.PLAY?eyeOffset:null);
         } else {
@@ -336,7 +347,10 @@ public class Cutline extends ApplicationAdapter {
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         }
         canvas.begin();
-        if(page.controlsRunner()) hud.draw(this,renderer.camera,dt);
+        if(page.controlsRunner()){
+            hud.draw(this,renderer.camera,dt);
+            if(online!=null)OnlinePanel.hud(canvas,this);
+        }else if(online!=null)OnlinePanel.draw(canvas,this);
         else if(page==Page.REPLAY)viewer.draw(this);
         else menu.draw(this);
         if(options.showFps) {
@@ -822,7 +836,84 @@ public class Cutline extends ApplicationAdapter {
         else restSeconds+=dt;
     }
 
+    private boolean canOpenRace(){
+        return page==Page.TITLE_SCREEN || page==Page.HOME || page==Page.COURSES && mode==Session.PORT;
+    }
+
+    private void openRace(){
+        if(!canOpenRace())return;
+        online=new OnlineRace(this,page==Page.COURSES?level:last[Session.PORT]);
+        noticeTime=0;
+        circuit=null;
+        screen(Page.HOME,0);
+    }
+
+    private void leaveRace(){
+        OnlineRace room=online;
+        room.close();
+        online=null;
+        game=null;
+        mode=room.previousMode;
+        level=room.previousLevel;
+        sound.stopEffects();
+        screen(room.previousPage,room.previousChoice);
+        newFrame=true;
+    }
+
+    private void onlineRun(boolean retry){
+        mode=Session.PORT;
+        level=online.course;
+        game=Catalog.start(mode,level);
+        ((Breakline)game.other).allowShortcuts();
+        recorder=null;
+        lastTape=null;
+        previous=benchmark=null;
+        noticeTime=0;
+        accumulator=0;
+        hud.reset(false);
+        renderer.prepare(game,options);
+        if(!retry)sound.stage(mode,level);
+        screen(Page.PLAY,0,retry);
+        if(!focused)captureMouse(false);
+        newFrame=true;
+    }
+
+    private void onlineFrame(double seconds,float dt,boolean ignore){
+        online.update(this);
+        boolean keys=focused && !ignore;
+        int click=-1;
+        if(keys && page!=Page.PLAY && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT))
+            click=OnlinePanel.hit(canvas,this,Gdx.input.getX(),Gdx.input.getY());
+        if(keys && (pressed(ESCAPE)||click==ESCAPE)){leaveRace();return;}
+        if(keys && pressed(F11))fullscreen();
+        if(keys && pressed(F3)){options.showFps=!options.showFps;changed();}
+        if(keys && pressed(L) && online.seat>=0)language();
+        if(!online.playing()){
+            if(page==Page.PLAY){sound.stopEffects();screen(Page.HOME,0);return;}
+            if(keys)online.action(this,click);
+            return;
+        }
+        if(page!=Page.PLAY){onlineRun(false);return;}
+        if(focused && ignore){controls.blockHeld();captureMouse(true);}
+        int elapsed=online.beginFrame();
+        if(elapsed<0 && keys)controls.lookOnly(game.player,options,dt);
+        if(elapsed<0)return;
+        if(keys && controls.tapped(KeyLayout.Action.RETRY)){
+            online.restart();
+            onlineRun(true);
+            return;
+        }
+        if(keys){
+            controls.read(game,options,dt);
+            tab=controls.down(KeyLayout.Action.MAP);
+            advance(min(seconds,elapsed*.001),controls.input);
+        }
+        online.sample((Breakline)game.other,game.state()==Run.State.CLEARED);
+        if(!online.playing())screen(Page.HOME,0);
+    }
+
     protected void menuInput(float dt) {
+        if(pressed(N) && canOpenRace()){openRace();return;}
         // A final throw, jump or strafe may arrive just after the finish.
         // Leave Retry, Enter, Esc, arrow navigation and button clicks live.
         boolean settling=page==Page.RESULTS && resultAge<.14f;
@@ -909,6 +1000,7 @@ public class Cutline extends ApplicationAdapter {
     private static boolean downMouse(){return Gdx.input.isButtonPressed(Input.Buttons.LEFT);}
 
     private void activate(int id){
+        if(id==Menu.ONLINE_RACE && canOpenRace()){openRace();return;}
         sound.ui("confirm");
         if(id==BACK) {back();return;}
         if(id==TO_TITLE){titleScreen();return;}
@@ -1040,6 +1132,7 @@ public class Cutline extends ApplicationAdapter {
     public void notify(String message){notice=message;noticeTime=2.3f;}
 
     @Override public void dispose(){
+        if(online!=null)online.close();
         if(dirty)save();
         if(sound!=null)sound.dispose();
         if(renderer!=null)renderer.dispose();
