@@ -26,7 +26,7 @@ Extract the whole ZIP. Launch **CUTLINE.exe** and press **Enter** to start The W
 
 Select a hit on the results screen or press its number to review the lead-in at half speed. Use **B** to take over and **Esc** to return to the recording.
 
-[锁魂井设计 / The Well](https://github.com/superboynick/perspicacous/blob/1f0b409c2befcb4ac5e49d352971c1d2bf1af5af/docs/WELL.md) · [其他关卡 / Original courses](https://github.com/superboynick/perspicacous/blob/1f0b409c2befcb4ac5e49d352971c1d2bf1af5af/docs/START.md)
+[锁魂井设计 / The Well](https://github.com/superboynick/perspicacous/blob/4d41ff901cee4fc83be0d44b596340852a53a49b/docs/WELL.md) · [其他关卡 / Original courses](https://github.com/superboynick/perspicacous/blob/4d41ff901cee4fc83be0d44b596340852a53a49b/docs/START.md)
 
 ## 迷宫工坊 / Maze Workshop
 
@@ -56,4 +56,4 @@ In a replay, press **I** to see inputs, then use `[` and `]` to move between act
 
 Windows x64 · OpenGL · Offline play and optional online races · Unsigned build
 
-[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/1f0b409c2befcb4ac5e49d352971c1d2bf1af5af) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
+[操作说明 / Controls](PLAY.txt) · [本版源码 / Source for this build](https://github.com/superboynick/perspicacous/tree/4d41ff901cee4fc83be0d44b596340852a53a49b) · [离线 Java 课堂包 / Java lab](https://github.com/superboynick/perspicacous/archive/refs/heads/classroom.zip) · [Third-party notices](notices/README.md) · [Runtime notices](runtime/legal)
